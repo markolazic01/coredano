@@ -20,3 +20,7 @@ Append one entry per ticket: id, done or blocked, the tail of `just check`, inte
 ## A5 done
 - Repay: window `[repay_from, default_from)`, only script input, NFT burned, tagged lender payout (`repay_amount` + reserve), untagged borrower payout. Tests: `tests/repay.ak`, including double satisfaction (two loans in one transaction, with and without a second payout).
 - `just check`: `Summary 2724 checks, 0 errors, 0 warnings`.
+
+## A6 done
+- Claim default: from `default_from`, only script input, NFT burned, tagged lender payout of collateral + reserve. Tests: `tests/claim.ak`.
+- `just check`: `Summary 2724 checks, 0 errors, 0 warnings`.
