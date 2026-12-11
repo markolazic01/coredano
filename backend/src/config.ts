@@ -1,0 +1,53 @@
+import { z } from "zod";
+
+const blankToUndefined = (value: unknown) => (value === "" ? undefined : value);
+
+const envSchema = z.object({
+  CARDANO_NETWORK: z.preprocess(blankToUndefined, z.enum(["devnet", "preprod"]).default("devnet")),
+  INDEXER_URL: z.preprocess(blankToUndefined, z.url().optional()),
+  BLOCKFROST_PROJECT_ID: z.preprocess(blankToUndefined, z.string().min(1).optional()),
+  BACKEND_PORT: z.preprocess(
+    blankToUndefined,
+    z.coerce.number().int().min(1).max(65535).default(8787),
+  ),
+  FRONTEND_ORIGIN: z.preprocess(blankToUndefined, z.url().default("http://localhost:5173")),
+  BACKEND_DATA_DIR: z.preprocess(blankToUndefined, z.string().default(".cache")),
+  POLL_INTERVAL_MS: z.preprocess(blankToUndefined, z.coerce.number().int().min(200).default(1000)),
+  LOG_LEVEL: z.preprocess(
+    blankToUndefined,
+    z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  ),
+});
+
+export type Network = "devnet" | "preprod";
+
+export interface Config {
+  network: Network;
+  indexerUrl: string | undefined;
+  blockfrostProjectId: string | undefined;
+  port: number;
+  frontendOrigin: string;
+  dataDir: string;
+  pollIntervalMs: number;
+  logLevel: z.infer<typeof envSchema>["LOG_LEVEL"];
+}
+
+/** Parses the environment. Throws with the offending keys, never their values. */
+export function loadConfig(env: Record<string, string | undefined>): Config {
+  const parsed = envSchema.safeParse(env);
+  if (!parsed.success) {
+    const keys = parsed.error.issues.map((issue) => issue.path.join(".")).join(", ");
+    throw new Error(`invalid environment: ${keys}`);
+  }
+  const e = parsed.data;
+  return {
+    network: e.CARDANO_NETWORK,
+    indexerUrl: e.INDEXER_URL,
+    blockfrostProjectId: e.BLOCKFROST_PROJECT_ID,
+    port: e.BACKEND_PORT,
+    frontendOrigin: e.FRONTEND_ORIGIN,
+    dataDir: e.BACKEND_DATA_DIR,
+    pollIntervalMs: e.POLL_INTERVAL_MS,
+    logLevel: e.LOG_LEVEL,
+  };
+}
