@@ -7,8 +7,9 @@ import { ApiError, errorBody, sendError } from "./http/errors.js";
 import type { Logger } from "./logger.js";
 import { marketRoutes, type MarketRoutesDeps } from "./routes/market.js";
 import { positionRoutes, type PositionRoutesDeps } from "./routes/positions.js";
+import { relayRoutes, type RelayRoutesDeps } from "./routes/relay.js";
 
-export interface AppDeps extends PositionRoutesDeps, MarketRoutesDeps {
+export interface AppDeps extends PositionRoutesDeps, MarketRoutesDeps, RelayRoutesDeps {
   network: Network;
   frontendOrigin: string;
   logger: Logger;
@@ -39,6 +40,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   positionRoutes(app, deps);
   marketRoutes(app, deps);
+  relayRoutes(app, deps);
 
   app.notFound((c) => c.json(errorBody("not_found", "no such route"), 404));
   app.onError((err, c) => {

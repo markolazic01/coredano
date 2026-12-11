@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { serve } from "@hono/node-server";
+import { getConnInfo } from "@hono/node-server/conninfo";
 import { createApp } from "./app.js";
 import { createBlockfrostChain } from "./chain/blockfrost.js";
 import { loadConfig } from "./config.js";
@@ -60,6 +61,9 @@ const app = createApp({
   price,
   adaUsd: () => price.latest(),
   stakingApyPct: () => latestApyPct(store),
+  faucet: sdk.faucet,
+  submitTx: chain ? (cbor) => chain.submitTx(cbor) : null,
+  clientIp: (c) => getConnInfo(c).remote.address ?? "unknown",
 });
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {

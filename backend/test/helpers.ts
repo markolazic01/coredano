@@ -22,6 +22,9 @@ export function makeApp(overrides: Partial<AppDeps> = {}) {
       cacheDir: "/nonexistent/yieldloan-test",
       logger: createLogger("silent"),
     }),
+    faucet: () => Promise.resolve("f".repeat(64)),
+    submitTx: () => Promise.resolve("e".repeat(64)),
+    clientIp: (c) => c.req.header("x-test-ip") ?? "127.0.0.1",
     ...overrides,
   };
   return { app: createApp(deps), store };
