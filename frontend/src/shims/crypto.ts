@@ -11,7 +11,10 @@ const bytes = (value: Bytes): Uint8Array =>
     ? new TextEncoder().encode(value)
     : Uint8Array.from(value);
 
-const DIGESTS = { sha256, sha512 } as const;
+const DIGESTS = new Map([
+  ["sha256", sha256],
+  ["sha512", sha512],
+]);
 
 export function pbkdf2Sync(
   password: Bytes,
@@ -20,10 +23,8 @@ export function pbkdf2Sync(
   keylen: number,
   digest: string,
 ): Buffer {
-  const hash = DIGESTS[digest as keyof typeof DIGESTS] as
-    (typeof DIGESTS)[keyof typeof DIGESTS] | undefined;
-  if (hash === undefined)
-    throw new Error(`pbkdf2Sync: unsupported digest ${digest}`);
+  const hash = DIGESTS.get(digest);
+  if (!hash) throw new Error(`pbkdf2Sync: unsupported digest ${digest}`);
   return Buffer.from(
     pbkdf2(hash, bytes(password), bytes(salt), {
       c: iterations,
