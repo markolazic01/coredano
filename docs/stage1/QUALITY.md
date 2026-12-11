@@ -22,6 +22,17 @@ Each component's `Justfile` has a `check` target. The root `check` runs them all
 
 **Test coverage floors:** SDK 85% of lines, backend 80%, frontend logic in `src/lib/` 70%. Contract: every rule and invariant in `spec/yieldloan.md` has at least one passing test and one failing one.
 
+**Tests each component must have.** Each layer catches a different kind of bug.
+
+| Component | Unit | Property-based | Integration and end-to-end |
+|---|---|---|---|
+| on-chain | a passing and a failing test per spec rule | Aiken property tests for every invariant (value conserved, NFT unique, terms unchanged, the payout tag always present) | via the SDK on the devnet |
+| off-chain | codecs, fee, builders | `fast-check`: datum encode/decode round trips, `positionName` matches Aiken, the fee is monotonic and rounds up, built transactions balance | full loan lifecycles on the devnet |
+| backend | routes, indexer, rate limits | `fast-check`: zod rejects malformed input, the indexer ignores garbage datums, pagination is stable | API contract tests against INTERFACES.md |
+| frontend | Vitest and Testing Library for every screen's states (empty, loading, error, wallet missing) | `fast-check` on loan math (loan size, cost, at-risk price) | Playwright: the borrow, repay and default flows; `@axe-core/playwright` accessibility scan on every screen |
+
+**After every edit (Claude Code hook):** `scripts/hooks/after-edit.sh` runs on each file an agent writes. It does format and lint on that file, plus the tests related to it (Aiken: a quick `check`; TypeScript: `vitest related`). A failure goes straight back to the agent to fix before it moves on.
+
 **Pre-commit hook** (`scripts/hooks/pre-commit`, installed by `just hooks`): Prettier and Aiken format checks on staged files, and `gitleaks protect --staged`. It is fast, so it never blocks for long; the full gate runs before a ticket closes.
 
 ## Rules for readable code

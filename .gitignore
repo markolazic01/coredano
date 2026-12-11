@@ -29,3 +29,7 @@ Thumbs.db
 devnet/logs/
 devnet/.yaci-devnet.log
 devnet/yaci-cli.history
+
+# Claude Code: agent worktrees and personal settings
+.claude/worktrees/
+.claude/settings.local.json
