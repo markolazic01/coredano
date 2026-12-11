@@ -6,7 +6,15 @@ build:
     @cp -f plutus.json ../blueprint/plutus.json
 
 test:
-    @aiken check
+    @aiken check --seed 42 --max-success 200
+
+# The quality gate (docs/stage1/QUALITY.md). Property tests use a fixed seed,
+# so every run is identical.
+check:
+    aiken fmt --check
+    aiken check -D --seed 42 --max-success 200
+    just build
+    node ../scripts/check-blueprint.mjs
 
 clean:
     @rm -rf build/
