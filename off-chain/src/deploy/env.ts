@@ -14,6 +14,9 @@ export const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), ".."
 export const ROOT_DIR = resolve(PACKAGE_DIR, "..");
 export const SECRETS_FILE = resolve(PACKAGE_DIR, ".env");
 
+/** Where a preprod project id points when INDEXER_URL is blank; the backend applies the same rule. */
+export const BLOCKFROST_PREPROD_URL = "https://cardano-preprod.blockfrost.io/api/v0";
+
 export interface Env {
   network: Network;
   indexerUrl: string;
@@ -33,10 +36,12 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   if (network !== "devnet" && network !== "preprod") {
     throw new Error(`CARDANO_NETWORK must be devnet or preprod, not ${network}`);
   }
+  const blockfrostProjectId = get("BLOCKFROST_PROJECT_ID");
+  const defaultUrl = network === "preprod" && blockfrostProjectId ? BLOCKFROST_PREPROD_URL : "";
   return {
     network,
-    indexerUrl: get("INDEXER_URL"),
-    blockfrostProjectId: get("BLOCKFROST_PROJECT_ID"),
+    indexerUrl: get("INDEXER_URL") || defaultUrl,
+    blockfrostProjectId,
     yaciAdminUrl: get("YACI_ADMIN_URL"),
     deployerMnemonic: get("DEPLOYER_MNEMONIC").split(/\s+/).filter(Boolean),
   };
@@ -49,9 +54,21 @@ export function createProvider(env: Env): ChainProvider {
     if (!env.indexerUrl) throw new Error("INDEXER_URL is blank: start the devnet first");
     return new YaciProvider(env.indexerUrl, env.yaciAdminUrl || undefined);
   }
-  if (env.indexerUrl) return new BlockfrostProvider(env.indexerUrl);
-  if (!env.blockfrostProjectId) throw new Error("set INDEXER_URL or BLOCKFROST_PROJECT_ID");
-  return new BlockfrostProvider(env.blockfrostProjectId);
+  if (!env.indexerUrl) throw new Error("set INDEXER_URL or BLOCKFROST_PROJECT_ID");
+  const provider = new BlockfrostProvider(env.indexerUrl);
+  if (env.blockfrostProjectId) withProjectId(provider, env.blockfrostProjectId);
+  return provider;
+}
+
+/**
+ * Mesh's BlockfrostProvider takes a URL or a key, never both; a plain Blockfrost URL needs the
+ * key as a header, as the backend sends it. Mesh 2.0.1 keeps its axios instance private.
+ */
+function withProjectId(provider: BlockfrostProvider, projectId: string): void {
+  const transport = (
+    provider as unknown as { _axiosInstance: { defaults: { headers: Record<string, unknown> } } }
+  )._axiosInstance;
+  transport.defaults.headers.project_id = projectId;
 }
 
 /**

@@ -25,6 +25,9 @@ const envSchema = z.object({
 
 export type Network = "devnet" | "preprod";
 
+/** Where a preprod project id points when INDEXER_URL is blank; the off-chain deploy applies the same rule. */
+export const BLOCKFROST_PREPROD_URL = "https://cardano-preprod.blockfrost.io/api/v0";
+
 export interface Config {
   network: Network;
   indexerUrl: string | undefined;
@@ -48,7 +51,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   const e = parsed.data;
   return {
     network: e.CARDANO_NETWORK,
-    indexerUrl: e.INDEXER_URL,
+    indexerUrl:
+      e.INDEXER_URL ??
+      (e.CARDANO_NETWORK === "preprod" && e.BLOCKFROST_PROJECT_ID !== undefined
+        ? BLOCKFROST_PREPROD_URL
+        : undefined),
     blockfrostProjectId: e.BLOCKFROST_PROJECT_ID,
     port: e.BACKEND_PORT,
     frontendOrigin: e.FRONTEND_ORIGIN,

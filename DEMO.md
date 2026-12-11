@@ -45,13 +45,13 @@ Devnet rewards are much larger than on a real network, because a single pool tak
 
 Set these keys in the root `.env`:
 
-| Key                                   | Value                                                                                     |
-| ------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `CARDANO_NETWORK`, `VITE_NETWORK`     | `preprod`                                                                                 |
-| `INDEXER_URL`                         | your Demeter Blockfrost-compatible URL, or leave it blank and set `BLOCKFROST_PROJECT_ID` |
-| `BLOCKFROST_PROJECT_ID`               | your key (backend only; the browser reads the chain through the backend's `/api/chain`)   |
-| `VITE_BACKEND_URL`, `FRONTEND_ORIGIN` | where the backend and the frontend are served                                             |
-| `VITE_DEMO_WALLETS`                   | delete it (a preprod build never includes demo wallets)                                   |
+| Key                                   | Value                                                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `CARDANO_NETWORK`, `VITE_NETWORK`     | `preprod`                                                                                       |
+| `INDEXER_URL`                         | a Blockfrost-compatible URL; blank means Blockfrost preprod when `BLOCKFROST_PROJECT_ID` is set |
+| `BLOCKFROST_PROJECT_ID`               | your key, sent as a header by the backend and deploy (the browser reads through `/api/chain`)   |
+| `VITE_BACKEND_URL`, `FRONTEND_ORIGIN` | where the backend and the frontend are served                                                   |
+| `VITE_DEMO_WALLETS`                   | delete it (a preprod build never includes demo wallets)                                         |
 
 Then run the following:
 
