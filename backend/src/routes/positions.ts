@@ -22,6 +22,8 @@ export interface PositionRoutesDeps {
   /** The latest ADA price and when it was fetched; null before the first price. */
   adaUsd: () => { usd: number; at: number } | null;
   stakingApyPct: () => number | null;
+  /** The live Settings' pause flag; null until read (LC-15). */
+  paused: () => boolean | null;
   /** True while the index may be missing or behind the chain (API-1). */
   syncing: () => boolean;
 }
@@ -54,10 +56,13 @@ export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
   app.get("/api/config", (c) => {
     const ctx = context();
     const price = deps.adaUsd();
+    const paused = deps.paused();
     return c.json({
       ...ctx.deployment,
       adaUsd: price?.usd ?? null,
       adaUsdAt: price === null ? null : new Date(price.at).toISOString(),
+      // optional in INTERFACES.md: left out until the Settings UTxO was read
+      ...(paused === null ? {} : { paused }),
     });
   });
 

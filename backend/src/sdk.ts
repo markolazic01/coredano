@@ -4,6 +4,7 @@ import type { Credential } from "./cardano/address.js";
 import type { ChainUtxo, UtxoRef } from "./chain/types.js";
 import type { Deployment } from "./deployment.js";
 import type { Logger } from "./logger.js";
+import type { DecodeSettings } from "./settings-watch.js";
 
 /** INTERFACES.md section 3: the SDK shapes the backend consumes. */
 export interface LoanTerms {
@@ -38,6 +39,7 @@ export type Faucet = (
 
 export interface Sdk {
   decodePosition: DecodePosition | null;
+  decodeSettings: DecodeSettings | null;
   faucet: Faucet | null;
 }
 
@@ -71,12 +73,14 @@ function hasDeployerKey(loadEnv: unknown, logger: Logger): boolean {
  * A missing export disables its feature instead of crashing (AGENTS.md rule 4).
  */
 export async function loadSdk(distDir: string, logger: Logger): Promise<Sdk> {
-  const sdk: Sdk = { decodePosition: null, faucet: null };
+  const sdk: Sdk = { decodePosition: null, decodeSettings: null, faucet: null };
   try {
     const main = await importIfPresent(`${distDir}/index.js`);
     const node = await importIfPresent(`${distDir}/node.js`);
     if (isFunction(main?.decodePosition))
       sdk.decodePosition = main.decodePosition as DecodePosition;
+    if (isFunction(main?.decodeSettings))
+      sdk.decodeSettings = main.decodeSettings as DecodeSettings;
     if (isFunction(node?.faucet) && hasDeployerKey(node.loadEnv, logger)) {
       sdk.faucet = node.faucet as Faucet;
     }

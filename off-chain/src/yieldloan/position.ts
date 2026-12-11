@@ -2,7 +2,7 @@
 import { mConStr0, resolveDataHash, type UTxO } from "@meshsdk/core";
 
 import { addressCredentials, DataError, parseDatum } from "./data.js";
-import { decodePositionDatum } from "./datum.js";
+import { decodePositionDatum, decodeSettingsDatum, type ProtocolSettings } from "./datum.js";
 import type { Credential, Deployment, Position } from "./types.js";
 
 /**
@@ -61,6 +61,25 @@ export function decodePosition(utxo: UTxO, deployment: Deployment): Position | n
       repayFrom: datum.repayFrom,
       defaultFrom: datum.defaultFrom,
     };
+  } catch (error) {
+    if (error instanceof DataError) return null;
+    throw error;
+  }
+}
+
+/**
+ * The protocol Settings a UTxO holds, or null when it is not the Settings UTxO:
+ * not at the Settings script, no Settings NFT, or a datum that does not decode.
+ * The backend reads `paused` from it for `GET /api/config` (LC-15).
+ */
+export function decodeSettings(utxo: UTxO, deployment: Deployment): ProtocolSettings | null {
+  const { policyId, tokenName } = deployment.settings;
+  const cbor = utxo.output.plutusData;
+  if (quantityOf(utxo, policyId + tokenName) !== 1n || cbor === undefined) return null;
+  try {
+    const { payment } = addressCredentials(utxo.output.address);
+    if (!sameCredential(payment, { type: "script", hash: policyId })) return null;
+    return decodeSettingsDatum(parseDatum(cbor));
   } catch (error) {
     if (error instanceof DataError) return null;
     throw error;

@@ -204,9 +204,21 @@ describe("GET /api/stats and /api/config", () => {
 
   it("returns the deployment plus the ADA price and its age", async () => {
     const { body } = await getJson(app, "/api/config");
-    expect(body).toEqual({ ...deployment, adaUsd: 0.5, adaUsdAt: new Date(NOW).toISOString() });
+    expect(body).toEqual({
+      ...deployment,
+      adaUsd: 0.5,
+      adaUsdAt: new Date(NOW).toISOString(),
+      paused: false,
+    });
     const none = await getJson(makeApp({ store, adaUsd: () => null }).app, "/api/config");
     expect(none.body).toMatchObject({ adaUsd: null, adaUsdAt: null });
+  });
+
+  it("serves the live pause flag, and leaves it out until it is known (LC-15)", async () => {
+    const paused = await getJson(makeApp({ store, paused: () => true }).app, "/api/config");
+    expect(paused.body).toMatchObject({ paused: true });
+    const unknown = await getJson(makeApp({ store, paused: () => null }).app, "/api/config");
+    expect(unknown.body).not.toHaveProperty("paused");
   });
 });
 

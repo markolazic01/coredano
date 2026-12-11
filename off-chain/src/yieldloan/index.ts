@@ -24,7 +24,7 @@ export {
   spendAction,
   type ProtocolSettings,
 } from "./datum.js";
-export { decodePosition, positionName } from "./position.js";
+export { decodePosition, decodeSettings, positionName } from "./position.js";
 export { protocolFee, termsForLoanSize, type LoanSizeInput, type LoanSizeTerms } from "./fee.js";
 export { chainFetcher, horizonOf, networkFor, PREPROD_HORIZON_MS, readSettings } from "./chain.js";
 export { SUBMIT_MARGIN_MS } from "./validity.js";

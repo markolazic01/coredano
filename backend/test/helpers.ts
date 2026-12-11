@@ -29,6 +29,7 @@ export function makeApp(overrides: Partial<AppDeps> = {}) {
     }),
     adaUsd: () => ({ usd: 0.5, at: NOW }),
     stakingApyPct: () => 2.5,
+    paused: () => false,
     price: new PriceService({
       fetch: () => Promise.reject(new Error("offline")),
       cacheDir: "/nonexistent/yieldloan-test",

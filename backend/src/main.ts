@@ -8,6 +8,7 @@ import { loadConfig } from "./config.js";
 import { deploymentSource, loadDeployment } from "./deployment.js";
 import { Indexer } from "./indexer.js";
 import { IndexerStatus } from "./indexer-status.js";
+import { SettingsWatch } from "./settings-watch.js";
 import { every } from "./jobs.js";
 import { createLogger } from "./logger.js";
 import { PriceService } from "./market/price.js";
@@ -85,6 +86,11 @@ if (chain) {
   );
 }
 
+// LC-15: the pause flag comes from the live Settings datum, not the deployment file.
+const settings =
+  chain && sdk.decodeSettings ? new SettingsWatch(chain, deployment, sdk.decodeSettings) : null;
+if (settings) every("settings", config.pollIntervalMs * 10, () => settings.refresh(), logger);
+
 const app = createApp({
   network: config.network,
   frontendOrigin: config.frontendOrigin,
@@ -98,6 +104,7 @@ const app = createApp({
   price,
   adaUsd: () => price.latest(),
   stakingApyPct: () => latestApyPct(store),
+  paused: () => settings?.paused() ?? null,
   faucet: sdk.faucet,
   submitTx: chain ? (cbor) => chain.submitTx(cbor) : null,
   chainForward: config.indexerUrl

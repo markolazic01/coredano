@@ -52,12 +52,14 @@ describe("loadSdk", () => {
   it("picks up decodePosition and faucet from the built SDK", async () => {
     const sdk = await loadSdk(join(fixtures, "sdk-dist"), logger);
     expect(typeof sdk.decodePosition).toBe("function");
+    expect(typeof sdk.decodeSettings).toBe("function");
     expect(typeof sdk.faucet).toBe("function");
   });
 
   it("degrades to nulls when the SDK is not built", async () => {
     expect(await loadSdk(join(fixtures, "missing"), logger)).toEqual({
       decodePosition: null,
+      decodeSettings: null,
       faucet: null,
     });
   });
@@ -65,6 +67,10 @@ describe("loadSdk", () => {
   it("degrades when the SDK throws on import", async () => {
     const dir = mkdtempSync(join(tmpdir(), "yl-sdk-"));
     writeFileSync(join(dir, "index.js"), "throw new Error('broken build');\n");
-    expect(await loadSdk(dir, logger)).toEqual({ decodePosition: null, faucet: null });
+    expect(await loadSdk(dir, logger)).toEqual({
+      decodePosition: null,
+      decodeSettings: null,
+      faucet: null,
+    });
   });
 });

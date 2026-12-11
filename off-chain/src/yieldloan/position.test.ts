@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { bech32Address } from "./data.js";
-import { encodeActiveDatum, encodeOfferDatum } from "./datum.js";
-import { decodePosition } from "./position.js";
+import { encodeActiveDatum, encodeOfferDatum, encodeSettingsDatum } from "./datum.js";
+import { decodePosition, decodeSettings } from "./position.js";
+import { settings } from "./test/chain.js";
 import {
   borrowerAddress,
   deployment,
@@ -97,5 +98,39 @@ describe("decodePosition", () => {
   ])("returns null for %s", (_case, address, value, datum) => {
     const amounts = Object.fromEntries(Object.entries(value).filter(([, q]) => q > 0n));
     expect(decodePosition(utxo(ref, address, amounts, datum), deployment)).toBeNull();
+  });
+});
+
+describe("decodeSettings (LC-15)", () => {
+  const unit = deployment.settings.policyId + deployment.settings.tokenName;
+  const settingsAddress = bech32Address(
+    { type: "script", hash: deployment.settings.policyId },
+    null,
+  );
+  const sref = { txHash: hash32("e2"), outputIndex: 0 };
+  const paused = { ...settings, paused: true };
+
+  it("reads the Settings datum, paused included", () => {
+    const u = utxo(
+      sref,
+      settingsAddress,
+      { lovelace: 2_000_000n, [unit]: 1n },
+      encodeSettingsDatum(paused),
+    );
+    expect(decodeSettings(u, deployment)).toEqual(paused);
+  });
+
+  it.each([
+    ["no Settings NFT", settingsAddress, { lovelace: 2_000_000n }, encodeSettingsDatum(settings)],
+    [
+      "another address",
+      borrowerAddress,
+      { lovelace: 2_000_000n, [unit]: 1n },
+      encodeSettingsDatum(settings),
+    ],
+    ["a position datum", settingsAddress, { lovelace: 2_000_000n, [unit]: 1n }, offerDatum],
+    ["no datum", settingsAddress, { lovelace: 2_000_000n, [unit]: 1n }, undefined],
+  ])("is null for %s", (_label, address, value, datum) => {
+    expect(decodeSettings(utxo(sref, address, value, datum), deployment)).toBeNull();
   });
 });

@@ -102,6 +102,7 @@ class YieldLoanError extends Error {
 // A repay's validity may end exactly at defaultFrom (an exclusive bound).
 
 decodePosition(utxo: UTxO, deployment: Deployment): Position | null   // null for anything that isn't a valid position
+decodeSettings(utxo: UTxO, deployment: Deployment): ProtocolSettings | null   // the live Settings datum (paused included); null for any other UTxO
 encodeLoanTerms(terms: LoanTerms): Data;  positionName(seed: UtxoRef): string;  protocolFee(principal: bigint, durationMs: number, params): bigint
 termsForLoanSize({ collateralLovelace, adaUsd, loanSizePct, durationMs, principal, extraRepayPct }): Pick<LoanTerms, ...>
 ```

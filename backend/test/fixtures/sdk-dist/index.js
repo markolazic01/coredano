@@ -2,3 +2,7 @@
 export function decodePosition() {
   return null;
 }
+
+export function decodeSettings() {
+  return null;
+}
