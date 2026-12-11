@@ -21,6 +21,11 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [`yieldloan.md`](yieldloan.md): the YieldLoan protocol.
+- [`yieldloan.md`](yieldloan.md): the YieldLoan protocol, its peer to peer
+  core and the build order of its layers.
+- [`reward-router.md`](reward-router.md): the reward router, a stake script
+  that forwards a lender's staking rewards to a fixed address (draft).
+- [`ylpool.md`](ylpool.md): the minimal USDCx pool that lends through the
+  peer to peer core (draft).
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
   generated project. It goes away together with the example validator.

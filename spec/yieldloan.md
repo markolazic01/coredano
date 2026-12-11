@@ -12,8 +12,33 @@ the loan is open the ledger pays the collateral's staking rewards to the
 lender. The borrower repays inside a fixed window and gets the collateral back,
 or the lender claims the collateral after the deadline.
 
-The validator never reads a price. There is no oracle, no liquidation and no
-pool: every offer and every loan is its own UTxO.
+The validator never reads a price. There is no oracle and no liquidation:
+every offer and every loan is its own UTxO.
+
+## Layers and build order
+
+YieldLoan is built in layers. Each layer is a lender to the one below it, so
+the P2P validator stays the only place where loans live.
+
+| Step | Layer                         | Spec                                   | Status                         |
+|------|-------------------------------|----------------------------------------|--------------------------------|
+| 1    | Stake credential change       | this document, `LoanTerms`             | Spec updated, code pending     |
+| 2    | P2P core (this document)      | this document                          | Handlers are stubs             |
+| 3    | Reward router                 | [`reward-router.md`](reward-router.md) | Draft                          |
+| 4    | Minimal USDCx pool (`ylpool`) | [`ylpool.md`](ylpool.md)               | Draft, only if 1 to 3 are done |
+
+Step 1 must land before the handlers are written, because Accept and Cancel
+check the lender's stake credential. Step 4 starts only when steps 1 to 3 pass
+their tests on preprod.
+
+The lender's stake credential can be a script (step 1), so the collateral's
+staking rewards can go to a contract instead of a person:
+
+- a **reward router** forwards a lender's rewards to a fixed address, for
+  example the lender's wallet or the pool (step 3);
+- the **pool** is a script lender. It posts ordinary offers into this
+  validator, and the rewards of every pool-funded loan accrue to the pool's
+  own stake credential (step 4).
 
 ## Actors
 
@@ -62,7 +87,7 @@ A position UTxO carries an inline `PositionDatum`, which is `Offer`
 | Field                 | Meaning                                                            |
 |-----------------------|--------------------------------------------------------------------|
 | `lender_address`      | Where the lender is paid.                                          |
-| `lender_stake_key`    | Stake key hash the collateral must carry.                          |
+| `lender_stake`        | Stake credential the collateral must carry: a key or a script.     |
 | `principal_asset`     | Policy id and asset name of the principal.                         |
 | `principal_amount`    | Units the borrower receives.                                       |
 | `repay_amount`        | Units the lender is owed. At least `principal_amount`.             |
@@ -168,7 +193,8 @@ Spend with `AcceptOffer { max_fee }`.
   before `expires_at`.
 - The offer is the only input whose payment credential is the YieldLoan script.
 - Exactly one output sits at the YieldLoan payment credential.
-  - Its stake credential is the inline key credential `lender_stake_key`.
+  - Its stake credential is `Inline(lender_stake)`. A script credential is
+    allowed, so a reward router or the pool can receive the rewards.
   - Its value is the NFT plus exactly `collateral_lovelace + reserve_lovelace`
     lovelace, where the reserve is the lovelace in the offer input.
   - Its datum is an inline `Active` with the same `LoanTerms`, and
@@ -189,7 +215,8 @@ Spend with `Repay`.
 - The loan is the only input at the YieldLoan payment credential, and the NFT
   is burned.
 - An output to `lender_address` holds at least `repay_amount` of the principal
-  asset and at least `reserve_lovelace` lovelace.
+  asset and at least `reserve_lovelace` lovelace, and carries the position's
+  payout tag (see Payout tag).
 - A separate output to `borrower_address` holds at least `collateral_lovelace`
   lovelace.
 
@@ -201,7 +228,15 @@ Spend with `ClaimDefault`.
 - The loan is the only input at the YieldLoan payment credential, and the NFT
   is burned.
 - An output to `lender_address` holds at least
-  `collateral_lovelace + reserve_lovelace` lovelace.
+  `collateral_lovelace + reserve_lovelace` lovelace, and carries the
+  position's payout tag.
+
+### Payout tag
+
+Every payout to `lender_address` carries an inline datum equal to the
+position NFT's asset name. A script lender, such as the pool, uses the tag to
+match each incoming payment to the loan it closes, and the tag makes it plain
+which obligation an output pays. A key lender can ignore it.
 
 ### Burning
 
@@ -222,7 +257,8 @@ The spend rules above decide when an NFT may leave a position.
 6. Every loan that opens pays the computed fee. A default pays the protocol
    nothing.
 7. Pausing or changing Settings never blocks cancel, repay or claim default.
-8. One payment cannot satisfy two obligations.
+8. One payment cannot satisfy two obligations: a transaction spends at most
+   one position, and every lender payout is tagged with that position's name.
 
 ## Known limits
 
@@ -231,6 +267,14 @@ The spend rules above decide when an NFT may leave a position.
 - The lender chooses the stake pool and can change it. Rewards depend on that
   pool.
 - The collateral's governance weight follows the lender's stake credential for
-  the term.
+  the term. Router and pool credentials delegate to the Always Abstain DRep, so
+  borrowers' ADA does not vote for anyone while it is locked. Offers should
+  show the lender's DRep so borrowers can choose.
+- Since the Plomin hard fork a key stake credential must be delegated to a DRep
+  before it can withdraw rewards. Whether a script credential is exempt is not
+  yet checked on preprod; router and pool scripts delegate to Always Abstain
+  either way.
+- A loan cannot be repaid before `repay_from`. Early repayment is on the
+  roadmap.
 - Staking rewards arrive two to three epochs after the snapshot that earned
   them, so some arrive after the loan closes.

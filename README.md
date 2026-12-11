@@ -10,7 +10,8 @@ A borrower locks ADA and receives a loan in a native token, for example a stable
 
 - **No oracle.** The validator never needs a price.
 - **No liquidation.** Terms are fixed when the loan opens. The borrower repays in time and gets the collateral back, or the lender claims the collateral after the deadline.
-- **Peer to peer.** Every offer and every loan is its own UTxO with its own position NFT. There is no pool and no shared bad debt.
+- **Peer to peer at the core.** Every offer and every loan is its own UTxO with its own position NFT.
+- **Programmable stake credential (planned).** The collateral can be staked to a script instead of a key, so rewards can flow to a reward router or into a USDCx pool that lends through the same peer to peer offers. See [`spec/yieldloan.md`](spec/yieldloan.md#layers-and-build-order).
 - **Optional premium.** A lender can ask for a repayment above the principal when staking rewards alone are not enough.
 
 The protocol earns a fee on the principal when a loan opens.
@@ -31,7 +32,10 @@ Work in progress. This list is updated as parts land.
 
 - [x] Project scaffold from cardano-init
 - [x] ContractsLibrary added as a dependency
+- [ ] `LoanTerms.lender_stake` becomes a stake credential (spec updated, `types.ak` pending)
 - [ ] YieldLoan validator and its tests (the scaffold's gift card example is still in place until then)
+- [ ] Reward router stake validator ([spec](spec/reward-router.md), draft)
+- [ ] Minimal USDCx pool, only if everything above is done ([spec](spec/ylpool.md), draft)
 - [ ] Off-chain transaction builders and devnet end to end test
 - [ ] Preprod deployment
 - [ ] Frontend
