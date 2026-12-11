@@ -1,9 +1,23 @@
-//// Position NFT naming. See `spec/yieldloan.md`, Assets.
+//// The position NFT and the position UTxO that holds it. See
+//// `spec/yieldloan.md`, Assets.
 
 use aiken/cbor
+use aiken/collection/dict
+use aiken/collection/list
 use aiken/crypto
-use cardano/assets.{AssetName}
-use cardano/transaction.{OutputReference}
+use cardano/address.{Script}
+use cardano/assets.{AssetName, Assets, Lovelace, PolicyId}
+use cardano/transaction.{Input, Output, OutputReference}
+
+/// The position UTxO a spend handler is validating.
+pub type Position {
+  /// The YieldLoan script hash, which is also the NFT's policy id.
+  policy: PolicyId,
+  /// The position NFT's asset name.
+  name: AssetName,
+  /// Lovelace in the position UTxO.
+  lovelace: Lovelace,
+}
 
 /// Asset name of the position NFT minted with `seed`.
 ///
@@ -15,6 +29,61 @@ pub fn position_name(seed: OutputReference) -> AssetName {
   seed
     |> cbor.serialise
     |> crypto.blake2b_256
+}
+
+/// The position at `own_ref`. Fails unless it sits at a script and holds
+/// exactly one token of that script's policy, which is what makes it
+/// authentic: the mint handler only ever puts a fresh NFT at the script.
+pub fn spent(own_ref: OutputReference, inputs: List<Input>) -> Position {
+  expect Some(input) = transaction.find_input(inputs, own_ref)
+  expect Script(policy) = input.output.address.payment_credential
+  when dict.to_pairs(assets.tokens(input.output.value, policy)) is {
+    [Pair(name, 1)] ->
+      Position {
+        policy,
+        name,
+        lovelace: assets.lovelace_of(input.output.value),
+      }
+    _ -> fail @"position: the input does not hold exactly one position NFT"
+  }
+}
+
+/// Outputs whose payment credential is the YieldLoan script, whatever their
+/// stake credential.
+pub fn outputs_at_script(
+  outputs: List<Output>,
+  policy: PolicyId,
+) -> List<Output> {
+  list.filter(outputs, fn(o) { o.address.payment_credential == Script(policy) })
+}
+
+/// Spec Invariant 8: a transaction spends at most one position, so one
+/// payout can never be counted for two positions.
+pub fn is_only_script_input(inputs: List<Input>, policy: PolicyId) -> Bool {
+  list.count(
+    inputs,
+    fn(i) { i.output.address.payment_credential == Script(policy) },
+  ) == 1
+}
+
+/// The transaction burns this position's NFT and mints or burns nothing else
+/// under the policy.
+pub fn burns_only(mint: Assets, position: Position) -> Bool {
+  dict.to_pairs(assets.tokens(mint, position.policy)) == [
+    Pair(position.name, -1),
+  ]
+}
+
+/// The transaction mints or burns nothing under the policy.
+pub fn mints_nothing(mint: Assets, policy: PolicyId) -> Bool {
+  dict.is_empty(assets.tokens(mint, policy))
+}
+
+/// `BurnPosition`: something is burned under the policy and nothing minted.
+/// The spend rules decide when a position may close.
+pub fn only_burns(mint: Assets, policy: PolicyId) -> Bool {
+  let tokens = dict.to_pairs(assets.tokens(mint, policy))
+  tokens != [] && list.all(tokens, fn(token) { token.2nd < 0 })
 }
 
 // Test vectors shared with the off-chain code. The expected values were
