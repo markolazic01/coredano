@@ -3,13 +3,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const SCREENS = [
-  ["How it works", "/"],
-  ["Borrow", "/borrow"],
-  ["My loans", "/loans"],
+  ["Borrow", "/"],
   ["Lend", "/lend"],
-  ["Market", "/market"],
-  ["Crash test", "/crash-test"],
-  ["Earn", "/earn"],
+  ["Portfolio", "/portfolio"],
+  ["Not found", "/no-such-page"],
 ] as const;
 
 for (const [name, path] of SCREENS) {

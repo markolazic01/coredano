@@ -58,3 +58,19 @@ Proposed INTERFACES.md changes (section 2 and 4):
 - Preprod params: "minimum term 14 days, maximum 365 days; repay window 7 days and grace 3 days, fixed". Drop "scaled down for terms under 14 days". Devnet minimum term 2 minutes.
 - `params.maxValidityMs` (optional number): widest accept validity range.
 - `GET /api/stats` `offeredPrincipal` excludes expired offers. `/api/chain/*` answers 503 `chain_unavailable` when the indexer is unreachable.
+
+## State-machine gaps: integration on s1/v2
+
+`s1/v2` now merges `stage1/base` and the fix branches `s1/states-chain`, `s1/states-backend` and `s1/states-frontend` (only conflict: INTERFACES.md section 4, resolved to the backend's served shapes plus the frontend's additive `paused?` and `txs/{hash}` notes). `docs/stage1/STATE_MACHINES.md` is rewritten for the fixed code (16 machines). This supersedes the "Not fixed" lists above. All 62 gap ids are fixed:
+
+- On-chain, 9770d67: LC-06 (accept requires opened_at < repay_from < default_from; Settings validator range-checks), LC-07. Script hashes changed: preprod needs a redeploy.
+- Off-chain, d0a427f: LC-02 (Settings by NFT, positions only while unspent), LC-11, LC-12 (submit margins, repay range may end at default_from), LC-14 (SDK refuses expires_at under 60 s ahead; the validator still allows it), FAU-2 (deployer top-up).
+- Backend, c45f5c7: API-1, API-2, IDX-1, IDX-3, IDX-4, IDX-5, IDX-6, IDX-7, IDX-8, LC-01, LC-03, LC-04, LC-05, LC-08, LC-09, LC-13, PRICE-1, PRICE-2, JOB-1, FAU-1, SUB-1, SUB-2. Earlier: IDX-2, LC-16 (b7dd7c1), FAU-3 (2279169).
+- Backend + SDK, e65c0a7: LC-15 (`/api/config` serves `paused` from the live Settings datum; SDK `decodeSettings`).
+- Demo, a87159e: DEMO-1, DEMO-2, DEMO-3.
+- Frontend, d00b256, fd2f001, 25d8b8f: TX-1, TX-2, TX-3, TX-4, TX-5, TX-6, ERR-1, FORM-1, FORM-2, FORM-3, FORM-4, LOAN-1, LOAN-2, WAL-1, WAL-2, WAL-3, WAL-4, WAL-5, WAL-6, DATA-1, DATA-2, DATA-3, ROUTE-1, ROUTE-2, SUB-3, LC-10.
+- Integration, 36987d0: the frontend's health schema expected `ok: true` and a `syncing` state, so any unsynced `/api/health` failed to parse and read as "server unreachable"; it now reads the served IndexerReport (API-1, DATA-2).
+
+Interface notes from frontend.md, applied: `config.paused` (e65c0a7), `health.indexer` (served as IndexerReport, `lagMs` not `lagSlots`; 36987d0), `OfferView.status` (c45f5c7), `/api/chain/txs/{hash}` in the proxy allowlist, `params.maxValidityMs` for fillability, 1/3/6/12-month terms (1f6ef31, demo seeds a 365-day offer).
+
+Still open (not state gaps): L1 is now resolved in INTERFACES.md; L3 (grace not snapshotted in the datum); the validator does not refuse an offer minted already expired (SDK does).

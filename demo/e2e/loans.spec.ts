@@ -4,37 +4,46 @@ import { MeshWallet } from "@meshsdk/core";
 import { expect, test } from "@playwright/test";
 
 import { demoWallets } from "../src/wallets.js";
-import { BACKEND, borrow, connect, offer, signAndConfirm, waitForButton } from "./helpers.js";
+import {
+  BACKEND,
+  borrow,
+  connect,
+  offer,
+  signAndConfirm,
+  uniqueAmount,
+  waitForButton,
+} from "./helpers.js";
 
 const MINUTE = 60_000;
 
+// Demo terms of 5 minutes: the repay window (1 min) opens at minute 4 and the
+// lender may claim from minute 6 (term + 1 min grace).
 test("lend, borrow, then repay in the repay window", async ({ page }) => {
-  await offer(page, "Lender A", "2 minutes", "30%");
-  await borrow(page, "2 minutes", "30%");
+  const amount = uniqueAmount(30);
+  await offer(page, "Lender A", amount, "5 min", "30%");
+  await borrow(page, amount, "5 minutes");
 
-  await page.goto("/loans");
-  await connect(page, "Borrower");
-  // A two-minute loan: the repay window opens a minute after it does.
-  await waitForButton(page, "My loans", "Repay", 3 * MINUTE);
-  await page.getByRole("button", { name: "Repay", exact: true }).first().click();
-  await signAndConfirm(page);
-  await expect(page.getByRole("cell", { name: "Repaid" }).first()).toBeVisible();
+  const repay = await waitForButton(page, `Repay ${amount} tUSDC`, /^Repay \d/, 7 * MINUTE);
+  await repay.click();
+  await signAndConfirm(page, /^Repay \d/);
+  await page.getByText(/^History · /).click();
+  await expect(page.getByText(`Repaid ${amount} tUSDC · got `, { exact: false })).toBeVisible();
 });
 
 test("borrow, let it default, the lender claims and its stake key earns rewards", async ({
   page,
   request,
 }) => {
-  await offer(page, "Lender C", "2 minutes", "50%");
-  await borrow(page, "2 minutes", "50%");
+  const amount = uniqueAmount(60);
+  await offer(page, "Lender C", amount, "5 min", "50%");
+  await borrow(page, amount, "5 minutes");
 
-  await page.goto("/lend");
   await connect(page, "Lender C");
-  // default_from = maturity + grace: three minutes after the loan opens.
-  await waitForButton(page, "Lend", "Claim ADA", 5 * MINUTE);
-  await page.getByRole("button", { name: "Claim ADA", exact: true }).first().click();
-  await signAndConfirm(page);
-  await expect(page.getByRole("cell", { name: "ADA claimed" }).first()).toBeVisible();
+  const claim = await waitForButton(page, `didn't repay ${amount} tUSDC`, /^Claim \d/, 9 * MINUTE);
+  await claim.click();
+  await signAndConfirm(page, /^Claim \d/);
+  await page.getByText(/^History · /).click();
+  await expect(page.getByText(/^Not repaid · claimed /).first()).toBeVisible();
 
   // The locked collateral sat at the script under Lender C's stake credential,
   // delegated by `just demo`; its rewards reach that credential, not the borrower.

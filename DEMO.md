@@ -23,7 +23,7 @@ A healthy devnet already on 8080 is reused, and setup skips what is already done
 2. Deploys YieldLoan (Settings, tUSDC, reference script).
 3. Funds four deterministic demo wallets: Borrower and Lenders A, B and C.
 4. Registers the lenders' stake keys and delegates them to the devnet pool.
-5. Seeds 12 offers. Lender A offers 30% loan sizes, B 40% and C 50%, each with terms of 2 min, 5 min, 30 min and 30 days.
+5. Seeds offers: Lender A at a 30% loan size, B 40% and C 50%, each with terms of 2 min, 5 min, 30 min, 30 days and 365 days. A rerun reuses a healthy devnet and skips the steps already done.
 6. Starts the backend and the frontend.
 
 Logs are in `demo/.run/`.
@@ -31,12 +31,12 @@ Logs are in `demo/.run/`.
 ## What to click
 
 1. Click **Connect wallet** and pick **Borrower (demo)**.
-2. **Borrow**: set the term to 2 minutes, choose a loan size, then click **Borrow** and **Sign in wallet**.
-3. **My loans**: after a minute the loan shows **Repay now**. Click **Repay**.
-4. To show a default, borrow again and don't repay. Three minutes later, connect **Lender C (demo)** (or the lender whose offer you took). On **Lend**, click **Claim ADA**.
-5. The lender's rewards appear under **Lend** and at `GET /api/rewards?stake=<stake address>`. The collateral sits at the script under the lender's stake key, so its rewards go to the lender, not the borrower.
+2. **Borrow**: in **All offers**, click **Borrow** on a 2-minute row, then the sheet's **Borrow … tUSDC** button. The sheet says done once the loan is indexed.
+3. **Portfolio**: after a minute the loan moves to **Needs action** with **Repay …**. Click it and confirm.
+4. To show a default, borrow again and don't repay. Three minutes later, connect **Lender C (demo)** (or the lender whose offer you took). On **Portfolio**, click **Claim … ADA**.
+5. **Lend**: post an offer (switch on **Demo terms** for 5 or 30 minutes). The lender's rewards are at `GET /api/rewards?stake=<stake address>`. The collateral sits at the script under the lender's stake key, so its rewards go to the lender, not the borrower.
 
-The end-to-end test runs these flows headless, plus an axe scan of every screen. It takes about 8 minutes:
+The end-to-end test runs these flows headless, with 5-minute offers it posts itself, plus an axe scan of every screen. It takes about 12 minutes:
 
 ```bash
 just e2e         # needs a running `just demo`

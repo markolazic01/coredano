@@ -1,84 +1,121 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export const BACKEND = process.env.DEMO_BACKEND_URL ?? "http://localhost:8787";
 
 /** Connects a devnet demo wallet by its label, disconnecting any other first. */
 export async function connect(page: Page, label: string): Promise<void> {
-  const connected = page.getByRole("button", { name: /·/ });
-  if (await connected.isVisible()) await connected.click();
-  await page.getByRole("button", { name: "Connect wallet" }).click();
-  await page.getByRole("button", { name: `${label} (demo)` }).click();
-  await expect(page.getByRole("button", { name: new RegExp(`^${label} ·`) })).toBeVisible();
+  const header = page.getByRole("banner");
+  const chip = header.getByRole("button", { name: /^Wallet / });
+  const connectButton = header.getByRole("button", { name: "Connect wallet" });
+  // After a reload the app silently reconnects the last wallet (TX-5): let that settle first.
+  await page.waitForLoadState("networkidle");
+  await expect(header.getByRole("button", { name: "Reconnecting…" })).toBeHidden();
+  await expect(chip.or(connectButton)).toBeVisible();
+  if (await chip.isVisible()) {
+    if (await header.getByRole("button", { name: new RegExp(`^Wallet ${label}`) }).isVisible()) {
+      return;
+    }
+    await chip.click();
+    await page
+      .getByRole("group", { name: "Wallet" })
+      .getByRole("button", { name: "Disconnect" })
+      .click();
+  }
+  await connectButton.click();
+  await page
+    .getByRole("dialog", { name: "Connect a wallet" })
+    .getByRole("button", { name: `${label} (demo)` })
+    .click();
+  await expect(header.getByRole("button", { name: new RegExp(`^Wallet ${label}`) })).toBeVisible();
 }
 
-/** Signs the open review and waits until the indexer has the transaction. */
-export async function signAndConfirm(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Sign in wallet" }).click();
-  const done = page.getByText("Done. Your screens are up to date.");
-  const failed = page.getByRole("alert");
-  await expect(done.or(failed)).toBeVisible({ timeout: 90_000 });
-  if (await failed.isVisible()) {
-    await failed
-      .getByText("Details")
-      .click()
-      .catch(() => undefined);
-    throw new Error(`the transaction failed: ${await failed.innerText()}`);
+const DONE = /^Done! |^Offer live\.|^Repaid\.|^Claimed\.|^Offer withdrawn\./;
+const FAILED =
+  /didn't go through|filled this offer first|already closed|declined in your wallet|couldn't confirm/;
+
+/**
+ * Signs the open sheet with its main button and waits until the indexer has the transaction:
+ * the sheet only says done once the position shows the change (TX-4).
+ */
+export async function signAndConfirm(page: Page, title: string | RegExp): Promise<void> {
+  const sheet = page.getByRole("dialog", { name: title });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: title, exact: true }).click();
+  const done = sheet.getByRole("heading", { name: DONE });
+  const failed = sheet.getByRole("alert").or(sheet.getByText(FAILED));
+  await expect(done.or(failed).first()).toBeVisible({ timeout: 120_000 });
+  if (!(await done.isVisible())) {
+    throw new Error(`the transaction failed: ${await sheet.innerText()}`);
   }
-  await page.getByRole("status").getByRole("button").click();
+  await sheet.getByRole("button", { name: /^Close / }).click();
+  await expect(sheet).toBeHidden();
 }
 
 /**
- * Revisits the screen until `button` shows up: a loan's status moves with the clock, not with an
- * event. Navigation stays inside the app, so the wallet stays connected.
+ * Revisits Portfolio until the card that mentions `card` shows its `button`: a loan's phase moves
+ * with the clock. Navigation stays inside the app, so the wallet stays connected.
  */
 export async function waitForButton(
   page: Page,
-  screen: string,
-  name: string,
+  card: string,
+  name: RegExp,
   timeoutMs: number,
-): Promise<void> {
+): Promise<Locator> {
   const nav = page.getByRole("navigation", { name: "Main" });
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    await nav.getByRole("link", { name: "Market" }).click();
-    await nav.getByRole("link", { name: screen }).click();
-    const button = page.getByRole("button", { name, exact: true }).first();
+    await nav.getByRole("link", { name: "Borrow" }).click();
+    await nav.getByRole("link", { name: "Portfolio" }).click();
+    const button = page
+      .getByRole("main")
+      .getByRole("article")
+      .filter({ hasText: card })
+      .getByRole("button", { name });
     const shown = await button.waitFor({ timeout: 3_000 }).then(
       () => true,
       () => false,
     );
-    if (shown) return;
-    if (Date.now() > deadline) throw new Error(`no "${name}" button after ${String(timeoutMs)} ms`);
+    if (shown) return button;
+    if (Date.now() > deadline) {
+      throw new Error(`no ${String(name)} button for "${card}" after ${String(timeoutMs)} ms`);
+    }
     await page.waitForTimeout(5_000);
   }
 }
 
-/** A lender puts up an offer through the Lend screen, so every run has one to take. */
+/** A whole tUSDC amount in [min, min + 30) that this run alone uses, so cards can be told apart. */
+export const uniqueAmount = (min: number): string => String(min + Math.floor(Math.random() * 30));
+
+/** A lender posts an offer with a demo term through the Lend screen. */
 export async function offer(
   page: Page,
   lender: string,
+  amount: string,
   term: string,
   loanSize: string,
 ): Promise<void> {
   await page.goto("/lend");
   await connect(page, lender);
-  await page.getByLabel(/Amount to lend/).fill("100");
-  await page.getByRole("button", { name: loanSize }).click();
-  await page.getByLabel("Term").selectOption({ label: term });
-  await page.getByRole("button", { name: "Create offer" }).click();
-  await expect(page.getByRole("dialog", { name: "Offer a loan" })).toBeVisible();
-  await signAndConfirm(page);
+  const form = page.getByRole("form", { name: "New offer" });
+  await form.getByRole("textbox", { name: "1 · Amount" }).fill(amount);
+  const demoTerms = form.getByRole("switch", { name: "Demo terms" });
+  if ((await demoTerms.getAttribute("aria-checked")) !== "true") await demoTerms.click();
+  await form.getByRole("radio", { name: term, exact: true }).click();
+  await form.getByRole("radio", { name: loanSize, exact: true }).click();
+  const title = `Post offer · ${amount} tUSDC`;
+  await page.getByRole("button", { name: title }).click();
+  await signAndConfirm(page, title);
 }
 
-export async function borrow(page: Page, term: string, loanSize: string): Promise<void> {
-  await page.goto("/borrow");
+/** The borrower fills that offer from the Borrow screen's book. */
+export async function borrow(page: Page, amount: string, termWords: string): Promise<void> {
+  await page.goto("/");
   await connect(page, "Borrower");
-  await page.getByLabel("Term").selectOption({ label: term });
-  await page.getByRole("button", { name: loanSize }).click();
-  const submit = page.getByRole("button", { name: "Borrow", exact: true });
-  // Enabled once an offer of that term and loan size is on the market.
-  await expect(submit).toBeEnabled();
-  await submit.click();
-  await expect(page.getByRole("dialog", { name: "Borrow" })).toBeVisible();
-  await signAndConfirm(page);
+  const row = page
+    .getByRole("region", { name: "All offers" })
+    .getByRole("button", { name: `Borrow ${amount} tUSDC for ${termWords}` })
+    .first();
+  await expect(row).toBeEnabled({ timeout: 60_000 });
+  await row.click();
+  await signAndConfirm(page, `Borrow ${amount} tUSDC`);
 }

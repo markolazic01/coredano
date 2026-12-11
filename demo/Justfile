@@ -11,7 +11,7 @@ up *mode:
 down:
     @sh scripts/down.sh
 
-# Playwright, headless, against a running `just demo` (about 8 minutes: loans run in real time).
+# Playwright, headless, against a running `just demo` (about 12 minutes: loans run in real time).
 e2e: _install
     npx playwright install --only-shell chromium >/dev/null
     npx playwright test
