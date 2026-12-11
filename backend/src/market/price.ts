@@ -19,6 +19,8 @@ export interface PriceServiceOptions {
   now?: () => number;
   ttlMs?: number;
   baseUrl?: string;
+  /** Give up on CoinGecko after this long; the cached series is served instead. */
+  timeoutMs?: number;
 }
 
 interface Entry {
@@ -75,7 +77,10 @@ export class PriceService {
   private async fetchSeries(days: number, stale: Entry | null): Promise<PricePoint[]> {
     try {
       const url = `${this.baseUrl}/coins/cardano/market_chart?vs_currency=usd&days=${String(days)}`;
-      const res = await this.options.fetch(url, { headers: { accept: "application/json" } });
+      const res = await this.options.fetch(url, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(this.options.timeoutMs ?? 15_000),
+      });
       if (!res.ok) throw new Error(`CoinGecko answered ${String(res.status)}`);
       const parsed = marketChartSchema.safeParse(await res.json());
       if (!parsed.success) throw new Error("CoinGecko: unexpected response shape");

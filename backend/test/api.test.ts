@@ -183,10 +183,11 @@ describe("GET /api/positions/:name", () => {
 });
 
 describe("GET /api/stats and /api/config", () => {
-  it("aggregates the market", async () => {
+  it("aggregates the market, without expired offers", async () => {
     const { body } = await getJson(app, "/api/stats");
     expect(statsSchema.parse(body)).toEqual({
-      offeredPrincipal: "900000000",
+      // O1 400 + O4 100; O3 (400) expired and can't be taken.
+      offeredPrincipal: "500000000",
       lockedLovelace: "2000000000",
       activeLoans: 1,
       repaidLoans: 1,

@@ -23,6 +23,8 @@ export interface BlockfrostOptions {
   spentScanDepth?: number;
   /** Ask for the script's UTxOs by address, not by script credential (Yaci Store). */
   byAddress?: boolean;
+  /** Give up on an upstream request after this long, so a silent upstream can't hang the indexer. */
+  timeoutMs?: number;
 }
 
 const MAX_PAGES = 1000;
@@ -91,15 +93,16 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
   const doFetch = options.fetch ?? fetch;
   const pageSize = options.pageSize ?? 100;
   const scanDepth = options.spentScanDepth ?? 50;
+  const timeoutMs = options.timeoutMs ?? 30_000;
   const headers: Record<string, string> = {};
   if (options.projectId) headers.project_id = options.projectId;
 
   async function request(path: string, init?: RequestInit): Promise<Response> {
-    const res = await doFetch(`${base}${path}`, {
+    return doFetch(`${base}${path}`, {
       ...init,
       headers: { ...headers, ...(init?.headers as Record<string, string> | undefined) },
+      signal: AbortSignal.timeout(timeoutMs),
     });
-    return res;
   }
 
   async function get<S extends z.ZodType>(path: string, schema: S): Promise<z.infer<S> | null> {
@@ -225,11 +228,12 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
         body: Buffer.from(cborHex, "hex"),
       });
       if (!res.ok) throw new ChainError(res.status, await snippet(res));
-      const body: unknown = await res.json();
+      // Blockfrost answers a JSON string; some Blockfrost-compatible servers answer bare text.
+      const text = (await res.text()).trim();
       const txHash = z
         .string()
         .regex(/^[0-9a-f]{64}$/)
-        .safeParse(body);
+        .safeParse(text.startsWith('"') ? text.slice(1, -1) : text);
       if (!txHash.success) throw new ChainError(502, "submit: unexpected response shape");
       return txHash.data;
     },

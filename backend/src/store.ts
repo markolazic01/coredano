@@ -321,12 +321,16 @@ export class Store {
       .map((r) => ({ type: str(r.type) as CredentialType, hash: str(r.hash) ?? "" }));
   }
 
-  stats(): Stats {
+  /** Market totals; offers that expired by `now` can't be taken, so they are not counted as on offer. */
+  stats(now: number = Number.MAX_SAFE_INTEGER): Stats {
     const sum = (rows: Row[], key: string) =>
       rows.reduce((acc, r) => acc + BigInt(str(r[key]) ?? "0"), 0n).toString();
     const offers = this.db
-      .prepare("SELECT principal_amount FROM positions WHERE closed_as IS NULL AND kind = 'offer'")
-      .all();
+      .prepare(
+        "SELECT principal_amount FROM positions WHERE closed_as IS NULL AND kind = 'offer'" +
+          " AND (expires_at IS NULL OR expires_at > ?)",
+      )
+      .all(now);
     const active = this.db
       .prepare(
         "SELECT collateral_lovelace FROM positions WHERE closed_as IS NULL AND kind = 'active'",

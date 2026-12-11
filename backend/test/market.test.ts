@@ -67,6 +67,17 @@ describe("PriceService", () => {
     expect(price.latest()).toBe(0.9021);
   });
 
+  it("does not hang on a silent CoinGecko: it answers 503 after the timeout", async () => {
+    const silent: Fetch = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("timed out", "TimeoutError"));
+        });
+      });
+    const price = new PriceService({ fetch: silent, cacheDir: dir, logger, timeoutMs: 20 });
+    await expect(price.history(180)).rejects.toMatchObject({ status: 503 });
+  });
+
   it("shares one request between concurrent callers", async () => {
     const { fetch, calls } = counting(ok);
     const price = service(fetch);

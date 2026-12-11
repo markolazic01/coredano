@@ -90,5 +90,5 @@ export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
     return c.json({ ...view, events: deps.store.events(name).map(eventView) });
   });
 
-  app.get("/api/stats", (c) => c.json(deps.store.stats()));
+  app.get("/api/stats", (c) => c.json(deps.store.stats(deps.now())));
 }

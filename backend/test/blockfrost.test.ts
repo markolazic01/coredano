@@ -141,6 +141,22 @@ describe("Blockfrost chain reader", () => {
     await expect(chain(odd).tip()).rejects.toThrow(/unexpected response shape/);
   });
 
+  it("accepts the hash as bare text, as some Blockfrost-compatible servers send it", async () => {
+    const text: Fetch = () => Promise.resolve(new Response(`${h("cc", 32)}\n`));
+    expect(await chain(text).submitTx("84")).toBe(h("cc", 32));
+  });
+
+  it("gives up on a silent upstream instead of hanging", async () => {
+    const silent: Fetch = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("timed out", "TimeoutError"));
+        });
+      });
+    const reader = createBlockfrostChain({ baseUrl: BASE, fetch: silent, timeoutMs: 20 });
+    await expect(reader.tip()).rejects.toThrow(/timed out/);
+  });
+
   it("treats a missing tx as an error", async () => {
     await expect(chain().txPoint(h("00", 32))).rejects.toThrow(/not found/);
     expect(await chain().txPoint(h("f4", 32))).toEqual({

@@ -95,6 +95,16 @@ describe("/api/chain proxy", () => {
     expect((await app.request("/api/chain/genesis")).status).toBe(503);
   });
 
+  it("answers 503 when the indexer is unreachable", async () => {
+    const down: ChainForward = () => Promise.reject(new TypeError("fetch failed"));
+    const { app } = makeApp({ chainForward: down });
+    const res = await app.request("/api/chain/genesis");
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+      "chain_unavailable",
+    );
+  });
+
   it("rate-limits each IP", async () => {
     const { forward } = recorder();
     const { app } = makeApp({ chainForward: forward });

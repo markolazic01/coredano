@@ -60,10 +60,13 @@ export function chainProxyRoutes(app: Hono, deps: ChainProxyDeps): void {
       throw new ApiError(413, "payload_too_large", "request body too large");
     }
     const contentType = c.req.header("content-type");
-    const res = await deps.chainForward(`${path}${url.search}`, {
+    const forward = deps.chainForward;
+    const res = await forward(`${path}${url.search}`, {
       method,
       ...(body === undefined ? {} : { body }),
       ...(contentType === undefined ? {} : { contentType }),
+    }).catch(() => {
+      throw new ApiError(503, "chain_unavailable", "the chain indexer is not reachable");
     });
     return new Response(await res.arrayBuffer(), {
       status: res.status,
@@ -87,5 +90,6 @@ export function indexerForward(
         ...(init.contentType === undefined ? {} : { "content-type": init.contentType }),
       },
       ...(init.body === undefined ? {} : { body: init.body }),
+      signal: AbortSignal.timeout(30_000),
     });
 }
