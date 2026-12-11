@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { scriptCredential } from "../cardano/address.js";
+import { scriptAddress, scriptCredential } from "../cardano/address.js";
 import {
   ChainError,
   type Block,
@@ -21,6 +21,8 @@ export interface BlockfrostOptions {
   pageSize?: number;
   /** How many recent script transactions to scan when `consumed_by_tx` is unavailable. */
   spentScanDepth?: number;
+  /** Ask for the script's UTxOs by address, not by script credential (Yaci Store). */
+  byAddress?: boolean;
 }
 
 const MAX_PAGES = 1000;
@@ -42,11 +44,21 @@ const utxoSchema = z.object({
   inline_datum: z.string().nullish(),
   reference_script_hash: z.string().nullish(),
 });
-const txSchema = z.object({ hash: z.string(), slot: z.number().int(), block_time: z.number() });
+const txSchema = z.object({
+  hash: z.string(),
+  slot: z.number().int(),
+  block_height: z.number().int(),
+  /** Yaci Store leaves it out; the block then has it. */
+  block_time: z.number().optional(),
+});
 const txUtxosSchema = z.object({
   inputs: z.array(z.object({ tx_hash: z.string(), output_index: z.number().int() })),
   outputs: z.array(
-    z.object({ output_index: z.number().int(), consumed_by_tx: z.string().nullish() }),
+    z.object({
+      output_index: z.number().int(),
+      address: z.string().optional(),
+      consumed_by_tx: z.string().nullish(),
+    }),
   ),
 });
 const addressTxsSchema = z.array(z.object({ tx_hash: z.string() }));
@@ -117,11 +129,18 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
 
   async function txPoint(txHash: string): Promise<TxPoint> {
     const tx = await must(`/txs/${txHash}`, txSchema);
-    return { txHash: tx.hash, slot: tx.slot, time: tx.block_time * 1000 };
+    const seconds =
+      tx.block_time ?? (await must(`/blocks/${String(tx.block_height)}`, blockSchema)).time;
+    return { txHash: tx.hash, slot: tx.slot, time: seconds * 1000 };
   }
 
-  async function scanForSpender(ref: UtxoRef, scriptHash: string): Promise<TxPoint | null> {
-    const path = `/addresses/${scriptCredential(scriptHash)}/transactions?order=desc&count=${String(scanDepth)}`;
+  async function scanForSpender(
+    ref: UtxoRef,
+    scriptHash: string,
+    address: string | undefined,
+  ): Promise<TxPoint | null> {
+    const where = options.byAddress && address ? address : scriptCredential(scriptHash);
+    const path = `/addresses/${where}/transactions?order=desc&count=${String(scanDepth)}`;
     const txs = (await get(path, addressTxsSchema)) ?? [];
     for (const { tx_hash } of txs) {
       if (tx_hash === ref.txHash) return null;
@@ -144,11 +163,16 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
       return block === null ? null : toBlock(block);
     },
 
-    async scriptUtxos(scriptHash) {
-      const utxos = await pages(
-        `/addresses/${scriptCredential(scriptHash)}/utxos`,
-        z.array(utxoSchema),
-      );
+    async scriptUtxos(scriptHash, stakes) {
+      // Blockfrost takes the script credential; Yaci Store only takes addresses, so there it is
+      // the offers' enterprise address plus one base address per known lender stake.
+      const addresses = options.byAddress
+        ? [null, ...stakes].map((stake) => scriptAddress(scriptHash, stake))
+        : [scriptCredential(scriptHash)];
+      const utxos: z.infer<typeof utxoSchema>[] = [];
+      for (const address of addresses) {
+        utxos.push(...(await pages(`/addresses/${address}/utxos`, z.array(utxoSchema))));
+      }
       return utxos.map(toChainUtxo);
     },
 
@@ -160,7 +184,7 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
       if (out?.consumed_by_tx) return txPoint(out.consumed_by_tx);
       // Providers without `consumed_by_tx` (Yaci) need the scan; null means "not spent yet".
       if (out?.consumed_by_tx === null) return null;
-      return scanForSpender(ref, scriptHash);
+      return scanForSpender(ref, scriptHash, out?.address);
     },
 
     async epochStakes(epochs) {

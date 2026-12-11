@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseAddress, scriptCredential, stakeAddress } from "../src/cardano/address.js";
+import {
+  parseAddress,
+  scriptAddress,
+  scriptCredential,
+  stakeAddress,
+} from "../src/cardano/address.js";
 import { bech32 } from "@scure/base";
 import { baseAddress, h } from "./fakes.js";
 
@@ -51,5 +56,25 @@ describe("parseAddress", () => {
 
   it("encodes a script credential for Blockfrost", () => {
     expect(scriptCredential(h("5c", 28)).startsWith("script1")).toBe(true);
+  });
+});
+
+describe("scriptAddress", () => {
+  it("encodes the enterprise script address the deploy step writes", () => {
+    const hash = "f28d16d29746c8a58b051934ee0291319cd3e25d65103adb62ac7386";
+    expect(scriptAddress(hash, null)).toBe(
+      "addr_test1wreg69kjjarv3fvtq5vnfmszjycee5lzt4j3qwkmv2k88psq083uj",
+    );
+  });
+
+  it("puts the lender's stake credential in a loan's base address", () => {
+    for (const type of ["key", "script"] as const) {
+      const stake = { type, hash: h("5a", 28) };
+      expect(parseAddress(scriptAddress(h("33", 28), stake))).toEqual({
+        payment: { type: "script", hash: h("33", 28) },
+        stake,
+        testnet: true,
+      });
+    }
   });
 });

@@ -29,7 +29,12 @@ const store = new Store(join(dataDir, `yieldloan-${config.network}.sqlite`));
 const deployment = loadDeployment(join(REPO_ROOT, "deployments", `${config.network}.json`));
 const sdk = await loadSdk(join(REPO_ROOT, "off-chain", "dist"), logger);
 const chain = config.indexerUrl
-  ? createBlockfrostChain({ baseUrl: config.indexerUrl, projectId: config.blockfrostProjectId })
+  ? createBlockfrostChain({
+      baseUrl: config.indexerUrl,
+      projectId: config.blockfrostProjectId,
+      // Yaci Store (the devnet) has no script-credential query.
+      byAddress: config.network === "devnet",
+    })
   : null;
 
 if (chain && deployment && sdk.decodePosition) {
@@ -49,7 +54,12 @@ price.warm([1, 180]);
 every("ada-price", 5 * MINUTE, () => price.history(1), logger);
 if (chain) {
   every("staking-yield", 60 * MINUTE, () => refreshStakingYield(chain, store), logger);
-  every("lender-rewards", 5 * MINUTE, () => refreshLenderRewards(chain, store), logger);
+  every(
+    "lender-rewards",
+    config.rewardsRefreshMs,
+    () => refreshLenderRewards(chain, store),
+    logger,
+  );
 }
 
 const app = createApp({

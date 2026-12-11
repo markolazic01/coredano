@@ -9,6 +9,7 @@ describe("loadConfig", () => {
       indexerUrl: undefined,
       port: 8787,
       frontendOrigin: "http://localhost:5173",
+      rewardsRefreshMs: 300_000,
     });
   });
 
@@ -17,11 +18,13 @@ describe("loadConfig", () => {
       CARDANO_NETWORK: "preprod",
       INDEXER_URL: "http://localhost:8080/api/v1/",
       BACKEND_PORT: "9000",
+      REWARDS_REFRESH_MS: "30000",
     });
     expect(config).toMatchObject({
       network: "preprod",
       indexerUrl: "http://localhost:8080/api/v1/",
       port: 9000,
+      rewardsRefreshMs: 30_000,
     });
   });
 

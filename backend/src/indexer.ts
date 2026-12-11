@@ -39,7 +39,10 @@ export class Indexer {
     if (last?.hash === tip.hash) return { scanned: false, rolledBack: false, skipped: 0 };
 
     const rolledBack = last !== null && (await this.unwindIfForked(tip, last));
-    const utxos = await chain.scriptUtxos(this.deps.deployment.yieldloan.scriptHash);
+    const utxos = await chain.scriptUtxos(
+      this.deps.deployment.yieldloan.scriptHash,
+      store.lenderStakes(),
+    );
     const { live, skipped } = this.decodeAll(utxos);
     await this.reconcile(live, tip);
     store.recordBlock(tip);

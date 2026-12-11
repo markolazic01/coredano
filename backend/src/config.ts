@@ -13,6 +13,10 @@ const envSchema = z.object({
   FRONTEND_ORIGIN: z.preprocess(blankToUndefined, z.url().default("http://localhost:5173")),
   BACKEND_DATA_DIR: z.preprocess(blankToUndefined, z.string().default(".cache")),
   POLL_INTERVAL_MS: z.preprocess(blankToUndefined, z.coerce.number().int().min(200).default(1000)),
+  REWARDS_REFRESH_MS: z.preprocess(
+    blankToUndefined,
+    z.coerce.number().int().min(1000).default(300_000),
+  ),
   LOG_LEVEL: z.preprocess(
     blankToUndefined,
     z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
@@ -29,6 +33,8 @@ export interface Config {
   frontendOrigin: string;
   dataDir: string;
   pollIntervalMs: number;
+  /** How often lender rewards are re-read; the demo's short epochs want it faster. */
+  rewardsRefreshMs: number;
   logLevel: z.infer<typeof envSchema>["LOG_LEVEL"];
 }
 
@@ -48,6 +54,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     frontendOrigin: e.FRONTEND_ORIGIN,
     dataDir: e.BACKEND_DATA_DIR,
     pollIntervalMs: e.POLL_INTERVAL_MS,
+    rewardsRefreshMs: e.REWARDS_REFRESH_MS,
     logLevel: e.LOG_LEVEL,
   };
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createBlockfrostChain, type Fetch } from "../src/chain/blockfrost.js";
+import { scriptAddress } from "../src/cardano/address.js";
 import { ChainError } from "../src/chain/types.js";
 import { SCRIPT_HASH, h } from "./fakes.js";
 import { STAKE, responses } from "./fixtures/blockfrost.js";
@@ -40,8 +41,25 @@ describe("Blockfrost chain reader", () => {
     await expect(chain().blockAt(500)).rejects.toThrow(ChainError);
   });
 
+  it("reads the script's addresses one by one when the indexer has no credential query", async () => {
+    const seen: { url: string; init: RequestInit | undefined }[] = [];
+    const yaci = createBlockfrostChain({
+      baseUrl: BASE,
+      fetch: fixtureFetch(seen),
+      pageSize: 2,
+      byAddress: true,
+    });
+    const stake = { type: "key" as const, hash: h("5a", 28) };
+    await yaci.scriptUtxos(SCRIPT_HASH, [stake]);
+    const paths = seen.map((s) => s.url.slice(BASE.length - 1).split("?")[0]);
+    expect(paths).toEqual([
+      `/addresses/${scriptAddress(SCRIPT_HASH, null)}/utxos`,
+      `/addresses/${scriptAddress(SCRIPT_HASH, stake)}/utxos`,
+    ]);
+  });
+
   it("pages through the script UTxOs into the Mesh UTxO shape", async () => {
-    const utxos = await chain().scriptUtxos(SCRIPT_HASH);
+    const utxos = await chain().scriptUtxos(SCRIPT_HASH, []);
     expect(utxos).toHaveLength(3);
     expect(utxos[0]).toEqual({
       input: { txHash: h("c1", 32), outputIndex: 0 },
@@ -78,6 +96,20 @@ describe("Blockfrost chain reader", () => {
     expect(await chain().spentBy({ txHash: h("c2", 32), outputIndex: 5 }, SCRIPT_HASH)).toBeNull();
   });
 
+  it("scans the output's own address on an indexer without a credential query", async () => {
+    const seen: { url: string; init: RequestInit | undefined }[] = [];
+    const yaci = createBlockfrostChain({
+      baseUrl: BASE,
+      fetch: fixtureFetch(seen),
+      byAddress: true,
+    });
+    expect(await yaci.spentBy({ txHash: h("c2", 32), outputIndex: 0 }, SCRIPT_HASH)).toMatchObject({
+      txHash: h("f2", 32),
+    });
+    expect(seen.some((s) => s.url.includes("/addresses/addr_test1wloan/transactions"))).toBe(true);
+    expect(seen.some((s) => s.url.includes("/addresses/script"))).toBe(false);
+  });
+
   it("sums rewards and active stake across pools per epoch", async () => {
     expect(await chain().epochStakes(3)).toEqual([
       { epoch: 8, rewards: 400000000n, activeStake: 1000000000000n },
@@ -111,5 +143,10 @@ describe("Blockfrost chain reader", () => {
 
   it("treats a missing tx as an error", async () => {
     await expect(chain().txPoint(h("00", 32))).rejects.toThrow(/not found/);
+    expect(await chain().txPoint(h("f4", 32))).toEqual({
+      txHash: h("f4", 32),
+      slot: 700,
+      time: 1765411200000,
+    });
   });
 });

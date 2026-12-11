@@ -1,3 +1,4 @@
+import type { Credential } from "../cardano/address.js";
 export interface Block {
   height: number;
   hash: string;
@@ -45,8 +46,11 @@ export interface EpochReward {
 export interface ChainReader {
   tip(): Promise<Block>;
   blockAt(height: number): Promise<Block | null>;
-  /** Every UTxO whose payment credential is the script, whatever its stake part. */
-  scriptUtxos(scriptHash: string): Promise<ChainUtxo[]>;
+  /**
+   * Every UTxO whose payment credential is the script, whatever its stake part. `stakes` are the
+   * lender stake credentials seen so far, for indexers that can only be asked by address.
+   */
+  scriptUtxos(scriptHash: string, stakes: Credential[]): Promise<ChainUtxo[]>;
   txPoint(txHash: string): Promise<TxPoint>;
   /** The transaction that spent `ref`, or null if unknown. */
   spentBy(ref: UtxoRef, scriptHash: string): Promise<TxPoint | null>;

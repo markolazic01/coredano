@@ -44,6 +44,8 @@ export const responses: Record<string, unknown> = {
   [`/txs/${h("c1", 32)}`]: tx("c1", 600, 1765411100),
   [`/txs/${h("f1", 32)}`]: tx("f1", 650, 1765411150),
   [`/txs/${h("f2", 32)}`]: tx("f2", 660, 1765411160),
+  // Yaci Store leaves out block_time; the block has it.
+  [`/txs/${h("f4", 32)}`]: { hash: h("f4", 32), block_height: 7, slot: 700 },
   [`/txs/${h("c1", 32)}/utxos`]: {
     hash: h("c1", 32),
     inputs: [],
@@ -52,7 +54,15 @@ export const responses: Record<string, unknown> = {
       { output_index: 1, consumed_by_tx: null },
     ],
   },
-  [`/txs/${h("c2", 32)}/utxos`]: { hash: h("c2", 32), inputs: [], outputs: [{ output_index: 0 }] },
+  [`/txs/${h("c2", 32)}/utxos`]: {
+    hash: h("c2", 32),
+    inputs: [],
+    outputs: [{ output_index: 0, address: "addr_test1wloan" }],
+  },
+  "/addresses/addr_test1wloan/transactions?order=desc&count=50": [
+    { tx_hash: h("f2", 32), block_height: 8, block_time: 1765411160 },
+    { tx_hash: h("c2", 32), block_height: 7, block_time: 1765411100 },
+  ],
   [`/addresses/${SCRIPT}/transactions?order=desc&count=50`]: [
     { tx_hash: h("f3", 32), block_height: 9, block_time: 1765411170 },
     { tx_hash: h("f2", 32), block_height: 8, block_time: 1765411160 },
