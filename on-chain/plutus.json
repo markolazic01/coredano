@@ -303,7 +303,7 @@
             },
             {
               "title": "lender_stake",
-              "description": "Stake credential the collateral UTxO must carry while the loan is\n active: a key, or a script such as a reward router. The ledger pays the\n collateral's staking rewards to it.",
+              "description": "Stake credential the collateral UTxO must carry while the loan is active.\n A key pays the rewards to a wallet. A script lets a contract, such as a\n reward router, receive them.",
               "$ref": "#/definitions/cardano~1address~1Credential"
             },
             {

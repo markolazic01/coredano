@@ -86,19 +86,56 @@ coredano/
 └── README.md
 ```
 
-## Getting started
+## Run it locally
 
-You need [Aiken](https://aiken-lang.org) v1.1.24, [just](https://just.systems), Node.js with npm, and optionally [Yaci DevKit](https://devkit.yaci.xyz) for the devnet test. `npx cardano-init doctor` reports what is missing.
+From a fresh clone to a running demo. An agent can follow this as written.
+
+**1. Tools** (macOS shown; versions we run)
+
+| Tool | Version | Install |
+|---|---|---|
+| Node.js + npm | 24+ (tested 26) | `brew install node` |
+| just | 1.40+ | `brew install just` |
+| Aiken | 1.1.24 | `brew install aiken-lang/tap/aiken` |
+| Java (for Yaci) | 21 | `brew install openjdk@21` |
+| Yaci DevKit | 0.12.0 | `npm install -g @bloxbean/yaci-devkit` |
+| jq, gitleaks, semgrep | any recent | `brew install jq gitleaks semgrep` |
 
 ```bash
-just build    # Build the validators first, then the off-chain library
-just test     # On-chain tests, off-chain tests, then the devnet integration test
-just clean    # Remove build artifacts
+just doctor   # lists anything missing or too old; safe to run any time
 ```
 
-`just test` starts a throwaway local devnet for the integration test and tears it down afterwards. Without Yaci DevKit installed, that step is skipped.
+**2. Build and check**
 
-Each component also has its own tasks. List them with `just -f <dir>/Justfile --list`.
+```bash
+just hooks    # pre-commit hook (format + secret scan)
+just build    # validators first (writes blueprint/plutus.json), then the SDK
+just check    # the full gate: format, lint, types, tests, audit, gitleaks, semgrep
+```
+
+**3. Run the demo** (local devnet; no keys needed)
+
+```bash
+just demo        # ~3 min: devnet, deploy, 4 funded demo wallets, 12 offers, backend, frontend
+                 # → http://localhost:5173  (API http://localhost:8787)
+just e2e         # optional: Playwright end-to-end run against the demo
+just demo-down   # stop everything; the next `just demo` starts from a clean chain
+```
+
+What to click, and how to switch to preprod: [`DEMO.md`](DEMO.md). Ports used: 8080, 10000 (devnet), 8787, 5173.
+
+**4. Work on one part**
+
+Each component has its own `AGENTS.md` with its commands. Read the root [`AGENTS.md`](AGENTS.md) first.
+
+| Part | Fast loop |
+|---|---|
+| on-chain | `cd on-chain && aiken check` |
+| off-chain SDK | `just -f off-chain/Justfile check` · `integration` (needs a devnet) |
+| backend | `just -f backend/Justfile check` · `dev` |
+| frontend | `just -f frontend/Justfile check` · `dev-mock` (no chain or backend needed) |
+
+> Don't run `yaci-devkit --version`. The CLI has no version flag: it starts and kills any running devnet. `just doctor` reads the version safely.
 
 ## Configuration
 

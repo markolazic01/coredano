@@ -78,7 +78,7 @@ Each component's `Justfile` has a `check` target. The root `check` runs them all
 
 1. Read the ticket, the spec sections it cites, and INTERFACES.md.
 2. Write the tests first, from the spec's rules and invariants: each rule gets one test that passes and one that must fail.
-3. Implement until the tests pass.
+3. Implement until the tests pass. Any case found while implementing (an edge, a state, a bug) gets its test now, in this loop.
 4. Run `just check` in the component. Fix until it is green. Never weaken a rule, threshold or test to get there.
 5. Self-review with the checklists above. For the contract, the review-contract checklist as well.
 6. Commit. Then append to `docs/stage1/status/<track>.md`: the ticket id, done or blocked, the last lines of the `just check` output, and any interface change you need.

@@ -20,9 +20,9 @@ pub type Asset {
 pub type LoanTerms {
   /// Where the lender is paid, on repayment and on default.
   lender_address: Address,
-  /// Stake credential the collateral UTxO must carry while the loan is
-  /// active: a key, or a script such as a reward router. The ledger pays the
-  /// collateral's staking rewards to it.
+  /// Stake credential the collateral UTxO must carry while the loan is active.
+  /// A key pays the rewards to a wallet. A script lets a contract, such as a
+  /// reward router, receive them.
   lender_stake: Credential,
   /// The token being lent.
   principal_asset: Asset,
