@@ -24,3 +24,19 @@ Append one entry per ticket: id, done or blocked, the tail of `just check`, inte
 ## A6 done
 - Claim default: from `default_from`, only script input, NFT burned, tagged lender payout of collateral + reserve. Tests: `tests/claim.ak`.
 - `just check`: `Summary 2724 checks, 0 errors, 0 warnings`.
+
+## A7 done
+- Property tests for invariants 1 to 7 and the fee formula (`tests/properties.ak`, seed 42, 200 runs); gift-card example removed (validator, helpers, `spec/giftcard.md`, README mention).
+- Execution units, through the validator entry points (`validators/yieldloan.ak` dispatch tests, traces silent; fixture construction included, so these are upper bounds). Limit per tx: 14,000,000 mem, 10,000,000,000 cpu.
+
+| Action | mem | cpu | share of limit (mem / cpu) |
+|---|---|---|---|
+| create (mint) | 440,188 | 159,951,616 | 3.1% / 1.6% |
+| cancel | 249,637 | 77,472,849 | 1.8% / 0.8% |
+| accept | 822,083 | 279,186,799 | 5.9% / 2.8% |
+| repay | 544,303 | 178,422,061 | 3.9% / 1.8% |
+| claim default | 449,860 | 146,401,211 | 3.2% / 1.5% |
+| burn (mint) | 156,447 | 58,525,191 | 1.1% / 0.6% |
+
+- Repay and cancel also run the mint handler (`BurnPosition`), so add the burn row to them.
+- `just check`: `Summary 2724 checks, 0 errors, 0 warnings` · `7043 bytes`.

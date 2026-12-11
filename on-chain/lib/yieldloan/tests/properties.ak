@@ -1,0 +1,229 @@
+//// Property tests for the invariants in `spec/yieldloan.md`. `just check`
+//// runs them with a fixed seed, so every run explores the same inputs.
+
+use aiken/fuzz
+use cardano/address.{Address, Inline, Script, VerificationKey}
+use cardano/assets
+use cardano/transaction.{InlineDatum, Output, OutputReference, Transaction}
+use yieldloan/loan
+use yieldloan/offer
+use yieldloan/position.{position_name}
+use yieldloan/settings.{year_ms}
+use yieldloan/tests/fixtures.{
+  accept_tx, active_datum, claim_tx, default_from, lender_payout, loan_output,
+  loan_ref, name, offer_ref, policy, protocol_settings, range, repay_from,
+  repay_tx, reserve, settings_input, settings_nft, terms, treasury_output,
+} as f
+use yieldloan/time
+use yieldloan/types.{LoanTerms, Offer, ProtocolSettings}
+
+fn accept(tx: Transaction) -> Bool {
+  offer.accept(
+    settings_nft,
+    Offer { terms: terms(), expires_at: f.expires_at },
+    f.fee(),
+    position.spent(offer_ref, tx.inputs),
+    tx,
+  )
+}
+
+fn repay(tx: Transaction) -> Bool {
+  loan.repay(active_datum(terms()), position.spent(loan_ref, tx.inputs), tx)
+}
+
+fn claim(tx: Transaction) -> Bool {
+  loan.claim_default(
+    active_datum(terms()),
+    position.spent(loan_ref, tx.inputs),
+    tx,
+  )
+}
+
+fn with_loan(o: Output) -> Transaction {
+  Transaction { ..accept_tx(), outputs: [o, treasury_output(f.fee())] }
+}
+
+// Invariant 1: position names are unique per seed.
+
+test prop_position_names_differ_per_seed(
+  (a, b) via fuzz.both(fuzz.int_between(0, 1000), fuzz.int_between(0, 1000)),
+) {
+  let seed = fn(i) { OutputReference { ..f.seed, output_index: i } }
+  a == b == ( position_name(seed(a)) == position_name(seed(b)) )
+}
+
+// Invariant 1: a mint of any quantity but one fails.
+
+test prop_create_offer_mints_exactly_one(q via fuzz.int_between(-5, 5)) fail {
+  expect q != 1
+  offer.create(
+    settings_nft,
+    f.seed,
+    policy,
+    Transaction { ..f.create_tx(), mint: assets.from_asset(policy, name(), q) },
+  )
+}
+
+// Invariant 2: the lender cannot claim before `default_from`.
+
+test prop_claim_before_default_from_fails(
+  early via fuzz.int_between(1, 10_000_000),
+) fail {
+  let start = default_from() - early
+  claim(
+    Transaction { ..claim_tx(), validity_range: range(start, start + 1000) },
+  )
+}
+
+test prop_claim_from_default_from_succeeds(
+  late via fuzz.int_between(0, 10_000_000),
+) {
+  let start = default_from() + late
+  claim(
+    Transaction { ..claim_tx(), validity_range: range(start, start + 1000) },
+  )
+}
+
+// Invariant 3: the borrower cannot take the collateral without paying
+// `repay_amount`.
+
+test prop_repay_short_of_repay_amount_fails(
+  short via fuzz.int_between(1, 105_000_000),
+) fail {
+  repay(
+    Transaction {
+      ..repay_tx(),
+      outputs: [
+        lender_payout(name(), terms().repay_amount - short, reserve),
+        f.borrower_payout(terms().collateral_lovelace),
+      ],
+    },
+  )
+}
+
+test prop_repay_anywhere_in_the_window_succeeds(
+  offset via fuzz.int_between(0, 899_000),
+) {
+  // The window is [repay_from, default_from): 900_000 ms in the fixtures.
+  let start = repay_from() + offset
+  repay(
+    Transaction { ..repay_tx(), validity_range: range(start, start + 1000) },
+  )
+}
+
+// Invariant 4: the collateral amount and its stake credential are fixed.
+
+test prop_accept_with_another_collateral_fails(
+  delta via fuzz.int_between(-1_000_000, 1_000_000),
+) fail {
+  expect delta != 0
+  let o = loan_output()
+  accept(with_loan(Output { ..o, value: assets.add(o.value, "", "", delta) }))
+}
+
+test prop_accept_with_another_stake_credential_fails(
+  (hash, is_script) via fuzz.both(fuzz.bytearray_fixed(28), fuzz.bool()),
+) fail {
+  let credential = if is_script {
+    Script(hash)
+  } else {
+    VerificationKey(hash)
+  }
+  expect credential != terms().lender_stake
+  accept(
+    with_loan(
+      Output {
+        ..loan_output(),
+        address: Address {
+          payment_credential: Script(policy),
+          stake_credential: Some(Inline(credential)),
+        },
+      },
+    ),
+  )
+}
+
+// Invariant 5: accepted terms cannot change.
+
+test prop_accept_changing_repay_amount_fails(
+  repay_amount via fuzz.int_between(0, 200_000_000),
+) fail {
+  expect repay_amount != terms().repay_amount
+  let changed = LoanTerms { ..terms(), repay_amount }
+  accept(
+    with_loan(
+      Output { ..loan_output(), datum: InlineDatum(active_datum(changed)) },
+    ),
+  )
+}
+
+// Invariant 6: every loan pays the fee, and the fee is the rounded-up formula.
+
+test prop_fee_is_the_formula_rounded_up(
+  (p, t, fixed, per_year) via fuzz.tuple4(
+    fuzz.int_between(1, 1_000_000_000_000),
+    fuzz.int_between(0, 315_360_000_000),
+    fuzz.int_between(0, 1_000_000),
+    fuzz.int_between(0, 1_000_000),
+  ),
+) {
+  let s = ProtocolSettings {
+    ..protocol_settings(),
+    fee_fixed_ppm: fixed,
+    fee_per_year_ppm: per_year,
+  }
+  let fee = settings.protocol_fee(
+    s,
+    LoanTerms { ..terms(), principal_amount: p, duration_ms: t },
+  )
+  let exact = p * ( fixed * year_ms + per_year * t )
+  let denominator = 1_000_000 * year_ms
+  fee * denominator >= exact && ( fee - 1 ) * denominator < exact
+}
+
+test prop_accept_paying_less_than_the_fee_fails(
+  short via fuzz.int_between(1, 500_000),
+) fail {
+  accept(
+    Transaction {
+      ..accept_tx(),
+      outputs: [loan_output(), treasury_output(f.fee() - short)],
+    },
+  )
+}
+
+// Invariant 7: Settings never blocks repay or claim default, whatever it says.
+
+test prop_repay_and_claim_ignore_settings(paused via fuzz.bool()) {
+  let settings_ref = [
+    settings_input(ProtocolSettings { ..protocol_settings(), paused }),
+  ]
+  and {
+    repay(Transaction { ..repay_tx(), reference_inputs: settings_ref }),
+    claim(Transaction { ..claim_tx(), reference_inputs: settings_ref }),
+  }
+}
+
+// Time: the repay window sits inside the term, and default comes after.
+
+test prop_loan_window_is_ordered(
+  (opened, duration, window, grace) via fuzz.tuple4(
+    fuzz.int_between(0, 4_000_000_000_000),
+    fuzz.int_between(60_000, year_ms),
+    fuzz.int_between(0, 60_000),
+    fuzz.int_between(0, year_ms),
+  ),
+) {
+  let s = ProtocolSettings {
+    ..protocol_settings(),
+    repay_window_ms: window,
+    grace_ms: grace,
+  }
+  let (from, default) = time.loan_window(
+    opened,
+    LoanTerms { ..terms(), duration_ms: duration },
+    s,
+  )
+  let maturity = opened + duration
+  from <= maturity && maturity <= default && from >= opened
+}
