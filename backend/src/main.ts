@@ -11,6 +11,7 @@ import { every } from "./jobs.js";
 import { createLogger } from "./logger.js";
 import { PriceService } from "./market/price.js";
 import { latestApyPct, refreshLenderRewards, refreshStakingYield } from "./market/staking.js";
+import { indexerForward } from "./routes/chain-proxy.js";
 import { loadSdk } from "./sdk.js";
 import { Store } from "./store.js";
 
@@ -63,6 +64,9 @@ const app = createApp({
   stakingApyPct: () => latestApyPct(store),
   faucet: sdk.faucet,
   submitTx: chain ? (cbor) => chain.submitTx(cbor) : null,
+  chainForward: config.indexerUrl
+    ? indexerForward(config.indexerUrl, config.blockfrostProjectId)
+    : null,
   clientIp: (c) => getConnInfo(c).remote.address ?? "unknown",
 });
 

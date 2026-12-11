@@ -24,6 +24,7 @@ export function makeApp(overrides: Partial<AppDeps> = {}) {
     }),
     faucet: () => Promise.resolve("f".repeat(64)),
     submitTx: () => Promise.resolve("e".repeat(64)),
+    chainForward: null,
     clientIp: (c) => c.req.header("x-test-ip") ?? "127.0.0.1",
     ...overrides,
   };

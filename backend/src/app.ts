@@ -5,11 +5,13 @@ import { secureHeaders } from "hono/secure-headers";
 import type { Network } from "./config.js";
 import { ApiError, errorBody, sendError } from "./http/errors.js";
 import type { Logger } from "./logger.js";
+import { chainProxyRoutes, type ChainProxyDeps } from "./routes/chain-proxy.js";
 import { marketRoutes, type MarketRoutesDeps } from "./routes/market.js";
 import { positionRoutes, type PositionRoutesDeps } from "./routes/positions.js";
 import { relayRoutes, type RelayRoutesDeps } from "./routes/relay.js";
 
-export interface AppDeps extends PositionRoutesDeps, MarketRoutesDeps, RelayRoutesDeps {
+export interface AppDeps
+  extends PositionRoutesDeps, MarketRoutesDeps, RelayRoutesDeps, ChainProxyDeps {
   network: Network;
   frontendOrigin: string;
   logger: Logger;
@@ -41,6 +43,7 @@ export function createApp(deps: AppDeps): Hono {
   positionRoutes(app, deps);
   marketRoutes(app, deps);
   relayRoutes(app, deps);
+  chainProxyRoutes(app, deps);
 
   app.notFound((c) => c.json(errorBody("not_found", "no such route"), 404));
   app.onError((err, c) => {
