@@ -120,21 +120,11 @@ describe("describeTx", () => {
     }
   });
 
-  it("names a stake address lender and a missing wallet stake", () => {
-    const s = describeTx(
-      {
-        kind: "acceptOffer",
-        offer: {
-          ...offer,
-          lender: { ...offer.lender, stake: "stake_test1lender" },
-        },
-      },
-      config,
-      ctx,
-    );
+  it("names the lender's stake credential and a missing wallet stake", () => {
+    const s = describeTx({ kind: "acceptOffer", offer }, config, ctx);
     expect(
       s.lines.find((l) => l.label === "Staking rewards go to")?.value,
-    ).toContain("stake_test1lender");
+    ).toContain(offer.lender.stake.type);
     const c = describeTx(CREATE, config, {
       ...ctx,
       walletStake: undefined,

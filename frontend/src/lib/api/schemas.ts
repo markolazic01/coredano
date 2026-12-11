@@ -24,11 +24,8 @@ const credential = z.object({
 export const offerViewSchema = z.object({
   name: z.string(),
   utxo: utxoRef,
-  // INTERFACES.md leaves `stake` untyped: a stake address or a Credential.
-  lender: z.object({
-    address: z.string(),
-    stake: z.union([z.string(), credential]),
-  }),
+  // INTERFACES.md section 4: the lender's stake is always a Credential.
+  lender: z.object({ address: z.string(), stake: credential }),
   principal: assetId,
   principalAmount: amount,
   repayAmount: amount,

@@ -26,7 +26,7 @@ function offer(o: Partial<OfferView> = {}): OfferView {
   return {
     name: "n",
     utxo: { txHash: "t", outputIndex: 0 },
-    lender: { address: "addr_test1l", stake: "stake_test1l" },
+    lender: { address: "addr_test1l", stake: { type: "key", hash: "l" } },
     principal: { policyId: "p", assetName: "a" },
     principalAmount: 496_000_000n,
     repayAmount: 496_000_000n,

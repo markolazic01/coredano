@@ -39,9 +39,7 @@ export function protocolFee(
 }
 
 function stakeLabel(stake: OfferView["lender"]["stake"]): string {
-  return typeof stake === "string"
-    ? shortAddress(stake)
-    : `${stake.type} ${shortAddress(stake.hash)}`;
+  return `${stake.type} ${shortAddress(stake.hash)}`;
 }
 
 export function describeTx(

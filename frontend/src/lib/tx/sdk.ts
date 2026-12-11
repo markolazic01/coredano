@@ -2,7 +2,6 @@
 // (INTERFACES.md section 3). The SDK and Mesh load on first use, so they stay
 // out of the main chunk (QUALITY.md, Performance: Frontend).
 import type {
-  Credential,
   Deployment,
   LoanTerms,
   Position,
@@ -29,20 +28,10 @@ export function deploymentOf(config: AppConfig): Deployment {
   return { network, deployedAt, yieldloan, settings, principal, params };
 }
 
-/** OfferView.lender.stake may be a stake address or a Credential (INTERFACES.md section 4). */
-function credentialOf(
-  sdk: Sdk,
-  stake: OfferView["lender"]["stake"],
-): Credential {
-  if (typeof stake !== "string") return stake;
-  const { stake: cred } = sdk.addressCredentials(stake);
-  return cred ?? sdk.addressCredentials(stake).payment;
-}
-
-export function termsOf(sdk: Sdk, view: OfferView): LoanTerms {
+export function termsOf(view: OfferView): LoanTerms {
   return {
     lenderAddress: view.lender.address,
-    lenderStake: credentialOf(sdk, view.lender.stake),
+    lenderStake: view.lender.stake,
     principal: view.principal,
     principalAmount: view.principalAmount,
     repayAmount: view.repayAmount,
@@ -52,22 +41,22 @@ export function termsOf(sdk: Sdk, view: OfferView): LoanTerms {
 }
 
 /** The builders re-read the position from the chain; the view only names it. */
-export function offerPosition(sdk: Sdk, offer: OfferView): Position {
+export function offerPosition(offer: OfferView): Position {
   return {
     kind: "offer",
     name: offer.name,
     utxo: offer.utxo,
-    terms: termsOf(sdk, offer),
+    terms: termsOf(offer),
     expiresAt: offer.expiresAt ?? 0,
   };
 }
 
-export function loanPosition(sdk: Sdk, loan: LoanView): Position {
+export function loanPosition(loan: LoanView): Position {
   return {
     kind: "active",
     name: loan.name,
     utxo: loan.utxo,
-    terms: termsOf(sdk, loan),
+    terms: termsOf(loan),
     borrowerAddress: loan.borrowerAddress,
     reserveLovelace: 0n,
     repayFrom: loan.repayFrom,
@@ -119,14 +108,14 @@ export function sdkTxBuilders(deps: SdkBuildersDeps): TxBuilders {
       const { sdk, ctx } = await setup();
       return sdk.buildCancelOffer(ctx, {
         ...walletOf(w),
-        position: offerPosition(sdk, offer),
+        position: offerPosition(offer),
       });
     },
     acceptOffer: async (w, { offer, maxFee }) => {
       const { sdk, ctx } = await setup();
       return sdk.buildAcceptOffer(ctx, {
         ...walletOf(w),
-        position: offerPosition(sdk, offer),
+        position: offerPosition(offer),
         maxFee,
       });
     },
@@ -134,14 +123,14 @@ export function sdkTxBuilders(deps: SdkBuildersDeps): TxBuilders {
       const { sdk, ctx } = await setup();
       return sdk.buildRepay(ctx, {
         ...walletOf(w),
-        position: loanPosition(sdk, loan),
+        position: loanPosition(loan),
       });
     },
     claimDefault: async (w, { loan }) => {
       const { sdk, ctx } = await setup();
       return sdk.buildClaimDefault(ctx, {
         ...walletOf(w),
-        position: loanPosition(sdk, loan),
+        position: loanPosition(loan),
       });
     },
   };

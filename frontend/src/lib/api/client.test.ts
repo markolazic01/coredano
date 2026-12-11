@@ -77,6 +77,22 @@ describe("api client against the mocks", () => {
 });
 
 describe("api client errors", () => {
+  it("rejects a lender stake that is not a Credential (INTERFACES.md section 4)", async () => {
+    server.use(
+      http.get(`${BASE}/api/offers`, () =>
+        HttpResponse.json({
+          offers: [
+            {
+              ...offersFixture[0],
+              lender: { address: MOCK_ADDRESS, stake: "stake_test1lender" },
+            },
+          ],
+        }),
+      ),
+    );
+    await expect(api.offers()).rejects.toMatchObject({ code: "bad-response" });
+  });
+
   it("turns the documented error shape into an ApiError", async () => {
     await expect(api.position("missing")).rejects.toMatchObject({
       status: 404,
