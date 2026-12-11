@@ -1,14 +1,28 @@
 import { friendlyError } from "../lib/errors";
 
-export function ErrorMessage({ error }: { error: unknown }) {
+/** UX_SPEC.md section 3, Error: plain cause, Retry, details collapsed. */
+export function ErrorMessage({
+  error,
+  retry,
+}: {
+  error: unknown;
+  retry?: () => void;
+}) {
   const { message, detail } = friendlyError(error);
   return (
-    <div className="error" role="alert">
+    <div className="error-card shake" role="alert">
       <p>{message}</p>
-      <details>
-        <summary>Details</summary>
-        <pre>{detail}</pre>
-      </details>
+      <div className="error-actions">
+        {retry && (
+          <button type="button" className="btn btn-secondary" onClick={retry}>
+            Retry
+          </button>
+        )}
+        <details>
+          <summary>Details</summary>
+          <pre>{detail}</pre>
+        </details>
+      </div>
     </div>
   );
 }

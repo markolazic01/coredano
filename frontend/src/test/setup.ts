@@ -8,4 +8,6 @@ fc.configureGlobal({ seed: 42, numRuns: 200 });
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  sessionStorage.clear();
 });

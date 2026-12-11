@@ -1,43 +1,48 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import type { RouteObject } from "react-router";
+import { Navigate, type RouteObject } from "react-router";
+import { Skeleton } from "../components/ui";
 import { Layout } from "./Layout";
+import { NotFound, RouteError } from "./RouteError";
 
 // One chunk per screen (QUALITY.md, Performance: code-split by route).
-const HowItWorks = lazy(() => import("../screens/HowItWorks"));
 const Borrow = lazy(() => import("../screens/Borrow"));
-const MyLoans = lazy(() => import("../screens/MyLoans"));
 const Lend = lazy(() => import("../screens/Lend"));
-const Market = lazy(() => import("../screens/Market"));
-const CrashTest = lazy(() => import("../screens/CrashTest"));
-const Earn = lazy(() => import("../screens/Earn"));
+const Portfolio = lazy(() => import("../screens/Portfolio"));
+const Position = lazy(() => import("../screens/Position"));
 
 function page(node: ReactNode): ReactNode {
   return (
-    <Suspense fallback={<p className="muted">Loading…</p>}>{node}</Suspense>
+    <Suspense fallback={<Skeleton lines={6} height={28} />}>
+      <div className="page">{node}</div>
+    </Suspense>
   );
 }
 
+/** UX_SPEC.md section 2: three tabs; Earn is a "Soon" pill, not a page. */
 export const NAV = [
-  { to: "/", label: "How it works" },
-  { to: "/borrow", label: "Borrow" },
-  { to: "/loans", label: "My loans" },
+  { to: "/", label: "Borrow" },
   { to: "/lend", label: "Lend" },
-  { to: "/market", label: "Market" },
-  { to: "/crash-test", label: "Crash test" },
-  { to: "/earn", label: "Earn" },
+  { to: "/portfolio", label: "Portfolio" },
 ] as const;
+
+const redirect = (to: string) => <Navigate to={to} replace />;
 
 export const routes: RouteObject[] = [
   {
     element: <Layout />,
+    errorElement: <RouteError />,
     children: [
-      { index: true, element: page(<HowItWorks />) },
-      { path: "borrow", element: page(<Borrow />) },
-      { path: "loans", element: page(<MyLoans />) },
+      { index: true, element: page(<Borrow />) },
       { path: "lend", element: page(<Lend />) },
-      { path: "market", element: page(<Market />) },
-      { path: "crash-test", element: page(<CrashTest />) },
-      { path: "earn", element: page(<Earn />) },
+      { path: "portfolio", element: page(<Portfolio />) },
+      { path: "positions/:name", element: page(<Position />) },
+      // Old routes (stage 1 D4) land on the page that absorbed them.
+      { path: "borrow", element: redirect("/") },
+      { path: "market", element: redirect("/") },
+      { path: "earn", element: redirect("/") },
+      { path: "loans", element: redirect("/portfolio") },
+      { path: "crash-test", element: redirect("/lend") },
+      { path: "*", element: <NotFound /> },
     ],
   },
 ];

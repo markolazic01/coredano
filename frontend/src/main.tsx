@@ -2,16 +2,18 @@ import "./polyfills";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/space-grotesk/500.css";
-import "@fontsource/space-grotesk/700.css";
+import "@fontsource/bricolage-grotesque/600.css";
+import "@fontsource/bricolage-grotesque/700.css";
+import "@fontsource/inter-tight/400.css";
+import "@fontsource/inter-tight/500.css";
+import "@fontsource/inter-tight/600.css";
+import "@fontsource/jetbrains-mono/500.css";
+import "./tokens.css";
 import "./styles.css";
 import { defaultDeps } from "./app/defaultDeps";
 import { DepsProvider } from "./app/deps";
 import { RefreshProvider } from "./app/refresh";
 import { routes } from "./app/routes";
-import { TxProvider } from "./app/tx";
 import { WalletProvider } from "./app/wallet";
 import { readEnv } from "./lib/env";
 
@@ -28,9 +30,7 @@ async function start(): Promise<void> {
       <DepsProvider deps={defaultDeps(env)}>
         <RefreshProvider>
           <WalletProvider>
-            <TxProvider>
-              <RouterProvider router={createBrowserRouter(routes)} />
-            </TxProvider>
+            <RouterProvider router={createBrowserRouter(routes)} />
           </WalletProvider>
         </RefreshProvider>
       </DepsProvider>

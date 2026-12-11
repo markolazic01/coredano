@@ -1,74 +1,266 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it, vi } from "vitest";
 import { WalletError, type WalletAdapter } from "../lib/wallet/types";
-import { fakeWallet, renderApp } from "../test/render";
+import { server, setupMockServer, TEST_API } from "../test/msw";
+import { fakeWallet, renderApp, richWallet } from "../test/render";
 
-const adapter = (connect: WalletAdapter["connect"]): WalletAdapter => ({
+setupMockServer();
+
+const adapter = (
+  connect: WalletAdapter["connect"],
+  o: Partial<WalletAdapter> = {},
+): WalletAdapter => ({
   id: "eternl",
   name: "Eternl",
   kind: "cip30",
   connect,
+  ...o,
 });
+const openPicker = async () => {
+  const [header] = await screen.findAllByRole("button", {
+    name: "Connect wallet",
+  });
+  if (!header) throw new Error("no Connect button");
+  await userEvent.click(header);
+  return screen.findByRole("dialog", { name: "Connect a wallet" });
+};
 
-describe("WalletButton", () => {
-  it("connects a wallet and shows its address", async () => {
-    renderApp("/earn", {
+describe("wallet picker states", () => {
+  it("discovering → listed → connected: the chip shows the balances", async () => {
+    renderApp("/portfolio", {
       deps: {
         listWallets: () =>
-          Promise.resolve([adapter(() => Promise.resolve(fakeWallet()))]),
+          Promise.resolve([
+            adapter(() => Promise.resolve(richWallet(4120, 25))),
+          ]),
       },
     });
-    await userEvent.click(
-      screen.getByRole("button", { name: "Connect wallet" }),
-    );
+    await openPicker();
     await userEvent.click(
       await screen.findByRole("button", { name: "Eternl" }),
     );
+    const chip = await screen.findByRole("button", {
+      name: /^Wallet Test wallet/,
+    });
+    await waitFor(() => {
+      expect(chip).toHaveTextContent("4,120 ADA·25 tUSDC");
+    });
+    expect(localStorage.getItem("yieldloan.wallet")).toBe("eternl");
+  });
+
+  it("says 'Looking for wallets…' while discovering", async () => {
+    renderApp("/portfolio", {
+      deps: { listWallets: () => new Promise(() => undefined) },
+    });
+    const d = await openPicker();
+    expect(within(d).getByRole("status")).toHaveTextContent(
+      "Looking for wallets…",
+    );
+  });
+
+  it("none installed (preprod) and none configured (devnet) are different sentences", async () => {
+    const view = renderApp("/portfolio", {
+      deps: {
+        env: { network: "preprod", backendUrl: TEST_API, apiMocks: false },
+      },
+    });
+    expect(await openPicker()).toHaveTextContent(
+      /No wallet found\. Install Eternl, Lace or Vespr/,
+    );
+    view.unmount();
+    renderApp("/portfolio");
+    expect(await openPicker()).toHaveTextContent(/No demo wallets are set up/);
+  });
+
+  it("wallet support failing to load is an error with Retry, not 'none installed' (WAL-3)", async () => {
+    const list = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("chunk failed"))
+      .mockResolvedValueOnce([adapter(() => Promise.resolve(fakeWallet()))]);
+    renderApp("/portfolio", { deps: { listWallets: list } });
+    const d = await openPicker();
     expect(
-      await screen.findByRole("button", { name: /Test wallet/ }),
+      await within(d).findByText(
+        "Wallet support didn't load. This is not about your wallet.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(within(d).getByRole("button", { name: "Retry" }));
+    expect(
+      await within(d).findByRole("button", { name: "Eternl" }),
     ).toBeInTheDocument();
   });
 
-  it("says so when no wallet is installed", async () => {
-    renderApp("/earn");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Connect wallet" }),
-    );
-    expect(await screen.findByText(/No wallet found/)).toBeInTheDocument();
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("shows a plain error when the wallet refuses", async () => {
-    renderApp("/earn", {
+  it("a refusal shows plainly; closing clears it (WAL-5)", async () => {
+    renderApp("/portfolio", {
       deps: {
         listWallets: () =>
           Promise.resolve([
             adapter(() =>
               Promise.reject(
-                new WalletError("wrong-network", "Switch Eternl to preprod."),
+                new WalletError("refused", "Eternl did not connect."),
               ),
             ),
           ]),
       },
     });
-    await userEvent.click(
-      screen.getByRole("button", { name: "Connect wallet" }),
-    );
+    await openPicker();
     await userEvent.click(
       await screen.findByRole("button", { name: "Eternl" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Switch Eternl to preprod.",
+      "Eternl did not connect.",
     );
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await openPicker();
+    await screen.findByRole("button", { name: "Eternl" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("disconnects", async () => {
-    renderApp("/earn", { wallet: fakeWallet() });
-    await userEvent.click(screen.getByRole("button", { name: /Test wallet/ }));
+  it("while connecting, the buttons wait and say to check the wallet", async () => {
+    renderApp("/portfolio", {
+      deps: {
+        listWallets: () =>
+          Promise.resolve([adapter(() => new Promise(() => undefined))]),
+      },
+    });
+    await openPicker();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Eternl" }),
+    );
     expect(
-      screen.getByRole("button", { name: "Connect wallet" }),
+      await screen.findByRole("button", { name: /check your wallet/ }),
+    ).toBeDisabled();
+  });
+
+  it("reconnects silently after a reload when the wallet still trusts the site (TX-5)", async () => {
+    localStorage.setItem("yieldloan.wallet", "eternl");
+    renderApp("/portfolio", {
+      deps: {
+        listWallets: () =>
+          Promise.resolve([
+            adapter(() => Promise.resolve(fakeWallet()), {
+              isEnabled: () => Promise.resolve(true),
+            }),
+          ]),
+      },
+    });
+    expect(
+      await screen.findByRole("button", { name: /^Wallet Test wallet/ }),
     ).toBeInTheDocument();
+  });
+
+  it("stays disconnected when the wallet no longer trusts the site", async () => {
+    localStorage.setItem("yieldloan.wallet", "eternl");
+    renderApp("/portfolio", {
+      deps: {
+        listWallets: () =>
+          Promise.resolve([
+            adapter(() => Promise.resolve(fakeWallet()), {
+              isEnabled: () => Promise.resolve(false),
+            }),
+          ]),
+      },
+    });
+    await waitFor(() => {
+      expect(
+        screen.getAllByRole("button", { name: "Connect wallet" }),
+      ).toHaveLength(2);
+    });
+  });
+});
+
+describe("wallet menu (WAL-5, WAL-6)", () => {
+  it("opens a menu instead of disconnecting at once; Disconnect disconnects", async () => {
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Wallet Test wallet/ }),
+    );
+    const menu = screen.getByRole("group", { name: "Wallet" });
+    expect(menu).toHaveTextContent("Test wallet");
+    await userEvent.click(
+      within(menu).getByRole("button", { name: "Disconnect" }),
+    );
+    expect(
+      (await screen.findAllByRole("button", { name: "Connect wallet" })).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("gets test funds from the faucet", async () => {
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Wallet Test wallet/ }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Get test funds" }),
+    );
+    expect(
+      await screen.findByText(/Test funds are on the way/),
+    ).toBeInTheDocument();
+  });
+
+  it("a faucet error is shown", async () => {
+    server.use(
+      http.post(`${TEST_API}/api/faucet`, () =>
+        HttpResponse.json(
+          { error: { code: "rate_limited", message: "Try again in an hour." } },
+          { status: 429 },
+        ),
+      ),
+    );
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Wallet Test wallet/ }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Get test funds" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Try again in an hour.",
+    );
+  });
+});
+
+describe("wallet issues after connect (WAL-1)", () => {
+  it("an account switch shows a bar", async () => {
+    const w = fakeWallet({
+      check: () =>
+        Promise.resolve({
+          address: "addr_test1other",
+          stakeAddress: undefined,
+          networkOk: true,
+        }),
+    });
+    renderApp("/portfolio", { wallet: w });
+    expect(
+      await screen.findByText(/Your wallet switched account/),
+    ).toBeInTheDocument();
+  });
+
+  it("a locked wallet shows a bar with Check again", async () => {
+    let locked = true;
+    const w = fakeWallet({
+      check: () =>
+        locked
+          ? Promise.reject(new Error("locked"))
+          : Promise.resolve({
+              address: fakeWallet().address,
+              stakeAddress: undefined,
+              networkOk: true,
+            }),
+    });
+    renderApp("/portfolio", { wallet: w });
+    expect(
+      await screen.findByText(/Your wallet is locked/),
+    ).toBeInTheDocument();
+    locked = false;
+    await userEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/Your wallet is locked/),
+      ).not.toBeInTheDocument();
+    });
   });
 });
