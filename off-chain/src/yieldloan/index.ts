@@ -3,6 +3,7 @@ export type * from "./types.js";
 export {
   DataError,
   YieldLoanError,
+  addressCredentials,
   bech32Address,
   decodeAddress,
   encodeAddress,

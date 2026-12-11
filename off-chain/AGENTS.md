@@ -1,7 +1,7 @@
 # off-chain: YieldLoan SDK, deploy, faucet
 
 - `just check`: the gate (npm ci, prettier, eslint, tsc, vitest with coverage >= 85% of `src/yieldloan`, npm audit).
-- `just test` unit tests · `just integration` devnet lifecycle tests (needs `just -f ../devnet/Justfile dev`).
+- `just test` unit tests · `just integration` devnet lifecycles (needs `just -f ../devnet/Justfile dev` and `just keygen`; ~5 min). They use the always-succeeds stand-in unless `YIELDLOAN_REAL_VALIDATOR=1`.
 - `just keygen` · `just deploy devnet` · `just faucet <addr> <usdc>` (node-only, read `../.env` and `off-chain/.env`).
 - `src/yieldloan/`: the browser-safe SDK (`coredano-off-chain`): types, codecs, positions, fees, tx builders. Lint bans Node built-ins and `process` there.
 - `src/deploy/`: node-only (`coredano-off-chain/node`): env, keygen, deploy, faucet.

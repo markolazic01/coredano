@@ -30,7 +30,7 @@ import {
 import type { ProtocolSettings } from "./datum.js";
 import { protocolFee } from "./fee.js";
 import { positionName, quantityOf } from "./position.js";
-import type { LoanTerms, Position, YieldLoanContext } from "./types.js";
+import type { LoanTerms, Position, UtxoRef, YieldLoanContext } from "./types.js";
 import { acceptTimes, claimRange, repayRange } from "./validity.js";
 
 export interface WalletInput {
@@ -63,6 +63,11 @@ function yieldloanScript(ctx: YieldLoanContext): PlutusScriptInput {
   return { reference: referenceScript, scriptHash, version: "V3" };
 }
 
+function isCollateral(wallet: WalletInput, u: { input: UtxoRef }): boolean {
+  const { input } = wallet.collateralUtxo;
+  return u.input.txHash === input.txHash && u.input.outputIndex === input.outputIndex;
+}
+
 async function build(
   ctx: YieldLoanContext,
   wallet: WalletInput,
@@ -76,6 +81,8 @@ async function build(
   });
   return builder.build([...parts, collateral({ utxo: wallet.collateralUtxo })], {
     payer: { changeAddress: wallet.walletAddress, utxos: wallet.walletUtxos },
+    // Keep the collateral out of coin selection, so the wallet still has it next time.
+    canSelect: (u) => !isCollateral(wallet, { input: u }),
   });
 }
 
@@ -121,10 +128,7 @@ function checkOffer(terms: LoanTerms, settings: ProtocolSettings): void {
 
 /** The first wallet UTxO that is not the collateral; spent as the NFT's seed. */
 function pickSeed(wallet: WalletInput): UTxO {
-  const isCollateral = (u: UTxO) =>
-    u.input.txHash === wallet.collateralUtxo.input.txHash &&
-    u.input.outputIndex === wallet.collateralUtxo.input.outputIndex;
-  const seed = wallet.walletUtxos.find((u) => !isCollateral(u)) ?? wallet.walletUtxos[0];
+  const seed = wallet.walletUtxos.find((u) => !isCollateral(wallet, u)) ?? wallet.walletUtxos[0];
   if (seed === undefined) throw new YieldLoanError("the wallet has no UTxOs");
   return seed;
 }
