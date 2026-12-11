@@ -322,3 +322,75 @@ td.num {
   width: 100%;
   text-align: left;
 }
+
+.chart {
+  margin: 0;
+}
+
+.chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.chart .risk-label {
+  fill: var(--orange);
+  font-weight: 600;
+}
+
+.section {
+  margin-top: 1.5rem;
+}
+
+.button {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.flow {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  text-align: center;
+}
+
+.flow li {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.flow-contract {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.lead {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.4fr);
+}
+
+@media (width <= 720px) {
+  .lead,
+  .flow {
+    grid-template-columns: 1fr;
+  }
+}
+
+.span-all {
+  grid-column: 1 / -1;
+}
+
+.radio {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.35rem 0;
+}
+
+.tiles {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}

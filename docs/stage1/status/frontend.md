@@ -25,3 +25,10 @@ Append one entry per ticket: id, done or blocked, the tail of `just check`, inte
 - `src/app/tx.tsx`: review dialog (plain lines from `src/lib/tx/summary.ts`: lock, get, fee, repay, by, where rewards go) → sign → `POST /api/submit` → pending toast → polls the backend until the tx hash shows (`GET /api/positions/:name` events, or `GET /api/offers` for a new offer) → refresh every screen. Declines and missing collateral stop before submit, with a plain message and a details toggle.
 - Check tail: `Lines 98.85% · found 0 vulnerabilities`.
 - For E1: `protocolFee` is mirrored from spec/yieldloan.md, Fee (`src/lib/tx/summary.ts`); swap for the SDK's at integration. Assumes `GET /api/positions/:name` still answers after a position closes (its events show the closing tx).
+
+## D4 done
+- Screens: How it works (flow, roles, cost-per-year bars from the live staking yield), Borrow (lock, loan size 30/40/50, term → you get / repay / by / cost / liquidation: never; 180-day ADA price with the at-risk line), My loans (repay, claim, cancel), Lend (offer form, "you earn ≈ yield ÷ loan size", staking yield per epoch, my loans, "Another address (planned)" disabled), Market (tiles, offers table, on-offer-by-loan-size bars), Crash test (slider; typical loan liquidated at −50%), Earn "coming soon". Each route is its own chunk.
+- Tests: every screen against the MSW mocks (ready, loading, empty, error, no wallet); `fast-check` properties on loan math (seed 42).
+- Check tail: `Lines 98.87% · found 0 vulnerabilities · ✓ preprod bundle has no demo wallets`; root `✓ check passed`.
+- Bundle (gzip): app 131 kB; each screen ≤ 2 kB; Mesh (≈1.4 MB) loads only when the wallet picker opens; MSW only under `dev-mock`.
+- Not done: Playwright + axe e2e (QUALITY.md test layers) — best added in E2 against the running demo. No real-data source exists for other protocols' rates, so the cost chart compares loan sizes, not competitors.

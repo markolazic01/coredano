@@ -9,6 +9,7 @@ import {
   formatUnits,
   formatUsd,
   lovelaceToAda,
+  parseUnits,
   shortAddress,
 } from "./format";
 
@@ -51,5 +52,21 @@ describe("format", () => {
   it("converts ADA and lovelace", () => {
     expect(adaToLovelace(1.5)).toBe(1_500_000n);
     expect(lovelaceToAda(2_500_000n)).toBe(2.5);
+  });
+});
+
+describe("parseUnits", () => {
+  it("reads whole and fractional amounts", () => {
+    expect(parseUnits("500", 6)).toBe(500_000_000n);
+    expect(parseUnits(" 12.5 ", 6)).toBe(12_500_000n);
+    expect(parseUnits("1.", 6)).toBe(1_000_000n);
+    expect(parseUnits("7", 0)).toBe(7n);
+  });
+
+  it("rejects zero, negatives, text and too many decimals", () => {
+    expect(parseUnits("0", 6)).toBeNull();
+    expect(parseUnits("-1", 6)).toBeNull();
+    expect(parseUnits("abc", 6)).toBeNull();
+    expect(parseUnits("1.0000001", 6)).toBeNull();
   });
 });

@@ -25,6 +25,13 @@ check:
     npx tsc --noEmit
     npx vitest run --coverage
     npm audit --omit=dev --audit-level=high
+    just bundle-check
 
 clean:
     rm -rf node_modules dist coverage
+
+# A preprod build must not contain the devnet demo wallets (QUALITY.md, Security rules: Frontend).
+bundle-check:
+    VITE_NETWORK=preprod VITE_API_MOCKS=false npx vite build --logLevel warn
+    @! grep -l "demo wallet could not sign" dist/assets/*.js || (echo "✗ demo wallets leaked into the preprod bundle" && exit 1)
+    @echo "✓ preprod bundle has no demo wallets"

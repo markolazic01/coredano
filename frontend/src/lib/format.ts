@@ -83,3 +83,16 @@ export function adaToLovelace(ada: number): bigint {
 export function lovelaceToAda(lovelace: bigint): number {
   return Number(lovelace) / Number(LOVELACE);
 }
+
+/** Token units typed by a person ("12.5") to base units; null unless a positive amount. */
+export function parseUnits(text: string, decimals: number): bigint | null {
+  const m = /^(\d+)(?:\.(\d*))?$/.exec(text.trim());
+  if (!m) return null;
+  const fracText = m[2] ?? "";
+  if (fracText.length > decimals) return null;
+  const frac = fracText.padEnd(decimals, "0");
+  const value =
+    BigInt(m[1] ?? "0") * 10n ** BigInt(decimals) +
+    BigInt(frac === "" ? "0" : frac);
+  return value > 0n ? value : null;
+}
