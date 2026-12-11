@@ -232,6 +232,34 @@ test accept_offer_with_an_unpayable_borrower_address_fails() fail {
     |> accept
 }
 
+// The repaid collateral would go to the script with no position NFT: locked forever.
+test accept_offer_with_the_borrower_at_the_script_fails() fail {
+  with_active(
+    active(
+      Address { payment_credential: Script(policy), stake_credential: None },
+      reserve,
+      f.repay_from(),
+      f.default_from(),
+    ),
+  )
+    |> accept
+}
+
+test accept_offer_with_the_borrower_at_the_script_with_a_stake_part_fails() fail {
+  with_active(
+    active(
+      Address {
+        payment_credential: Script(policy),
+        stake_credential: Some(Inline(VerificationKey(attacker_key))),
+      },
+      reserve,
+      f.repay_from(),
+      f.default_from(),
+    ),
+  )
+    |> accept
+}
+
 test accept_offer_with_an_offer_datum_on_the_loan_fails() fail {
   with_active(Offer { terms: terms(), expires_at: f.expires_at })
     |> accept
@@ -327,6 +355,21 @@ test accept_offer_with_no_lower_bound_fails() fail {
 test accept_offer_when_paused_fails() fail {
   accept(
     with_settings(ProtocolSettings { ..protocol_settings(), paused: True }),
+  )
+}
+
+test accept_offer_without_settings_fails() fail {
+  accept(Transaction { ..accept_tx(), reference_inputs: [] })
+}
+
+test accept_offer_with_settings_spent_instead_of_referenced_fails() fail {
+  let tx = accept_tx()
+  accept(
+    Transaction {
+      ..tx,
+      inputs: [settings_input(protocol_settings()), ..tx.inputs],
+      reference_inputs: [],
+    },
   )
 }
 

@@ -10,9 +10,10 @@ use yieldloan/offer
 use yieldloan/position.{position_name}
 use yieldloan/settings.{year_ms}
 use yieldloan/tests/fixtures.{
-  accept_tx, active_datum, claim_tx, default_from, lender_payout, loan_output,
-  loan_ref, name, offer_ref, policy, protocol_settings, range, repay_from,
-  repay_tx, reserve, settings_input, settings_nft, terms, treasury_output,
+  accept_tx, active_datum, cancel_tx, claim_tx, default_from, lender_payout,
+  loan_output, loan_ref, name, offer_ref, policy, protocol_settings, range,
+  repay_from, repay_tx, reserve, settings_input, settings_nft, terms,
+  treasury_output,
 } as f
 use yieldloan/time
 use yieldloan/types.{LoanTerms, Offer, ProtocolSettings}
@@ -22,6 +23,14 @@ fn accept(tx: Transaction) -> Bool {
     settings_nft,
     Offer { terms: terms(), expires_at: f.expires_at },
     f.fee(),
+    position.spent(offer_ref, tx.inputs),
+    tx,
+  )
+}
+
+fn cancel(tx: Transaction) -> Bool {
+  offer.cancel(
+    Offer { terms: terms(), expires_at: f.expires_at },
     position.spent(offer_ref, tx.inputs),
     tx,
   )
@@ -192,13 +201,14 @@ test prop_accept_paying_less_than_the_fee_fails(
   )
 }
 
-// Invariant 7: Settings never blocks repay or claim default, whatever it says.
+// Invariant 7: Settings never blocks cancel, repay or claim default, whatever it says.
 
-test prop_repay_and_claim_ignore_settings(paused via fuzz.bool()) {
+test prop_cancel_repay_and_claim_ignore_settings(paused via fuzz.bool()) {
   let settings_ref = [
     settings_input(ProtocolSettings { ..protocol_settings(), paused }),
   ]
   and {
+    cancel(Transaction { ..cancel_tx(), reference_inputs: settings_ref }),
     repay(Transaction { ..repay_tx(), reference_inputs: settings_ref }),
     claim(Transaction { ..claim_tx(), reference_inputs: settings_ref }),
   }

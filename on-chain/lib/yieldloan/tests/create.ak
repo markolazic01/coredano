@@ -172,6 +172,37 @@ test create_offer_below_min_principal_fails() fail {
   create(with_terms(LoanTerms { ..terms(), principal_amount: 999_999 }))
 }
 
+// With min_principal at 0, only the "principal is positive" rule stands.
+test create_offer_with_a_zero_principal_fails() fail {
+  create(
+    Transaction {
+      ..with_terms(
+        LoanTerms { ..terms(), principal_amount: 0, repay_amount: 0 },
+      ),
+      reference_inputs: [
+        settings_input(
+          ProtocolSettings { ..protocol_settings(), min_principal: 0 },
+        ),
+      ],
+    },
+  )
+}
+
+test create_offer_with_a_negative_principal_fails() fail {
+  create(
+    Transaction {
+      ..with_terms(
+        LoanTerms { ..terms(), principal_amount: -1, repay_amount: 0 },
+      ),
+      reference_inputs: [
+        settings_input(
+          ProtocolSettings { ..protocol_settings(), min_principal: 0 },
+        ),
+      ],
+    },
+  )
+}
+
 test create_offer_repaying_less_than_the_principal_fails() fail {
   create(with_terms(LoanTerms { ..terms(), repay_amount: 99_999_999 }))
 }
