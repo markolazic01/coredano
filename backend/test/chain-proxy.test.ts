@@ -37,6 +37,21 @@ describe("/api/chain proxy", () => {
     ]);
   });
 
+  it("forwards the script reads Mesh makes when an output has only reference_script_hash", async () => {
+    const { calls, forward } = recorder();
+    const { app } = makeApp({ chainForward: forward });
+    const hash = "cd".repeat(28);
+    for (const suffix of ["", "/cbor", "/json"]) {
+      expect((await app.request(`/api/chain/scripts/${hash}${suffix}`)).status).toBe(200);
+    }
+    expect(calls.map((c) => c.path)).toEqual([
+      `/scripts/${hash}`,
+      `/scripts/${hash}/cbor`,
+      `/scripts/${hash}/json`,
+    ]);
+    expect((await app.request(`/api/chain/scripts/${hash}/redeemers`)).status).toBe(404);
+  });
+
   it("forwards script evaluation with its content type", async () => {
     const { calls, forward } = recorder();
     const { app } = makeApp({ chainForward: forward });

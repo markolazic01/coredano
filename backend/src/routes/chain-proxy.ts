@@ -31,6 +31,8 @@ const ALLOWED: { method: "GET" | "POST"; path: RegExp }[] = [
   { method: "GET", path: new RegExp(`^/txs/${hex(32)}(/utxos)?$`) },
   { method: "GET", path: new RegExp(`^/addresses/${bech32}/utxos(/${unit})?$`) },
   { method: "GET", path: new RegExp(`^/accounts/${bech32}$`) },
+  // Mesh resolves a reference script this way when the output has no inline script_ref (Blockfrost).
+  { method: "GET", path: new RegExp(`^/scripts/${hex(28)}(/cbor|/json)?$`) },
   { method: "POST", path: /^\/utils\/txs\/evaluate(\/utxos)?$/ },
 ];
 const QUERY = /^(\?[a-z_]+=[0-9a-z_]{1,20}(&[a-z_]+=[0-9a-z_]{1,20})*)?$/;
