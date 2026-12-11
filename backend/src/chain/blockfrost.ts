@@ -1,0 +1,216 @@
+import { z } from "zod";
+import { scriptCredential } from "../cardano/address.js";
+import {
+  ChainError,
+  type Block,
+  type ChainReader,
+  type ChainUtxo,
+  type EpochReward,
+  type EpochStake,
+  type TxPoint,
+  type UtxoRef,
+} from "./types.js";
+
+export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+export interface BlockfrostOptions {
+  /** A Blockfrost-compatible base URL: Yaci's `/api/v1/`, Demeter or Blockfrost. */
+  baseUrl: string;
+  projectId?: string | undefined;
+  fetch?: Fetch;
+  pageSize?: number;
+  /** How many recent script transactions to scan when `consumed_by_tx` is unavailable. */
+  spentScanDepth?: number;
+}
+
+const MAX_PAGES = 1000;
+const POOL_CONCURRENCY = 4;
+const ERROR_SNIPPET = 300;
+
+const blockSchema = z.object({
+  hash: z.string(),
+  height: z.number().int(),
+  slot: z.number().int(),
+  time: z.number(),
+});
+const utxoSchema = z.object({
+  tx_hash: z.string(),
+  output_index: z.number().int(),
+  address: z.string(),
+  amount: z.array(z.object({ unit: z.string(), quantity: z.string() })),
+  data_hash: z.string().nullish(),
+  inline_datum: z.string().nullish(),
+  reference_script_hash: z.string().nullish(),
+});
+const txSchema = z.object({ hash: z.string(), slot: z.number().int(), block_time: z.number() });
+const txUtxosSchema = z.object({
+  inputs: z.array(z.object({ tx_hash: z.string(), output_index: z.number().int() })),
+  outputs: z.array(
+    z.object({ output_index: z.number().int(), consumed_by_tx: z.string().nullish() }),
+  ),
+});
+const addressTxsSchema = z.array(z.object({ tx_hash: z.string() }));
+const poolIdsSchema = z.array(z.string());
+const poolHistorySchema = z.array(
+  z.object({ epoch: z.number().int(), active_stake: z.string(), rewards: z.string() }),
+);
+const accountRewardsSchema = z.array(z.object({ epoch: z.number().int(), amount: z.string() }));
+
+const toBlock = (b: z.infer<typeof blockSchema>): Block => ({
+  height: b.height,
+  hash: b.hash,
+  slot: b.slot,
+  time: b.time * 1000,
+});
+
+function toChainUtxo(u: z.infer<typeof utxoSchema>): ChainUtxo {
+  const output: ChainUtxo["output"] = { address: u.address, amount: u.amount };
+  if (u.data_hash) output.dataHash = u.data_hash;
+  if (u.inline_datum) output.plutusData = u.inline_datum;
+  if (u.reference_script_hash) output.scriptHash = u.reference_script_hash;
+  return { input: { txHash: u.tx_hash, outputIndex: u.output_index }, output };
+}
+
+/** A `ChainReader` over the Blockfrost REST API (Yaci DevKit serves a compatible subset). */
+export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
+  const base = options.baseUrl.replace(/\/+$/, "");
+  const doFetch = options.fetch ?? fetch;
+  const pageSize = options.pageSize ?? 100;
+  const scanDepth = options.spentScanDepth ?? 50;
+  const headers: Record<string, string> = {};
+  if (options.projectId) headers.project_id = options.projectId;
+
+  async function request(path: string, init?: RequestInit): Promise<Response> {
+    const res = await doFetch(`${base}${path}`, {
+      ...init,
+      headers: { ...headers, ...(init?.headers as Record<string, string> | undefined) },
+    });
+    return res;
+  }
+
+  async function get<S extends z.ZodType>(path: string, schema: S): Promise<z.infer<S> | null> {
+    const res = await request(path);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new ChainError(res.status, `GET ${path}: ${await snippet(res)}`);
+    const parsed = schema.safeParse(await res.json());
+    if (!parsed.success) throw new ChainError(502, `GET ${path}: unexpected response shape`);
+    return parsed.data;
+  }
+
+  async function must<S extends z.ZodType>(path: string, schema: S): Promise<z.infer<S>> {
+    const value = await get(path, schema);
+    if (value === null) throw new ChainError(404, `GET ${path}: not found`);
+    return value;
+  }
+
+  async function pages<T>(path: string, schema: z.ZodType<T[]>): Promise<T[]> {
+    const all: T[] = [];
+    const sep = path.includes("?") ? "&" : "?";
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const items =
+        (await get(`${path}${sep}count=${String(pageSize)}&page=${String(page)}`, schema)) ?? [];
+      all.push(...items);
+      if (items.length < pageSize) break;
+    }
+    return all;
+  }
+
+  async function txPoint(txHash: string): Promise<TxPoint> {
+    const tx = await must(`/txs/${txHash}`, txSchema);
+    return { txHash: tx.hash, slot: tx.slot, time: tx.block_time * 1000 };
+  }
+
+  async function scanForSpender(ref: UtxoRef, scriptHash: string): Promise<TxPoint | null> {
+    const path = `/addresses/${scriptCredential(scriptHash)}/transactions?order=desc&count=${String(scanDepth)}`;
+    const txs = (await get(path, addressTxsSchema)) ?? [];
+    for (const { tx_hash } of txs) {
+      if (tx_hash === ref.txHash) return null;
+      const utxos = await must(`/txs/${tx_hash}/utxos`, txUtxosSchema);
+      const spends = utxos.inputs.some(
+        (i) => i.tx_hash === ref.txHash && i.output_index === ref.outputIndex,
+      );
+      if (spends) return txPoint(tx_hash);
+    }
+    return null;
+  }
+
+  return {
+    async tip() {
+      return toBlock(await must("/blocks/latest", blockSchema));
+    },
+
+    async blockAt(height) {
+      const block = await get(`/blocks/${String(height)}`, blockSchema);
+      return block === null ? null : toBlock(block);
+    },
+
+    async scriptUtxos(scriptHash) {
+      const utxos = await pages(
+        `/addresses/${scriptCredential(scriptHash)}/utxos`,
+        z.array(utxoSchema),
+      );
+      return utxos.map(toChainUtxo);
+    },
+
+    txPoint,
+
+    async spentBy(ref, scriptHash) {
+      const utxos = await get(`/txs/${ref.txHash}/utxos`, txUtxosSchema);
+      const out = utxos?.outputs.find((o) => o.output_index === ref.outputIndex);
+      if (out?.consumed_by_tx) return txPoint(out.consumed_by_tx);
+      // Providers without `consumed_by_tx` (Yaci) need the scan; null means "not spent yet".
+      if (out?.consumed_by_tx === null) return null;
+      return scanForSpender(ref, scriptHash);
+    },
+
+    async epochStakes(epochs) {
+      const pools = await pages("/pools", poolIdsSchema);
+      const totals = new Map<number, EpochStake>();
+      for (let i = 0; i < pools.length; i += POOL_CONCURRENCY) {
+        const batch = pools.slice(i, i + POOL_CONCURRENCY);
+        const histories = await Promise.all(
+          batch.map((id) =>
+            get(`/pools/${id}/history?order=desc&count=${String(epochs)}`, poolHistorySchema),
+          ),
+        );
+        for (const entry of histories.flatMap((h) => h ?? [])) {
+          const t = totals.get(entry.epoch) ?? { epoch: entry.epoch, rewards: 0n, activeStake: 0n };
+          t.rewards += BigInt(entry.rewards);
+          t.activeStake += BigInt(entry.active_stake);
+          totals.set(entry.epoch, t);
+        }
+      }
+      return [...totals.values()].sort((a, b) => a.epoch - b.epoch);
+    },
+
+    async accountRewards(stakeAddr) {
+      const rows = await pages(`/accounts/${stakeAddr}/rewards?order=desc`, accountRewardsSchema);
+      const perEpoch = new Map<number, bigint>();
+      for (const r of rows) perEpoch.set(r.epoch, (perEpoch.get(r.epoch) ?? 0n) + BigInt(r.amount));
+      return [...perEpoch]
+        .map(([epoch, lovelace]): EpochReward => ({ epoch, lovelace }))
+        .sort((a, b) => a.epoch - b.epoch);
+    },
+
+    async submitTx(cborHex) {
+      const res = await request("/tx/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/cbor" },
+        body: Buffer.from(cborHex, "hex"),
+      });
+      if (!res.ok) throw new ChainError(res.status, await snippet(res));
+      const body: unknown = await res.json();
+      const txHash = z
+        .string()
+        .regex(/^[0-9a-f]{64}$/)
+        .safeParse(body);
+      if (!txHash.success) throw new ChainError(502, "submit: unexpected response shape");
+      return txHash.data;
+    },
+  };
+}
+
+async function snippet(res: Response): Promise<string> {
+  const text = await res.text().catch(() => "");
+  return `${String(res.status)} ${text.slice(0, ERROR_SNIPPET)}`;
+}

@@ -1,0 +1,16 @@
+{
+  "network": "devnet",
+  "deployedAt": "2026-12-11T18:00:00Z",
+  "yieldloan": {
+    "scriptHash": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+    "address": "addr_test1wpfake",
+    "referenceScript": { "txHash": "0101010101010101010101010101010101010101010101010101010101010101", "outputIndex": 0 }
+  },
+  "settings": {
+    "policyId": "02020202020202020202020202020202020202020202020202020202",
+    "tokenName": "",
+    "utxo": { "txHash": "0303030303030303030303030303030303030303030303030303030303030303", "outputIndex": 0 }
+  },
+  "principal": { "policyId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "assetName": "74555344", "ticker": "tUSDC", "decimals": 6 },
+  "params": { "minDurationMs": 60000, "maxDurationMs": 31536000000, "repayWindowMs": 60000, "graceMs": 60000, "feeFixedPpm": 0, "feePerYearPpm": 0, "minPrincipal": 1000000 }
+}
