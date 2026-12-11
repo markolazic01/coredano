@@ -32,11 +32,11 @@ Work in progress. This list is updated as parts land.
 
 - [x] Project scaffold from cardano-init
 - [x] ContractsLibrary added as a dependency
-- [ ] `LoanTerms.lender_stake` becomes a stake credential (spec updated, `types.ak` pending)
-- [ ] YieldLoan validator and its tests (the scaffold's gift card example is still in place until then)
+- [x] `LoanTerms.lender_stake` is a stake credential
+- [x] YieldLoan validator and its tests
 - [ ] Reward router stake validator ([spec](spec/reward-router.md), draft)
 - [ ] Minimal USDCx pool, only if everything above is done ([spec](spec/ylpool.md), draft)
-- [ ] Off-chain transaction builders and devnet end to end test
+- [x] Off-chain transaction builders, backend, frontend and the devnet end-to-end test (`just demo`, `just e2e`; see DEMO.md)
 - [ ] Preprod deployment
 - [ ] Frontend
 

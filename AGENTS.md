@@ -11,6 +11,7 @@ YieldLoan is a peer-to-peer loan on Cardano: borrow a stablecoin against ADA, an
 | `backend/` | indexer and REST API | TypeScript, Hono, SQLite |
 | `frontend/` | web app | TypeScript, React, Vite |
 | `devnet/` | local chain | Yaci DevKit |
+| `demo/` | `just demo`, demo wallets, Playwright end-to-end test (DEMO.md) | TypeScript, Playwright |
 
 A component may have its own short `AGENTS.md` with its commands. Read it when you work there.
 
@@ -32,6 +33,7 @@ just build    # on-chain first, so the blueprint exists
 just test     # all tests, including the devnet integration test
 just check    # the quality gate: format, lint, types, tests, audit, secrets, semgrep
 just hooks    # install the pre-commit hook
+just demo     # devnet demo on http://localhost:5173 (stop: just demo-down; test: just e2e)
 just -f <dir>/Justfile --list    # a component's own targets (dev, demo, ...)
 ```
 

@@ -75,6 +75,7 @@ type UtxoRef = { txHash: string; outputIndex: number };
 interface YieldLoanContext { deployment: Deployment; fetcher: IFetcher; evaluator?: IEvaluator; network: Network }
 
 // Every builder returns an unsigned transaction (CBOR hex). The caller signs and submits.
+// Validity upper bounds stay inside the node's forecast horizon (3k/f slots; ctx.horizonMs or read from genesis).
 buildCreateOffer(ctx, { walletAddress, walletUtxos, collateralUtxo, terms, expiresAt }): Promise<string>
 buildCancelOffer(ctx, { walletAddress, walletUtxos, collateralUtxo, position }): Promise<string>
 buildAcceptOffer(ctx, { walletAddress, walletUtxos, collateralUtxo, position, maxFee }): Promise<string>
@@ -110,12 +111,16 @@ All JSON. Amounts are decimal strings in base units, for example `"494000000"`. 
 | `GET /api/rewards?stake=` | `{ totalLovelace, perEpoch: [{ epoch, lovelace }] }` (rewards paid to a lender's stake credential) |
 | `POST /api/faucet` `{ address }` | `{ txHash }` (rate-limited per address; devnet and preprod only) |
 | `POST /api/submit` `{ cbor }` | `{ txHash }` (relays a signed transaction to the chain) |
+| `GET /api/chain/*` | keyless, allowlisted Blockfrost-compatible proxy for the browser's transaction builder (UTxOs, parameters, genesis) |
 
 ```ts
 OfferView = { name, utxo, lender: { address, stake }, principal, principalAmount, repayAmount, collateralLovelace,
               durationMs, expiresAt, loanSizePct /* principal ÷ collateral value at today's price */, lenderAprPct }
 LoanView  = OfferView & { borrowerAddress, openedAt, repayFrom, defaultFrom,
               status: "active" | "repay-window" | "claimable" | "repaid" | "defaulted", rewardsEarnedLovelace }
+// null until known: expiresAt (offer never indexed), openedAt, loanSizePct and adaUsd (no price yet),
+// lenderAprPct (no staking yield; always on Yaci). GET /api/health has tip: null before the first sync.
+// lender.stake is a Credential.
 Event     = { type: "created" | "cancelled" | "accepted" | "repaid" | "claimed", txHash, time }
 ```
 
@@ -132,5 +137,7 @@ Event     = { type: "created" | "cancelled" | "accepted" | "repaid" | "claimed",
 | `BACKEND_PORT` | default 8787 | |
 | `VITE_BACKEND_URL` | default `http://localhost:8787` | frontend |
 | `VITE_NETWORK` | mirrors `CARDANO_NETWORK` | frontend |
+| `FRONTEND_ORIGIN`, `BACKEND_DATA_DIR`, `POLL_INTERVAL_MS`, `REWARDS_REFRESH_MS`, `LOG_LEVEL` | optional | backend |
+| `VITE_DEMO_WALLETS` | `just demo` | devnet only: `[{ label, words }]` |
 
-Devnet demo wallets: three mnemonics derived deterministically by `demo/wallets.ts` and funded by `just demo`. Devnet only, never on preprod.
+Devnet demo wallets: four mnemonics (Borrower, Lenders A to C) derived deterministically by `demo/src/wallets.ts` and funded by `just demo`. Devnet only, never on preprod.

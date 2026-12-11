@@ -1,0 +1,29 @@
+{
+  "name": "coredano-demo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "YieldLoan devnet demo: wallets, seeding and the end-to-end test",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@meshsdk/core": "2.0.1",
+    "bip39": "3.1.0",
+    "coredano-off-chain": "file:../off-chain"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "22.20.8",
+    "eslint": "10.17.0",
+    "prettier": "3.10.2",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0"
+  },
+  "overrides": {
+    "undici": "6.29.2"
+  }
+}
