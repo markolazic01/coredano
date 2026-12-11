@@ -103,8 +103,8 @@ All JSON. Amounts are decimal strings in base units, for example `"494000000"`. 
 
 | Method and path | Response |
 |---|---|
-| `GET /api/health` | `{ ok: true, network, tip: { slot, time } }` |
-| `GET /api/config` | the deployment file, plus `{ adaUsd }` |
+| `GET /api/health` | `{ ok: true, network, tip: { slot, time }, indexer?: { state: "syncing" \| "synced" \| "idle" \| "error", lagSlots? } }` (`indexer` optional, API-1) |
+| `GET /api/config` | the deployment file, plus `{ adaUsd, paused? }` (`paused` optional: true while new loans are paused) |
 | `GET /api/offers?minLoanSize=&term=&lender=` | `{ offers: OfferView[] }` (`lender=<bech32>`: that lender's own offers, expired ones included) |
 | `GET /api/loans?address=` | `{ asBorrower: LoanView[], asLender: LoanView[] }` (address is bech32; it matches the payment or stake credential) |
 | `GET /api/positions/:name` | `OfferView` or `LoanView`, plus `events: Event[]` |
@@ -114,12 +114,13 @@ All JSON. Amounts are decimal strings in base units, for example `"494000000"`. 
 | `GET /api/rewards?stake=` | `{ totalLovelace, perEpoch: [{ epoch, lovelace }] }` (rewards paid to a lender's stake credential) |
 | `POST /api/faucet` `{ address }` | `{ txHash }` (rate-limited per address; devnet and preprod only) |
 | `POST /api/submit` `{ cbor }` | `{ txHash }` (relays a signed transaction to the chain) |
-| `GET /api/chain/*` | keyless, allowlisted Blockfrost-compatible proxy for the browser's transaction builder (UTxOs, parameters, genesis, scripts); 503 `chain_unavailable` when the indexer is unreachable |
+| `GET /api/chain/*` | keyless, allowlisted Blockfrost-compatible proxy for the browser's transaction builder (UTxOs, parameters, genesis, scripts, and `txs/{hash}`: 200 once a transaction is on chain, 404 before; the frontend polls it after submit, SUB-3); 503 `chain_unavailable` when the indexer is unreachable |
 
 ```ts
 OfferView = { name, utxo, lender: { address, stake }, principal, principalAmount, repayAmount, collateralLovelace,
-              durationMs, expiresAt, loanSizePct /* principal ÷ collateral value at today's price */, lenderAprPct }
-LoanView  = OfferView & { borrowerAddress, openedAt, repayFrom, defaultFrom,
+              durationMs, expiresAt, loanSizePct /* principal ÷ collateral value at today's price */, lenderAprPct,
+              status? /* optional, LC-09: "open" | "expired" | "cancelled" | "accepted" */ }
+LoanView  = OfferView (without status) & { borrowerAddress, openedAt, repayFrom, defaultFrom,
               status: "active" | "repay-window" | "claimable" | "repaid" | "defaulted", rewardsEarnedLovelace }
 // null until known: expiresAt (offer never indexed), openedAt, loanSizePct and adaUsd (no price yet),
 // lenderAprPct (no staking yield; always on Yaci). GET /api/health has tip: null before the first sync.
