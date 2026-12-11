@@ -56,6 +56,8 @@ Path: `deployments/<network>.json`, where `<network>` is `devnet` or `preprod`. 
   - minimum term 14 days, maximum 365 days;
   - repay window 7 days and grace 3 days, fixed for every term.
 - Devnet minimum term 2 minutes. `params.maxValidityMs` (optional): the widest accept validity range.
+- Every network's values satisfy the Settings validator's ranges: `0 < repayWindowMs < minDurationMs <= maxDurationMs`, `graceMs >= 0` (spec, Settings value).
+- `settings.utxo` is where Settings was minted. It moves on every propose or apply, so clients find Settings by its NFT (`policyId` + `tokenName`) at the Settings script's enterprise address, never by this reference.
 
 ## 3. SDK (`off-chain/src/yieldloan/`, exported from `coredano-off-chain`)
 
@@ -85,6 +87,20 @@ buildAcceptOffer(ctx, { walletAddress, walletUtxos, collateralUtxo, position, ma
 buildRepay(ctx, { walletAddress, walletUtxos, collateralUtxo, position }): Promise<string>
 buildClaimDefault(ctx, { walletAddress, walletUtxos, collateralUtxo, position }): Promise<string>
 
+// buildCreateOffer also takes `now?: number` (default the clock) and refuses an expiresAt under SUBMIT_MARGIN_MS (60 s) ahead.
+// Builders read Settings by its NFT and a position only if its UTxO is still unspent.
+
+// Every refusal is a YieldLoanError (message in plain words) with:
+class YieldLoanError extends Error {
+  reason: "rejected"   // a protocol rule is broken; retrying will not help
+        | "gone"       // the offer was accepted or cancelled, or the loan already repaid or claimed
+        | "too-early"  // repay or claim opens at retryAt (the first slot at or after repayFrom / defaultFrom)
+        | "too-late";  // the offer expired, or the loan defaulted, or that deadline is under the submit margin away
+  retryAt: number | null;  // set for "too-early"
+}
+// Submit margin: a built accept or repay has at least min(60 s, a third of the node's forecast horizon) of validity left.
+// A repay's validity may end exactly at defaultFrom (an exclusive bound).
+
 decodePosition(utxo: UTxO, deployment: Deployment): Position | null   // null for anything that isn't a valid position
 encodeLoanTerms(terms: LoanTerms): Data;  positionName(seed: UtxoRef): string;  protocolFee(principal: bigint, durationMs: number, params): bigint
 termsForLoanSize({ collateralLovelace, adaUsd, loanSizePct, durationMs, principal, extraRepayPct }): Pick<LoanTerms, ...>
@@ -94,7 +110,7 @@ Node-only (`coredano-off-chain/node`):
 
 ```ts
 deploy(network): Promise<Deployment>             // the Settings NFT and UTxO, the tUSDC policy, the reference script; writes deployments/<network>.json
-faucet(deployment, address, { usdc: bigint; lovelace?: bigint }): Promise<string /* txHash */>
+faucet(deployment, address, { usdc: bigint; lovelace?: bigint }): Promise<string /* txHash */>   // on a devnet, first tops the deployer up through YACI_ADMIN_URL when it holds under 5,000 ADA
 ```
 
 ## 4. Backend REST API (`backend/`, port `BACKEND_PORT`, default 8787)

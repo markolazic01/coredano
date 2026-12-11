@@ -3,7 +3,7 @@
 import { mint, output, type TxPart } from "@meshsdk/core";
 
 import type { Deployment } from "../yieldloan/types.js";
-import { connectDeployer, submit, tusdcPolicy, type Deployer } from "./deploy.js";
+import { connectDeployer, fundOnDevnet, submit, tusdcPolicy, type Deployer } from "./deploy.js";
 
 export interface FaucetAmounts {
   /** tUSDC in base units (6 decimals). */
@@ -20,6 +20,8 @@ export async function faucet(
 ): Promise<string> {
   if (amounts.usdc <= 0n && (amounts.lovelace ?? 0n) <= 0n) throw new Error("nothing to send");
   const from = deployer ?? (await connectDeployer());
+  // Each send costs the deployer about 1,000 ADA on a devnet: refill it first.
+  await fundOnDevnet(from);
   const { policyId, assetName } = deployment.principal;
   const policy = tusdcPolicy(from.keyHash);
   const parts: TxPart[] = [

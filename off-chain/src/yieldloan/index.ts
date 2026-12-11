@@ -8,6 +8,7 @@ export {
   decodeAddress,
   encodeAddress,
   encodeCredential,
+  type YieldLoanErrorReason,
 } from "./data.js";
 export {
   decodePositionDatum,
@@ -26,6 +27,7 @@ export {
 export { decodePosition, positionName } from "./position.js";
 export { protocolFee, termsForLoanSize, type LoanSizeInput, type LoanSizeTerms } from "./fee.js";
 export { chainFetcher, horizonOf, networkFor, PREPROD_HORIZON_MS, readSettings } from "./chain.js";
+export { SUBMIT_MARGIN_MS } from "./validity.js";
 export {
   buildAcceptOffer,
   buildAcceptOfferTx,

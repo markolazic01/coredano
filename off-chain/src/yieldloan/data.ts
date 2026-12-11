@@ -17,8 +17,26 @@ import type { AssetId, Credential } from "./types.js";
 
 export class DataError extends Error {}
 
+/**
+ * Why the SDK refuses to build:
+ * - `rejected`: a protocol rule is broken; building again will not help;
+ * - `gone`: the position was already taken, cancelled or closed on chain;
+ * - `too-early`: the action opens at `retryAt` (POSIX ms);
+ * - `too-late`: the deadline passed, or is too close to sign and submit in time.
+ */
+export type YieldLoanErrorReason = "rejected" | "gone" | "too-early" | "too-late";
+
 /** A transaction the SDK refuses to build, with the reason in plain words. */
-export class YieldLoanError extends Error {}
+export class YieldLoanError extends Error {
+  constructor(
+    message: string,
+    readonly reason: YieldLoanErrorReason = "rejected",
+    /** For `too-early`: when the action becomes possible. */
+    readonly retryAt: number | null = null,
+  ) {
+    super(message);
+  }
+}
 
 export type PlutusJson =
   | { constructor: bigint | number; fields: PlutusJson[] }

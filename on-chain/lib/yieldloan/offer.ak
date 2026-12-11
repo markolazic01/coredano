@@ -213,6 +213,10 @@ fn loan_output(
       )
       and {
         require(
+          time.is_ordered(opened_at, repay_from, default_from),
+          @"accept offer: opened_at < repay_from < default_from",
+        ),
+        require(
           output.address == Address {
             payment_credential: Script(position.policy),
             stake_credential: Some(Inline(terms.lender_stake)),

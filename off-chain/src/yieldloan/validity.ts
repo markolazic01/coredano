@@ -16,6 +16,17 @@ export const ACCEPT_TTL_MS = 120_000;
  */
 export const usableHorizonMs = (horizonMs: number): number => Math.floor((horizonMs * 2) / 3);
 
+/**
+ * The least time a built transaction must have left before its deadline, so
+ * it can still be signed and land. Capped at half the usable horizon, which
+ * bounds every range: a devnet's is only seconds.
+ */
+export const SUBMIT_MARGIN_MS = 60_000;
+export const submitMarginMs = (horizonMs: number): number =>
+  Math.min(SUBMIT_MARGIN_MS, Math.floor(usableHorizonMs(horizonMs) / 2));
+
+const seconds = (ms: number): string => `${String(Math.ceil(ms / 1000))} s`;
+
 export interface SlotRange {
   invalidBefore?: number;
   invalidHereafter?: number;
@@ -39,23 +50,37 @@ export function acceptTimes(
   settings: { maxValidityMs: number; repayWindowMs: number; graceMs: number },
   horizonMs: number,
 ): AcceptTimes {
+  const margin = submitMarginMs(horizonMs);
+  if (loan.expiresAt <= now) throw new YieldLoanError("the offer has expired", "too-late");
+  if (loan.expiresAt - now < margin) {
+    throw new YieldLoanError(
+      `the offer expires in under ${seconds(margin)}, too soon to sign and submit`,
+      "too-late",
+    );
+  }
   const invalidBefore = slotAt(network, now - ACCEPT_LAG_MS, "up");
   const start = timeAt(network, invalidBefore);
   const ttl = Math.min(ACCEPT_TTL_MS, usableHorizonMs(horizonMs));
   const end = Math.min(start + settings.maxValidityMs, now + ttl, loan.expiresAt);
   const invalidHereafter = slotAt(network, end, "down");
   const openedAt = timeAt(network, invalidHereafter);
-  if (openedAt <= now) throw new YieldLoanError("the offer has expired");
+  if (openedAt <= now) throw new YieldLoanError("max_validity_ms leaves no time to accept");
   const maturity = openedAt + loan.durationMs;
-  return {
-    range: { invalidBefore, invalidHereafter },
-    openedAt,
-    repayFrom: maturity - settings.repayWindowMs,
-    defaultFrom: maturity + settings.graceMs,
-  };
+  const repayFrom = maturity - settings.repayWindowMs;
+  const defaultFrom = maturity + settings.graceMs;
+  // spec/yieldloan.md, Accept offer: the contract refuses any other order.
+  if (!(openedAt < repayFrom && repayFrom < defaultFrom)) {
+    throw new YieldLoanError(
+      "Settings would open this loan inside its repay window or with no window at all",
+    );
+  }
+  return { range: { invalidBefore, invalidHereafter }, openedAt, repayFrom, defaultFrom };
 }
 
-/** Repay: starts at or after `repayFrom`, ends before `defaultFrom` and inside the horizon. */
+/**
+ * Repay: starts at or after `repayFrom` and ends by `defaultFrom` (an exclusive
+ * upper bound may equal it, spec/yieldloan.md, Repay) and inside the horizon.
+ */
 export function repayRange(
   network: NetworkInput,
   now: number,
@@ -63,12 +88,27 @@ export function repayRange(
   horizonMs: number,
 ): Required<SlotRange> {
   const invalidBefore = slotAt(network, loan.repayFrom, "up");
-  const end = Math.min(loan.defaultFrom - 1, now + usableHorizonMs(horizonMs));
-  const invalidHereafter = slotAt(network, end, "down");
-  if (timeAt(network, invalidBefore) > now) {
-    throw new YieldLoanError(`the repay window opens at ${new Date(loan.repayFrom).toISOString()}`);
+  const opensAt = timeAt(network, invalidBefore);
+  if (opensAt > now) {
+    throw new YieldLoanError(
+      `the repay window opens at ${new Date(opensAt).toISOString()}`,
+      "too-early",
+      opensAt,
+    );
   }
-  if (timeAt(network, invalidHereafter) <= now) throw new YieldLoanError("the loan is in default");
+  const margin = submitMarginMs(horizonMs);
+  if (loan.defaultFrom <= now) throw new YieldLoanError("the loan is in default", "too-late");
+  if (loan.defaultFrom - now < margin) {
+    throw new YieldLoanError(
+      `the loan defaults in under ${seconds(margin)}, too soon to sign and submit`,
+      "too-late",
+    );
+  }
+  const end = Math.min(loan.defaultFrom, now + usableHorizonMs(horizonMs));
+  const invalidHereafter = slotAt(network, end, "down");
+  if (timeAt(network, invalidHereafter) <= now) {
+    throw new YieldLoanError("the node's forecast horizon leaves no time to repay", "too-late");
+  }
   return { invalidBefore, invalidHereafter };
 }
 
@@ -79,9 +119,12 @@ export function claimRange(
   loan: { defaultFrom: number },
 ): SlotRange {
   const invalidBefore = slotAt(network, loan.defaultFrom, "up");
-  if (timeAt(network, invalidBefore) > now) {
+  const opensAt = timeAt(network, invalidBefore);
+  if (opensAt > now) {
     throw new YieldLoanError(
-      `the loan can be claimed from ${new Date(loan.defaultFrom).toISOString()}`,
+      `the loan can be claimed from ${new Date(opensAt).toISOString()}`,
+      "too-early",
+      opensAt,
     );
   }
   return { invalidBefore };

@@ -50,6 +50,7 @@ import {
   buildRepayTx,
 } from "./tx.js";
 import type { Position } from "./types.js";
+import { SUBMIT_MARGIN_MS } from "./validity.js";
 
 const { scriptHash } = testDeployment.yieldloan;
 const NOW = SYSTEM_START + 3_600_000;
@@ -97,6 +98,16 @@ function mustDecode(u: UTxO): Position {
   return position;
 }
 
+/** The YieldLoanError a builder refused with. */
+async function refusal(built: Promise<unknown>): Promise<YieldLoanError> {
+  const error = await built.then(
+    () => null,
+    (e: unknown) => e,
+  );
+  if (!(error instanceof YieldLoanError)) throw new Error("expected a YieldLoanError");
+  return error;
+}
+
 const byLabel = (built: BuiltTx, label: string): BuiltOutput => {
   const found = built.outputs.find((o) => o.label === label);
   if (found === undefined) throw new Error(`no output labelled ${label}`);
@@ -110,7 +121,7 @@ const cbor = (data: Data) => serializeData(data);
 const redeemer = (built: BuiltTx, tag: string) => built.redeemers.find((r) => r.tag === tag)?.data;
 
 describe("buildCreateOffer", () => {
-  const input = { ...wallet(lenderAddress), terms, expiresAt };
+  const input = { ...wallet(lenderAddress), terms, expiresAt, now: NOW };
 
   it("mints one NFT named after the spent seed and locks the principal with an Offer datum", async () => {
     const built = await buildCreateOfferTx(context([]), input);
@@ -163,6 +174,56 @@ describe("buildCreateOffer", () => {
     const empty = { ...input, walletUtxos: [] };
     await expect(buildCreateOfferTx(context([]), empty)).rejects.toThrow(YieldLoanError);
   });
+
+  // An offer born expired could only be cancelled (LC-14).
+  it("accepts an offer that expires exactly SUBMIT_MARGIN_MS from now", async () => {
+    const built = await buildCreateOfferTx(context([]), {
+      ...input,
+      expiresAt: NOW + SUBMIT_MARGIN_MS,
+    });
+    expect(byLabel(built, "offer").address).toBe(testDeployment.yieldloan.address);
+  });
+
+  it.each([
+    ["already expired", NOW - 1],
+    ["expiring now", NOW],
+    ["expiring a millisecond inside the margin", NOW + SUBMIT_MARGIN_MS - 1],
+    ["not a time", Number.NaN],
+    ["a fractional time", NOW + 86_400_000.5],
+  ])("refuses an offer %s", async (_case, at) => {
+    await expect(buildCreateOfferTx(context([]), { ...input, expiresAt: at })).rejects.toThrow(
+      "expires_at must be",
+    );
+  });
+
+  it("reads Settings from wherever its NFT is now, not from the deployment's pinned UTxO", async () => {
+    const moved = { txHash: hash32("e3"), outputIndex: 1 };
+    const ctx = context([settingsUtxo({ ...settings, version: 2 }, 1n, moved)], [settingsUtxo()]);
+    const built = await buildCreateOfferTx(ctx, input);
+    expect(built.referenceInputs).toContainEqual(expect.objectContaining(moved));
+    expect(built.referenceInputs.map((r) => r.txHash)).not.toContain(
+      testDeployment.settings.utxo.txHash,
+    );
+  });
+
+  it("applies the moved Settings' values", async () => {
+    const moved = { txHash: hash32("e3"), outputIndex: 0 };
+    const ctx = context([settingsUtxo({ ...settings, paused: true }, 1n, moved)], [settingsUtxo()]);
+    await expect(buildCreateOfferTx(ctx, input)).rejects.toThrow("paused");
+  });
+
+  it("refuses when two UTxOs claim the Settings NFT", async () => {
+    const twin = settingsUtxo(settings, 1n, { txHash: hash32("e4"), outputIndex: 0 });
+    await expect(buildCreateOfferTx(context([settingsUtxo(), twin]), input)).rejects.toThrow(
+      "several UTxOs",
+    );
+  });
+
+  it("refuses a Settings UTxO with no datum", async () => {
+    const { input: ref, output } = settingsUtxo();
+    const bare = { input: ref, output: { address: output.address, amount: output.amount } };
+    await expect(buildCreateOfferTx(context([bare]), input)).rejects.toThrow("no inline datum");
+  });
 });
 
 describe("buildCancelOffer", () => {
@@ -200,8 +261,15 @@ describe("buildCancelOffer", () => {
     await expect(buildCancelOfferTx(context([moved]), input)).rejects.toThrow("not an offer");
   });
 
-  it("refuses a spent offer", async () => {
-    await expect(buildCancelOfferTx(context([]), input)).rejects.toThrow("spent or unknown");
+  it("refuses an offer the chain never recorded", async () => {
+    await expect(buildCancelOfferTx(context([]), input)).rejects.toThrow("is unknown");
+  });
+
+  // The indexer also returns spent outputs by transaction (LC-02).
+  it("refuses an offer already accepted or cancelled, as gone", async () => {
+    const refused = await refusal(buildCancelOfferTx(context([], [offerUtxo]), input));
+    expect(refused.reason).toBe("gone");
+    expect(refused.message).toContain("accepted");
   });
 });
 
@@ -233,7 +301,7 @@ describe("buildAcceptOffer", () => {
   });
 
   it("uses a finite range no wider than max_validity_ms that ends by expires_at", async () => {
-    const soon = NOW + 10_000;
+    const soon = NOW + 90_000;
     const offerSoon = { ...offer, expiresAt: soon } as Position;
     const ctx = context([
       utxo(
@@ -298,9 +366,40 @@ describe("buildAcceptOffer", () => {
   });
 
   it("refuses an expired offer", async () => {
-    await expect(
+    const refused = await refusal(
       buildAcceptOffer(context([offerUtxo]), { ...input, now: expiresAt + 1 }),
-    ).rejects.toThrow("expired");
+    );
+    expect(refused.reason).toBe("too-late");
+    expect(refused.message).toContain("expired");
+  });
+
+  // A transaction with a second of validity left cannot be signed and land (LC-11).
+  it("refuses an offer that expires inside the submit margin", async () => {
+    const now = expiresAt - SUBMIT_MARGIN_MS + 1;
+    const refused = await refusal(buildAcceptOfferTx(context([offerUtxo]), { ...input, now }));
+    expect(refused.reason).toBe("too-late");
+    expect(refused.message).toContain("too soon");
+  });
+
+  it("accepts an offer exactly SUBMIT_MARGIN_MS before it expires", async () => {
+    const now = expiresAt - SUBMIT_MARGIN_MS;
+    const built = await buildAcceptOfferTx(context([offerUtxo]), { ...input, now });
+    expect(timeAt(network, built.validity?.invalidHereafter ?? 0)).toBeLessThanOrEqual(expiresAt);
+  });
+
+  it("refuses an offer someone else already accepted, as gone", async () => {
+    const refused = await refusal(buildAcceptOfferTx(context([activeUtxo], [offerUtxo]), input));
+    expect(refused.reason).toBe("gone");
+  });
+
+  // Settings can change between offer and accept (LC-06).
+  it.each([
+    ["opens the loan inside its repay window", { repayWindowMs: terms.durationMs }],
+    ["leaves no repay window", { repayWindowMs: 0, graceMs: 0 }],
+    ["makes the loan claimable at once", { graceMs: -terms.durationMs }],
+  ])("refuses when Settings %s", async (_case, change) => {
+    const ctx = context([offerUtxo, settingsUtxo({ ...settings, ...change })]);
+    await expect(buildAcceptOfferTx(ctx, input)).rejects.toThrow("repay window");
   });
 });
 
@@ -323,19 +422,49 @@ describe("buildRepay", () => {
   it("stays inside the repay window", async () => {
     const built = await buildRepayTx(context([activeUtxo]), input);
     expect(timeAt(network, built.validity?.invalidBefore ?? 0)).toBeGreaterThanOrEqual(NOW);
-    expect(timeAt(network, built.validity?.invalidHereafter ?? 0)).toBeLessThan(NOW + 600_000);
+    expect(timeAt(network, built.validity?.invalidHereafter ?? 0)).toBeLessThanOrEqual(
+      NOW + 600_000,
+    );
   });
 
-  it("refuses before repay_from", async () => {
+  it("refuses before repay_from, saying when to retry", async () => {
     await expect(
       buildRepayTx(context([activeUtxo]), { ...input, now: NOW - 1_000 }),
-    ).rejects.toThrow("repay window opens");
+    ).rejects.toMatchObject({ reason: "too-early", retryAt: NOW });
   });
 
   it("refuses from default_from on", async () => {
-    await expect(
+    const refused = await refusal(
       buildRepayTx(context([activeUtxo]), { ...input, now: NOW + 600_000 }),
-    ).rejects.toThrow("in default");
+    );
+    expect(refused.reason).toBe("too-late");
+    expect(refused.message).toContain("in default");
+  });
+
+  it("refuses inside the submit margin before default_from", async () => {
+    const refused = await refusal(
+      buildRepayTx(context([activeUtxo]), {
+        ...input,
+        now: NOW + 600_000 - SUBMIT_MARGIN_MS + 1,
+      }),
+    );
+    expect(refused.reason).toBe("too-late");
+    expect(refused.message).toContain("too soon");
+  });
+
+  // The exclusive upper bound may equal default_from (LC-12).
+  it("ends exactly at default_from when that is the binding bound", async () => {
+    const built = await buildRepayTx(context([activeUtxo]), {
+      ...input,
+      now: NOW + 600_000 - SUBMIT_MARGIN_MS,
+    });
+    expect(timeAt(network, built.validity?.invalidHereafter ?? 0)).toBe(NOW + 600_000);
+  });
+
+  it("refuses a loan already repaid or claimed, as gone", async () => {
+    const refused = await refusal(buildRepayTx(context([], [activeUtxo]), input));
+    expect(refused.reason).toBe("gone");
+    expect(refused.message).toContain("already closed");
   });
 
   it("refuses an offer", async () => {
@@ -362,10 +491,10 @@ describe("buildClaimDefault", () => {
     expect(built.validity?.invalidHereafter).toBeUndefined();
   });
 
-  it("refuses before default_from", async () => {
+  it("refuses before default_from, saying when to retry", async () => {
     await expect(
       buildClaimDefaultTx(context([activeUtxo]), { ...input, now: NOW + 599_999 }),
-    ).rejects.toThrow("can be claimed from");
+    ).rejects.toMatchObject({ reason: "too-early", retryAt: NOW + 600_000 });
   });
 
   it("refuses a loan whose stake credential was changed", async () => {

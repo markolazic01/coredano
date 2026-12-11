@@ -31,7 +31,7 @@ import type { ProtocolSettings } from "./datum.js";
 import { protocolFee } from "./fee.js";
 import { positionName, quantityOf } from "./position.js";
 import type { LoanTerms, Position, UtxoRef, YieldLoanContext } from "./types.js";
-import { acceptTimes, claimRange, repayRange } from "./validity.js";
+import { acceptTimes, claimRange, repayRange, SUBMIT_MARGIN_MS } from "./validity.js";
 
 export interface WalletInput {
   walletAddress: string;
@@ -43,6 +43,8 @@ export interface WalletInput {
 export interface CreateOfferInput extends WalletInput {
   terms: LoanTerms;
   expiresAt: number;
+  /** The current time; defaults to the clock. Injected by tests. */
+  now?: number;
 }
 
 export interface PositionInput extends WalletInput {
@@ -106,9 +108,20 @@ function spendPart(ctx: YieldLoanContext, utxo: UTxO, data: Data): TxPart {
   });
 }
 
-// spec/yieldloan.md, Create offer: the checks the mint handler makes.
-function checkOffer(terms: LoanTerms, settings: ProtocolSettings): void {
+// spec/yieldloan.md, Create offer: the checks the mint handler makes, plus an
+// expiry far enough ahead that someone can still accept it: an offer born
+// expired could only be cancelled.
+function checkOffer(
+  terms: LoanTerms,
+  settings: ProtocolSettings,
+  expiresAt: number,
+  now: number,
+): void {
   const rules: [boolean, string][] = [
+    [
+      Number.isSafeInteger(expiresAt) && expiresAt - now >= SUBMIT_MARGIN_MS,
+      `expires_at must be at least ${String(SUBMIT_MARGIN_MS / 1000)} s from now`,
+    ],
     [!settings.paused, "the protocol is paused"],
     [
       unitOf(terms.principal) === unitOf(settings.principal),
@@ -138,7 +151,7 @@ export async function buildCreateOfferTx(
   input: CreateOfferInput,
 ): Promise<BuiltTx> {
   const { utxo: settingsUtxo, settings } = await readSettings(ctx);
-  checkOffer(input.terms, settings);
+  checkOffer(input.terms, settings, input.expiresAt, input.now ?? Date.now());
   const seed = pickSeed(input);
   const name = positionName(seed.input);
   const { scriptHash, address } = ctx.deployment.yieldloan;

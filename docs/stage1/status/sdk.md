@@ -33,3 +33,14 @@ Root `just check`: off-chain green, gitleaks clean, semgrep clean when run alone
 - Spec gap: INTERFACES says preprod's repay window "scales down for terms under 14 days", but Settings has one `repay_window_ms`. Deploy uses 7 d / 3 d; needs a contract rule or a spec change (stream A / coordinator).
 - Indexers return a tx's outputs even once spent, so builders cannot tell a spent position before submit; the backend should pass positions from its index.
 - Cancel by a script lender is not built by the SDK (needs the lender script's withdraw-0).
+
+## LC-02, LC-11, LC-12, LC-14, FAU-2 (states-chain): done
+- LC-02: `readSettings` finds Settings by its NFT at the Settings script address (never the pinned `deployment.settings.utxo`); `readPosition` confirms the position's UTxO is still unspent at its address. A taken or closed position is refused with `reason: "gone"`.
+- LC-11: accept and repay need at least `submitMarginMs(horizon)` = min(60 s, a third of the horizon) before `expires_at` / `default_from`, else `reason: "too-late"`. Accept also refuses Settings that would give an unordered loan window (mirrors LC-06).
+- LC-12: a repay range may end exactly at `defaultFrom`. Too early for repay or claim is `reason: "too-early"` with `retryAt` = the first slot start at or after `repayFrom` / `defaultFrom`, so a UI can wait out the sub-slot gap instead of failing.
+- LC-14: `buildCreateOffer` refuses an `expiresAt` that is not an integer or is under 60 s ahead; `CreateOfferInput.now` is injectable.
+- FAU-2: `faucet` calls `fundOnDevnet` before each send; the deployer is topped up by 20,000 ADA through Yaci admin when under 5,000 ADA. `deploy` refuses Settings outside the validator's ranges (`settingsProblem`).
+- Tests: model-based fast-check run of the builders' state machine (`lifecycle.model.test.ts`: waits, Settings changes, accept, cancel, repay, claim; predicts each outcome and asserts every phase has an exit), boundary properties for accept/repay/claim ranges, Settings-range mirror property, faucet top-up tests.
+- `just check` (off-chain): 138 tests pass, lines 97.9%, 0 vulnerabilities.
+- Interface changes (additive, in INTERFACES.md §2 and §3): `YieldLoanError.reason` / `retryAt`, `CreateOfferInput.now`, `SUBMIT_MARGIN_MS`, Settings found by NFT, faucet devnet top-up.
+- Not done here (other components): the backend still derives `repay-window` at `repayFrom` itself; the frontend can now map `reason` and `retryAt` to messages.

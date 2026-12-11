@@ -143,21 +143,50 @@ export async function confirmed(
   throw new Error(`transaction ${txHash} was not confirmed`);
 }
 
-/** On a devnet, fund the deployer from the Yaci faucet when it runs low. */
-async function fundOnDevnet(deployer: Deployer): Promise<void> {
-  if (deployer.env.network !== "devnet" || !("addressTopup" in deployer.provider)) return;
-  const utxos = await deployer.provider.fetchAddressUTxOs(deployer.address);
-  const lovelace = utxos.reduce((sum, u) => {
+/** Below this the deployer asks the Yaci faucet for more; one faucet call sends 1,000 ADA. */
+export const DEVNET_LOW_WATER_LOVELACE = 5_000_000_000n;
+const DEVNET_TOP_UP_ADA = "20000";
+
+const lovelaceIn = (utxos: { output: { amount: { unit: string; quantity: string }[] } }[]) =>
+  utxos.reduce((sum, u) => {
     const ada = u.output.amount.find((a) => a.unit === "lovelace");
     return sum + BigInt(ada?.quantity ?? "0");
   }, 0n);
-  if (lovelace >= 5_000_000_000n) return;
-  await deployer.provider.addressTopup(deployer.address, "20000");
+
+/**
+ * On a devnet, fund the deployer from the Yaci faucet when it runs low. Called
+ * at deploy and before every faucet send, so the faucet never runs dry.
+ */
+export async function fundOnDevnet(
+  deployer: Pick<Deployer, "env" | "provider" | "address">,
+  pollMs = 1_000,
+): Promise<void> {
+  if (deployer.env.network !== "devnet" || !("addressTopup" in deployer.provider)) return;
+  const utxos = await deployer.provider.fetchAddressUTxOs(deployer.address);
+  if (lovelaceIn(utxos) >= DEVNET_LOW_WATER_LOVELACE) return;
+  await deployer.provider.addressTopup(deployer.address, DEVNET_TOP_UP_ADA);
   for (let tries = 0; tries < 60; tries++) {
     if ((await deployer.provider.fetchAddressUTxOs(deployer.address)).length > utxos.length) return;
-    await sleep(1_000);
+    await sleep(pollMs);
   }
   throw new Error("the devnet faucet did not fund the deployer");
+}
+
+/**
+ * The ranges the Settings validator admits (off-chain/settings/validators/settings.ak),
+ * checked before deploying so a bad value fails here and not on chain. Null when admissible.
+ */
+export function settingsProblem(s: ProtocolSettings): string | null {
+  const rules: [boolean, string][] = [
+    [s.minPrincipal > 0n, "min_principal must be positive"],
+    [s.minDurationMs > s.repayWindowMs, "the shortest term must be longer than the repay window"],
+    [s.minDurationMs <= s.maxDurationMs, "min_duration_ms is above max_duration_ms"],
+    [s.feeFixedPpm >= 0 && s.feePerYearPpm >= 0, "fees cannot be negative"],
+    [s.repayWindowMs > 0, "the repay window must not be empty"],
+    [s.graceMs >= 0, "grace cannot be negative"],
+    [s.maxValidityMs > 0, "max_validity_ms must be positive"],
+  ];
+  return rules.find(([ok]) => !ok)?.[1] ?? null;
 }
 
 async function deploySettings(
@@ -165,6 +194,8 @@ async function deploySettings(
   settings: ProtocolSettings,
   applyDelayMs: number,
 ) {
+  const problem = settingsProblem(settings);
+  if (problem !== null) throw new Error(`Settings: ${problem}`);
   const [seed] = await deployer.wallet.getUtxos();
   if (seed === undefined) throw new Error("the deployer has no UTxOs");
   const { script, hash } = settingsScript(seed.input, deployer.keyHash, applyDelayMs);

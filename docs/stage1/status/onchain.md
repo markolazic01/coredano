@@ -57,3 +57,10 @@ Documented, not fixed:
 - Interface note for B and C: value sent to the script without a position NFT can never be spent, so `decodePosition` must require exactly one policy token.
 - Root `just check` blocker, outside my directories: the root Justfile line `existing=$(for d in ...; do [ -d "$d/src" ] && echo "$d"; done)` exits 1 under `set -e` when the last directory has no `src`, so root check fails right after gitleaks ("no leaks found"). Fix: append `|| true`, or use `if`.
 - `just check` (on-chain): `Summary 2724 checks, 0 errors, 0 warnings` · `7043 bytes`.
+
+## LC-06 (states-chain): done
+- Accept requires `opened_at < repay_from < default_from` (`time.is_ordered`), so no Active loan is born in its repay window, with an empty window, or already claimable. Tests: unit pass/fail per case in `tests/accept.ak`; properties `prop_accept_of_an_unordered_loan_window_fails` and `prop_every_accepted_loan_can_be_repaid_and_then_claimed` (Settings fuzzed past their valid ranges; every Active state reachable through accept has an exit).
+- Settings validator (`off-chain/settings/validators/settings.ak`) now decodes `ProtocolSettings` and range-checks it: `min_principal > 0`, `0 < repay_window_ms < min_duration_ms <= max_duration_ms`, `grace_ms >= 0`, fees `>= 0`, `max_validity_ms > 0`; with unit tests and `prop_admitted_settings_order_every_loan`.
+- `just check` (on-chain): 3764 checks, 0 errors, 0 warnings; script 7140 bytes, hash 966a61c3…; accept_offer_succeeds mem 910,282 / cpu 301,889,082 (about 7% / 3% of the per-transaction limit).
+- Both script hashes change: preprod needs a redeploy (`deployments/preprod.json` is stale until then). The running devnet keeps its own deployment until its next `just demo fresh`.
+- LC-07: already fixed before this branch (preprod minimum term 14 days, no scaling promise in INTERFACES); the Settings range check now enforces `repay_window_ms < min_duration_ms` on chain.
