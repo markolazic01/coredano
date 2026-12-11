@@ -24,7 +24,7 @@ export {
 } from "./datum.js";
 export { decodePosition, positionName } from "./position.js";
 export { protocolFee, termsForLoanSize, type LoanSizeInput, type LoanSizeTerms } from "./fee.js";
-export { readSettings } from "./chain.js";
+export { networkFor, readSettings } from "./chain.js";
 export {
   buildAcceptOffer,
   buildAcceptOfferTx,

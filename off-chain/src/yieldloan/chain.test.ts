@@ -18,13 +18,14 @@ describe("networkOf", () => {
     );
   });
 
-  it("reads a devnet's clock from its latest block", async () => {
-    const network = await networkOf(ctx(() => Promise.resolve({ slot: 100, time: 1_800_000_100 })));
+  it("reads a devnet's clock from its genesis", async () => {
+    const genesis = { system_start: 1_800_000_000, slot_length: 1, epoch_length: 600 };
+    const network = await networkOf(ctx(() => Promise.resolve(genesis)));
     expect(slotAt(network, 1_800_000_100_000)).toBe(100);
     expect(timeAt(network, 0)).toBe(1_800_000_000_000);
   });
 
-  it("fails when the devnet has no block", async () => {
-    await expect(networkOf(ctx(() => Promise.resolve(null)))).rejects.toThrow("latest block");
+  it("fails when the devnet's genesis has no clock", async () => {
+    await expect(networkOf(ctx(() => Promise.resolve(null)))).rejects.toThrow("slot clock");
   });
 });

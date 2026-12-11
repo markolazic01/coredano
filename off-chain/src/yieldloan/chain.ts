@@ -5,32 +5,35 @@ import { customNetwork, type IFetcher, type NetworkInput, type UTxO } from "@mes
 import { parseDatum, YieldLoanError } from "./data.js";
 import { decodeSettingsDatum, type ProtocolSettings } from "./datum.js";
 import { decodePosition, quantityOf } from "./position.js";
-import type { Position, UtxoRef, YieldLoanContext } from "./types.js";
+import type { Network, Position, UtxoRef, YieldLoanContext } from "./types.js";
 
 const record = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 
 /** A devnet restarts with a new genesis, so its clock is read from the chain. */
 async function devnetConfig(fetcher: IFetcher): Promise<NetworkInput> {
-  const block = record(await fetcher.get("blocks/latest"));
-  const slot = Number(block.slot);
-  const time = Number(block.time);
-  if (!Number.isFinite(slot) || !Number.isFinite(time)) {
-    throw new YieldLoanError("the devnet returned no latest block to read its slot clock from");
+  const genesis = record(await fetcher.get("genesis"));
+  const systemStart = Number(genesis.system_start);
+  const slotLength = Number(genesis.slot_length);
+  const epochLength = Number(genesis.epoch_length);
+  if (![systemStart, slotLength, epochLength].every((n) => Number.isFinite(n) && n > 0)) {
+    throw new YieldLoanError("the devnet's genesis has no slot clock");
   }
-  // Yaci DevKit's default: one-second slots, no Byron era.
-  const slotLengthMs = 1000;
   return customNetwork({
     name: "devnet",
-    systemStart: time * 1000 - slot * slotLengthMs,
-    slotLengthMs,
-    epochLength: 600,
+    systemStart: systemStart * 1000,
+    slotLengthMs: slotLength * 1000,
+    epochLength,
   });
 }
 
+/** The network a builder needs: preprod by name, a devnet with its clock read from the chain. */
+export async function networkFor(network: Network, fetcher: IFetcher): Promise<NetworkInput> {
+  return network === "preprod" ? "preprod" : devnetConfig(fetcher);
+}
+
 export async function networkOf(ctx: YieldLoanContext): Promise<NetworkInput> {
-  if (ctx.networkConfig !== undefined) return ctx.networkConfig;
-  return ctx.network === "preprod" ? "preprod" : devnetConfig(ctx.fetcher);
+  return ctx.networkConfig ?? networkFor(ctx.network, ctx.fetcher);
 }
 
 export async function fetchUtxo(fetcher: IFetcher, ref: UtxoRef): Promise<UTxO> {
