@@ -6,13 +6,18 @@ license = "Apache-2.0"
 description = "On-chain validators for coredano"
 
 [repository]
-user = "coredano"
-project = "on-chain"
+user = "markolazic01"
+project = "coredano"
 platform = "github"
 
 [[dependencies]]
 name = "aiken-lang/stdlib"
 version = "v4.0.0"
+source = "github"
+
+[[dependencies]]
+name = "input-output-hk/contracts-library-aiken"
+version = "v0.2.0"
 source = "github"
 
 [config]
