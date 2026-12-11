@@ -13,6 +13,7 @@ import { configSchema, loanViewSchema, offerViewSchema } from "../api/schemas";
 import type { ConnectedWallet } from "../wallet/types";
 import { mockTxBuilders, type TxBuilders } from "./builders";
 import { buildTx, isIndexed, runTx, waitFor, walletInputs } from "./flow";
+import { formatDate } from "../format";
 import { describeTx, protocolFee, type TxAction } from "./summary";
 
 setupMockServer();
@@ -108,7 +109,7 @@ describe("describeTx", () => {
     const byLabel = Object.fromEntries(s.lines.map((l) => [l.label, l.value]));
     expect(byLabel["You lock"]).toBe("2,000 ADA");
     expect(byLabel["You get"]).toBe("496 tUSDC");
-    expect(byLabel.By).toBe("10 Jan 2027");
+    expect(byLabel["Repay before"]).toBe("10 Jan 2027");
     expect(byLabel["Staking rewards go to"]).toMatch(/^the lender/);
   });
 
@@ -118,6 +119,24 @@ describe("describeTx", () => {
       expect(s.title.length).toBeGreaterThan(0);
       expect(s.lines.length).toBeGreaterThan(0);
     }
+  });
+
+  it("shows the repay window the loan opens with, and the reserve that comes back", () => {
+    const value = (a: TxAction, label: string) =>
+      describeTx(a, config, ctx).lines.find((l) => l.label === label)?.value;
+    const maturity = ctx.now + offer.durationMs;
+    const { repayWindowMs, graceMs } = config.params;
+    const accept: TxAction = { kind: "acceptOffer", offer };
+    expect(value(accept, "Repay from")).toBe(
+      formatDate(maturity - repayWindowMs),
+    );
+    expect(value(accept, "Repay before")).toBe(formatDate(maturity + graceMs));
+    expect(value({ kind: "claimDefault", loan }, "You get")).toContain(
+      "ADA reserve",
+    );
+    expect(value({ kind: "cancelOffer", offer }, "You get back")).toContain(
+      "ADA reserve",
+    );
   });
 
   it("names the lender's stake credential and a missing wallet stake", () => {

@@ -64,7 +64,18 @@ export function describeTx(
           { label: "You get", value: tok(o.principalAmount - fee) },
           { label: "Protocol fee", value: tok(fee) },
           { label: "You repay", value: tok(o.repayAmount) },
-          { label: "By", value: formatDate(ctx.now + o.durationMs) },
+          // spec/yieldloan.md, Time: maturity = opened_at + duration; opened_at is the
+          // validity upper bound, minutes after now, so the dates are right to the day.
+          {
+            label: "Repay from",
+            value: formatDate(
+              ctx.now + o.durationMs - config.params.repayWindowMs,
+            ),
+          },
+          {
+            label: "Repay before",
+            value: formatDate(ctx.now + o.durationMs + config.params.graceMs),
+          },
           {
             label: "Staking rewards go to",
             value: `the lender (${stakeLabel(o.lender.stake)})`,
@@ -97,7 +108,10 @@ export function describeTx(
       return {
         title: "Cancel offer",
         lines: [
-          { label: "You get back", value: tok(action.offer.principalAmount) },
+          {
+            label: "You get back",
+            value: `${tok(action.offer.principalAmount)} and the offer's ADA reserve`,
+          },
         ],
       };
     case "repay": {
@@ -120,7 +134,10 @@ export function describeTx(
             label: "The loan was not repaid by",
             value: formatDate(l.defaultFrom),
           },
-          { label: "You get", value: formatAda(l.collateralLovelace) },
+          {
+            label: "You get",
+            value: `${formatAda(l.collateralLovelace)} and the offer's ADA reserve`,
+          },
           { label: "To", value: shortAddress(l.lender.address) },
         ],
       };
