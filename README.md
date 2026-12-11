@@ -98,6 +98,6 @@ Each component also has its own tasks. List them with `just -f <dir>/Justfile --
 
 ## Configuration
 
-- **Network.** `CARDANO_NETWORK` in [`.env`](.env) selects the network for every component. It is set to `preprod`. This file is committed and holds no secrets.
+- **Network.** `CARDANO_NETWORK` in `.env` selects the network for every component. `just build` and `just test` create `.env` from [`.env.example`](.env.example) on first run, set to `preprod`. It holds no secrets, and it is ignored by git because a running devnet rewrites it.
 - **Secrets.** Copy [`off-chain/.env.example`](off-chain/.env.example) to `off-chain/.env.local` and fill in `DEMETER_API_KEY` (a [Demeter](https://demeter.run) key for preprod) and `MNEMONIC` (a throwaway test wallet). `.env.local` is ignored by git.
 - **Local devnet.** While a local devnet is running, its connection details are written to `.env` and the off-chain code uses it instead of Demeter. No API key is needed in that mode.
