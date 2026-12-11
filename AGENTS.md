@@ -28,12 +28,15 @@ A component may have its own short `AGENTS.md` with its commands. Read it when y
 ## Commands (root)
 
 ```bash
+just doctor   # toolchain check; setup from a fresh clone: README.md, Run it locally
 just build    # on-chain first, so the blueprint exists
 just test     # all tests, including the devnet integration test
 just check    # the quality gate: format, lint, types, tests, audit, secrets, semgrep
 just hooks    # install the pre-commit hook
 just -f <dir>/Justfile --list    # a component's own targets (dev, demo, ...)
 ```
+
+Never run `yaci-devkit --version` or any bare `yaci-devkit` command: it kills a running devnet. Use `just demo` / `just demo-down`.
 
 ## Cardano knowledge
 
