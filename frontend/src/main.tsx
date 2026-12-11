@@ -7,12 +7,21 @@ import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/700.css";
 import "./styles.css";
 import { routes } from "./app/routes";
+import { readEnv } from "./lib/env";
 
-const root = document.getElementById("root");
-if (root) {
+async function start(): Promise<void> {
+  const env = readEnv(import.meta.env);
+  if (env.apiMocks) {
+    const { startMockApi } = await import("./mocks/browser");
+    await startMockApi(env.backendUrl);
+  }
+  const root = document.getElementById("root");
+  if (!root) return;
   createRoot(root).render(
     <StrictMode>
       <RouterProvider router={createBrowserRouter(routes)} />
     </StrictMode>,
   );
 }
+
+void start();
