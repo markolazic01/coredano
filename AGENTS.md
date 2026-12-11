@@ -37,4 +37,4 @@ just -f <dir>/Justfile --list    # a component's own targets (dev, demo, ...)
 
 ## Cardano knowledge
 
-Cardano tooling changes fast, so prefer the cardano-dev-skills references (`write-validator`, `review-contract`, `build-transaction`, `connect-wallet`, `query-chain`, `setup-devnet`) over memory. The local paths are in `docs/stage1/QUALITY.md`. MeshJS is pinned at 2.0.1: when the wallet and the contract code use one provider object, `submit()` clears the wallet's UTxO cache (`off-chain/Justfile`).
+Read `docs/stage1/CARDANO.md` first (one page of the facts this project depends on). Cardano tooling changes fast, so prefer the cardano-dev-skills references (`write-validator`, `review-contract`, `build-transaction`, `connect-wallet`, `query-chain`, `setup-devnet`) over memory. The local paths are in `docs/stage1/QUALITY.md`. MeshJS is pinned at 2.0.1: when the wallet and the contract code use one provider object, `submit()` clears the wallet's UTxO cache (`off-chain/Justfile`).
