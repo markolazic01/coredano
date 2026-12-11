@@ -79,9 +79,13 @@ function referenceScriptUtxo(): UTxO {
   };
 }
 
-export function settingsUtxo(value: ProtocolSettings = settings, nft = 1n): UTxO {
+export function settingsUtxo(
+  value: ProtocolSettings = settings,
+  nft = 1n,
+  ref = testDeployment.settings.utxo,
+): UTxO {
   return utxo(
-    testDeployment.settings.utxo,
+    ref,
     bech32Address({ type: "script", hash: settingsPolicy }, null),
     { lovelace: 5_000_000n, [settingsPolicy + settingsName]: nft },
     encodeSettingsDatum(value),
@@ -92,17 +96,29 @@ const unsupported = (): never => {
   throw new Error("not used by the builders");
 };
 
-/** A fetcher over `utxos`, plus the reference script and, unless given, the Settings UTxO. */
-export function fakeFetcher(utxos: UTxO[]): IFetcher {
-  const known = [referenceScriptUtxo(), ...utxos];
-  if (!utxos.some((u) => u.input.txHash === testDeployment.settings.utxo.txHash)) {
-    known.push(settingsUtxo());
-  }
+const holds = (u: UTxO, unit: string): boolean => u.output.amount.some((a) => a.unit === unit);
+
+/**
+ * A fetcher over the unspent `utxos`, plus the reference script and, unless one
+ * of them holds the Settings NFT, the Settings UTxO. Like Blockfrost and Yaci,
+ * `fetchUTxOs` by transaction also returns the `spent` outputs; the address
+ * query returns only unspent ones.
+ */
+export function fakeFetcher(utxos: UTxO[], spent: UTxO[] = []): IFetcher {
+  const live = [referenceScriptUtxo(), ...utxos];
+  if (!utxos.some((u) => holds(u, settingsPolicy + settingsName))) live.push(settingsUtxo());
+  const recorded = [...live, ...spent];
   return {
     fetchUTxOs: (hash: string, index?: number) =>
       Promise.resolve(
-        known.filter(
+        recorded.filter(
           (u) => u.input.txHash === hash && (index === undefined || u.input.outputIndex === index),
+        ),
+      ),
+    fetchAddressUTxOs: (address: string, asset?: string) =>
+      Promise.resolve(
+        live.filter(
+          (u) => u.output.address === address && (asset === undefined || holds(u, asset)),
         ),
       ),
     fetchProtocolParameters: () => Promise.resolve(DEFAULT_PROTOCOL_PARAMETERS),
@@ -113,7 +129,6 @@ export function fakeFetcher(utxos: UTxO[]): IFetcher {
         DEFAULT_V3_COST_MODEL_LIST,
       ]),
     fetchAccountInfo: unsupported,
-    fetchAddressUTxOs: unsupported,
     fetchAddressTxs: unsupported,
     fetchAssetAddresses: unsupported,
     fetchAssetMetadata: unsupported,
@@ -125,10 +140,10 @@ export function fakeFetcher(utxos: UTxO[]): IFetcher {
   };
 }
 
-export function context(utxos: UTxO[]): YieldLoanContext {
+export function context(utxos: UTxO[], spent: UTxO[] = []): YieldLoanContext {
   return {
     deployment: testDeployment,
-    fetcher: fakeFetcher(utxos),
+    fetcher: fakeFetcher(utxos, spent),
     network: "devnet",
     networkConfig: network,
     horizonMs: PREPROD_HORIZON_MS,
