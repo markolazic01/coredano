@@ -5,6 +5,7 @@ import {
   formatAda,
   formatDate,
   formatDateRange,
+  formatWindow,
   formatToken,
   formatWhole,
   shortAddress,
@@ -90,7 +91,7 @@ export function describeTx(
         title: `Borrow ${tok(o.principalAmount)}`,
         sentences: [
           `Lock ${ada(o.collateralLovelace)}. It stays staked; its rewards pay your lender. Nobody can sell it.`,
-          `Repay exactly ${tok(o.repayAmount)} between ${formatDateRange(w.from, w.to)}.`,
+          `Repay exactly ${tok(o.repayAmount)} ${formatWindow(w.from, w.to)}.`,
           "Miss it and the lender keeps the ADA. No liquidation, ever. We'll remind you.",
         ],
         walletHint: `Check your wallet. You'll see ${ada(o.collateralLovelace)} locked.`,

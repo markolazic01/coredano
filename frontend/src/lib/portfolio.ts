@@ -92,12 +92,13 @@ export function nextWindow(asBorrower: LoanView[], now: number): number | null {
 export function timelinePos(
   loan: Pick<LoanView, "openedAt" | "repayFrom" | "defaultFrom">,
   now: number,
-): { today: number; window: number } {
+): { start: number; today: number; window: number } {
   const start =
     loan.openedAt ?? loan.repayFrom - (loan.defaultFrom - loan.repayFrom);
   const span = Math.max(1, loan.defaultFrom - start);
   const clamp = (x: number) => Math.min(1, Math.max(0, x));
   return {
+    start,
     today: clamp((now - start) / span),
     window: clamp((loan.repayFrom - start) / span),
   };

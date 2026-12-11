@@ -3,6 +3,7 @@ import {
   formatAda,
   formatDate,
   formatDateRange,
+  formatWindow,
   formatDayMonth,
   formatIn,
   formatLeft,
@@ -67,6 +68,23 @@ describe("dates and countdowns (UX_SPEC.md: dates, not durations)", () => {
     expect(
       formatDateRange(d("2026-12-28T00:00:00Z"), d("2027-01-04T00:00:00Z")),
     ).toBe("28 Dec 2026 – 4 Jan 2027");
+    expect(
+      formatDateRange(d("2027-02-09T10:00:00Z"), d("2027-02-09T10:01:00Z")),
+    ).toBe("9 Feb 2027");
+  });
+  it("windows inside a sentence", () => {
+    expect(
+      formatWindow(d("2027-03-03T00:00:00Z"), d("2027-03-10T00:00:00Z")),
+    ).toBe("between 3 and 10 Mar 2027");
+    expect(
+      formatWindow(d("2027-02-28T00:00:00Z"), d("2027-03-07T00:00:00Z")),
+    ).toBe("between 28 Feb and 7 Mar 2027");
+    expect(
+      formatWindow(d("2026-12-28T00:00:00Z"), d("2027-01-04T00:00:00Z")),
+    ).toBe("between 28 Dec 2026 and 4 Jan 2027");
+    expect(
+      formatWindow(d("2027-02-09T10:00:00Z"), d("2027-02-09T10:01:00Z")),
+    ).toBe("on 9 Feb 2027");
   });
   it("time left and 'in …'", () => {
     expect(formatLeft(3 * 86_400_000 + 5, 0)).toBe("3 d");

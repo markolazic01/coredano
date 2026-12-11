@@ -100,7 +100,7 @@ describe("the sheet: review", () => {
     expect(dialog).toHaveTextContent(
       "Lock 2,000 ADA. It stays staked; its rewards pay your lender. Nobody can sell it.",
     );
-    expect(dialog).toHaveTextContent(/Repay exactly 496 tUSDC between /);
+    expect(dialog).toHaveTextContent(/Repay exactly 496 tUSDC (on|between) \d/);
     expect(dialog).toHaveTextContent("No liquidation, ever.");
     expect(
       within(dialog).getByRole("button", { name: "Borrow 496 tUSDC" }),
@@ -374,6 +374,9 @@ describe("the stepper", () => {
         "Check your wallet. You'll see 2,000 ADA locked.",
       ),
     ).toBeInTheDocument();
+    // Only the running step trails "…"; finished and queued steps do not.
+    expect(screen.getByText("Building your transaction")).toBeInTheDocument();
+    expect(screen.getByText("Sending to Cardano")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Stop waiting" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await act(async () => {

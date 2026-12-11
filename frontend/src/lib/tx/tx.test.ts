@@ -123,7 +123,7 @@ describe("describeTx (UX_SPEC.md section 7 copy)", () => {
     expect(s.sentences[0]).toBe(
       "Lock 2,000 ADA. It stays staked; its rewards pay your lender. Nobody can sell it.",
     );
-    expect(s.sentences[1]).toMatch(/^Repay exactly 496 tUSDC between /);
+    expect(s.sentences[1]).toMatch(/^Repay exactly 496 tUSDC (on|between) \d/);
     expect(s.sentences[2]).toContain("No liquidation, ever.");
     expect(s.walletHint).toBe(
       "Check your wallet. You'll see 2,000 ADA locked.",

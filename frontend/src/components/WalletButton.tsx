@@ -51,10 +51,10 @@ export function WalletButton() {
             <span className="num">
               {formatWhole(funds.data.spendableLovelace, 6)} ADA
             </span>
-            <span className="muted" aria-hidden="true">
+            <span className="muted wallet-token" aria-hidden="true">
               ·
             </span>
-            <span className="num">
+            <span className="num wallet-token">
               {formatWhole(funds.data.principal, decimals)} {ticker}
             </span>
           </>
@@ -64,6 +64,11 @@ export function WalletButton() {
       </button>
       {menu && (
         <WalletMenu
+          balances={
+            funds?.state === "ready"
+              ? `${formatWhole(funds.data.spendableLovelace, 6)} ADA · ${formatWhole(funds.data.principal, decimals)} ${ticker}`
+              : null
+          }
           close={() => {
             setMenu(false);
           }}
@@ -73,7 +78,14 @@ export function WalletButton() {
   );
 }
 
-function WalletMenu({ close }: { close: () => void }) {
+function WalletMenu({
+  close,
+  balances,
+}: {
+  close: () => void;
+  /** the chip drops tUSDC on narrow screens, so the menu repeats both */
+  balances: string | null;
+}) {
   const { wallet, disconnect } = useWallet();
   const ref = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
@@ -94,6 +106,7 @@ function WalletMenu({ close }: { close: () => void }) {
         {wallet.name} ·{" "}
         <span className="mono">{shortAddress(wallet.address)}</span>
       </p>
+      {balances && <p className="num strong">{balances}</p>}
       <button
         type="button"
         className="btn btn-quiet"

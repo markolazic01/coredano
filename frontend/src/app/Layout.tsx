@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { HowItWorks } from "../components/HowItWorks";
 import { Mark } from "../components/ui";
 import { WalletButton } from "../components/WalletButton";
@@ -11,6 +11,8 @@ import { TxProvider } from "./tx";
 export function Layout() {
   const { env } = useDeps();
   const [help, setHelp] = useState(false);
+  // The one looping animation: the leaf sways on the Borrow page (UX_SPEC.md section 8).
+  const onBorrow = useLocation().pathname === "/";
   // The transaction sheet lives inside the router, so its links navigate.
   return (
     <TxProvider>
@@ -18,7 +20,7 @@ export function Layout() {
         <header className="app-header">
           <div className="header-left">
             <NavLink to="/" className="brand" aria-label="yieldloan home">
-              <Mark />
+              <Mark sway={onBorrow} />
               <span className="wordmark">
                 y<span className="i-dot">i</span>eldloan
               </span>
@@ -30,7 +32,7 @@ export function Layout() {
                 </NavLink>
               ))}
               <span
-                className="pill pill--neutral"
+                className="pill pill--neutral nav-soon"
                 aria-label="Earn, coming soon"
               >
                 Earn · Soon

@@ -2,7 +2,9 @@
 // Deterministic, so tests and the mocked dev server always show the same data.
 
 const DAY = 86_400_000;
-const NOW = Date.parse("2026-12-11T12:00:00Z");
+/** The moment the fixtures describe; `dev-mock` runs its clock from here. */
+export const MOCK_NOW = Date.parse("2026-12-11T12:00:00Z");
+const NOW = MOCK_NOW;
 const iso = (ms: number) => new Date(ms).toISOString();
 const hex = (seed: number, bytes: number) =>
   Array.from({ length: bytes }, (_, i) =>
@@ -108,7 +110,10 @@ function loanFixture(
     { ada: 2500, loanSizePct: 40, days: 30, extraPct: 0, lender },
     50 + i,
   );
-  const openedAt = NOW - 20 * DAY - i * DAY;
+  // Dates agree with the status: the window is open for "repay-window", past
+  // the grace for "claimable", and still ahead for the rest.
+  const ago = status === "repay-window" ? 25 : status === "claimable" ? 40 : 20;
+  const openedAt = NOW - ago * DAY - i * DAY;
   return {
     ...base,
     borrowerAddress: borrower,

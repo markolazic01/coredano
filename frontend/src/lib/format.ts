@@ -78,11 +78,25 @@ export function formatDateRange(from: number, to: number): string {
   const b = new Date(to);
   const sameYear = a.getUTCFullYear() === b.getUTCFullYear();
   if (sameYear && a.getUTCMonth() === b.getUTCMonth()) {
+    if (a.getUTCDate() === b.getUTCDate()) return formatDate(to);
     return `${String(a.getUTCDate())}–${formatDate(to)}`;
   }
   return sameYear
     ? `${formatDayMonth(from)} – ${formatDate(to)}`
     : `${formatDate(from)} – ${formatDate(to)}`;
+}
+
+/** The repay window inside a sentence: "on 9 Feb 2027", "between 3 and 10 Mar 2027", "between 28 Feb and 7 Mar 2027". */
+export function formatWindow(from: number, to: number): string {
+  const a = new Date(from);
+  const b = new Date(to);
+  const sameYear = a.getUTCFullYear() === b.getUTCFullYear();
+  const sameMonth = sameYear && a.getUTCMonth() === b.getUTCMonth();
+  if (sameMonth && a.getUTCDate() === b.getUTCDate())
+    return `on ${formatDate(to)}`;
+  if (sameMonth)
+    return `between ${String(a.getUTCDate())} and ${formatDate(to)}`;
+  return `between ${sameYear ? formatDayMonth(from) : formatDate(from)} and ${formatDate(to)}`;
 }
 
 /** Whole units with grouping, no decimals: "3,571". */

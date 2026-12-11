@@ -26,6 +26,8 @@ function hasString(body: unknown, key: string): body is Record<string, string> {
 
 export function createHandlers(baseUrl: string) {
   const u = (path: string) => `${baseUrl}${path}`;
+  // After a submit, every position shows the mock transaction as indexed, so a flow can finish.
+  let submitted = false;
   return [
     http.get(u("/api/health"), () => HttpResponse.json(healthFixture)),
     http.get(u("/api/config"), () => HttpResponse.json(configFixture)),
@@ -65,6 +67,15 @@ export function createHandlers(baseUrl: string) {
         ...found,
         events: [
           { type: "created", txHash: found.utxo.txHash, time: found.expiresAt },
+          ...(submitted
+            ? [
+                {
+                  type: "accepted",
+                  txHash: MOCK_TX_HASH,
+                  time: found.expiresAt,
+                },
+              ]
+            : []),
         ],
       });
     }),
@@ -92,6 +103,7 @@ export function createHandlers(baseUrl: string) {
       const body: unknown = await request.json();
       if (!hasString(body, "cbor"))
         return apiError(400, "bad-request", "cbor is required");
+      submitted = true;
       return HttpResponse.json({ txHash: MOCK_TX_HASH });
     }),
   ];

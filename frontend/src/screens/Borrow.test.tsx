@@ -50,7 +50,8 @@ describe("Borrow: no wallet", () => {
     renderApp("/");
     const r = await rows();
     expect(r).toHaveLength(6);
-    expect(screen.getAllByText("Connect to check")).toHaveLength(6);
+    // Said once under the table, not six times.
+    expect(screen.getAllByText(/Connect to check/)).toHaveLength(1);
     expect(
       within(screen.getByRole("region", { name: "Best for you" })).getByRole(
         "button",
@@ -85,8 +86,12 @@ describe("Borrow: with a wallet (fillability)", () => {
   it("ranks fillable first, gives a numeric reason for the rest, and marks your own offer", async () => {
     renderApp("/", { wallet: richWallet(4120) });
     await waitFor(() => {
-      expect(screen.getAllByText("You can fill this")).toHaveLength(4);
+      expect(
+        screen.getAllByRole("button", { name: /^Borrow .* for / }),
+      ).toHaveLength(4);
     });
+    // A fillable row needs no pill: its Borrow button says it.
+    expect(screen.queryByText("You can fill this")).not.toBeInTheDocument();
     const need = screen.getByText("Need 882 more ADA");
     expect(need).toHaveAttribute(
       "title",
@@ -96,7 +101,7 @@ describe("Borrow: with a wallet (fillability)", () => {
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
     const r = await rows();
     expect(
-      within(r[0] ?? document.body).getByText("You can fill this"),
+      within(r[0] ?? document.body).getByRole("button", { name: /^Borrow / }),
     ).toBeInTheDocument();
     expect(screen.getByText(/to lock/)).toHaveTextContent(
       "You have 4,120 ADA to lock",
@@ -129,7 +134,9 @@ describe("Borrow: with a wallet (fillability)", () => {
   it("the filter hides unfillable rows, counts them, persists, and Show brings them back", async () => {
     const first = renderApp("/", { wallet: richWallet(4120) });
     await waitFor(() => {
-      expect(screen.getAllByText("You can fill this")).toHaveLength(4);
+      expect(
+        screen.getAllByRole("button", { name: /^Borrow .* for / }),
+      ).toHaveLength(4);
     });
     await userEvent.click(
       screen.getByRole("switch", { name: "Only offers I can fill" }),

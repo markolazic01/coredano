@@ -98,7 +98,7 @@ function PortfolioBody({
         const next = nextWindow(d.asBorrower, now);
         return (
           <>
-            <p className="lede num">
+            <p className="lede page-sub num">
               {loanCount} loan{loanCount === 1 ? "" : "s"}
               {openOffers > 0 &&
                 ` · ${String(openOffers)} open offer${openOffers === 1 ? "" : "s"}`}
@@ -321,7 +321,16 @@ function BorrowCard({
           />
         </div>
         <div className="timeline-labels small muted num">
-          <span>{formatDayMonth(now)} · today</span>
+          <span>{formatDayMonth(t.start)}</span>
+          <span
+            className="timeline-today-label"
+            aria-hidden="true"
+            style={{
+              left: `${String(Math.min(0.75, Math.max(0.1, t.today)) * 100)}%`,
+            }}
+          >
+            today
+          </span>
           <span>Repay {formatDateRange(loan.repayFrom, loan.defaultFrom)}</span>
         </div>
       </div>

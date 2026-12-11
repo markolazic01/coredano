@@ -188,6 +188,18 @@ describe("wallet menu (WAL-5, WAL-6)", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("repeats both balances, since a narrow chip shows ADA only", async () => {
+    renderApp("/portfolio", { wallet: richWallet(4120, 250) });
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Wallet Test wallet/ }),
+    );
+    await waitFor(() => {
+      expect(screen.getByRole("group", { name: "Wallet" })).toHaveTextContent(
+        "4,120 ADA · 250 tUSDC",
+      );
+    });
+  });
+
   it("gets test funds from the faucet", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
     await userEvent.click(

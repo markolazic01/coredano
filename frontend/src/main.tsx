@@ -19,15 +19,21 @@ import { readEnv } from "./lib/env";
 
 async function start(): Promise<void> {
   const env = readEnv(import.meta.env);
-  if (env.apiMocks) {
-    const { startMockApi } = await import("./mocks/browser");
+  let deps = defaultDeps(env);
+  // A literal check, so a real build drops the mock API and wallet chunks.
+  if (import.meta.env.VITE_API_MOCKS === "true") {
+    const [{ startMockApi }, { mockDeps }] = await Promise.all([
+      import("./mocks/browser"),
+      import("./app/mockDeps"),
+    ]);
     await startMockApi(env.backendUrl);
+    deps = mockDeps(env);
   }
   const root = document.getElementById("root");
   if (!root) return;
   createRoot(root).render(
     <StrictMode>
-      <DepsProvider deps={defaultDeps(env)}>
+      <DepsProvider deps={deps}>
         <RefreshProvider>
           <WalletProvider>
             <RouterProvider router={createBrowserRouter(routes)} />

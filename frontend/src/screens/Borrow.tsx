@@ -8,7 +8,6 @@ import { useWallet } from "../app/wallet";
 import { FaucetButton } from "../components/WalletButton";
 import {
   Load,
-  Mark,
   Pill,
   Skeleton,
   Switch,
@@ -68,9 +67,7 @@ function PromiseBlock() {
           <br />
           Keep your ADA staked.
         </h1>
-        <p className="lede">
-          No liquidations. Ever. <Mark size={20} sway />
-        </p>
+        <p className="lede">No liquidations. Ever.</p>
       </div>
       {!seen && (
         <ol className="strip" aria-label="How a loan works">
@@ -123,7 +120,6 @@ function BorrowBody({ config }: { config: PricedConfig }) {
   const askError =
     askText.trim() !== "" && ask === null ? "Enter an amount, like 500." : null;
   const fundsReady = funds?.state === "ready" ? funds.data : null;
-  const checking = wallet !== null && fundsReady === null;
   const issue = machine.kind === "connected" ? machine.issue : null;
 
   return (
@@ -309,13 +305,20 @@ function BorrowBody({ config }: { config: PricedConfig }) {
                     sort={sort}
                     config={config}
                     now={now()}
-                    checking={checking}
                     onOpen={cta}
                     onCancel={(o) => {
                       start({ kind: "cancelOffer", offer: o });
                     }}
                     ownAddress={wallet?.address ?? null}
                   />
+                )}
+                {wallet === null && (
+                  <div className="book-foot">
+                    <span>Connect to check which offers you can fill.</span>
+                    <button type="button" className="btn-link" onClick={open}>
+                      Connect wallet
+                    </button>
+                  </div>
                 )}
                 {only &&
                   wallet !== null &&
@@ -444,7 +447,6 @@ function BookTable({
   sort,
   config,
   now,
-  checking,
   onOpen,
   onCancel,
   ownAddress,
@@ -453,7 +455,6 @@ function BookTable({
   sort: SortKey;
   config: PricedConfig;
   now: number;
-  checking: boolean;
   onOpen: (o: OfferView) => void;
   onCancel: (o: OfferView) => void;
   ownAddress: string | null;
@@ -492,17 +493,18 @@ function BookTable({
             const o = r.offer;
             const own = o.lender.address === ownAddress;
             const fillable = r.fill.kind === "fillable";
-            const pill =
-              checking && r.fill.kind === "no-wallet"
-                ? { text: "Checking…", tone: "neutral" as const }
-                : reasonPill(r.fill);
+            // No pill when it would say nothing new: a fillable row has its
+            // Borrow button, and without a wallet every row would read the
+            // same "Connect to check" (one line under the table says it).
+            const unknown = r.fill.kind === "no-wallet";
+            const pill = reasonPill(r.fill);
             const extra = extraRepayPct(o);
             const soon = o.expiresAt !== null && o.expiresAt - now < HOUR;
             const size = o.loanSizePct;
             return (
               <tr
                 key={o.name}
-                className={`row${fillable || own ? "" : " row--muted"}${r.fill.kind === "pending" ? " shimmer" : ""}`}
+                className={`row${fillable || own || unknown ? "" : " row--muted"}${r.fill.kind === "pending" ? " shimmer" : ""}`}
               >
                 <td data-label="You get">
                   <span className="display num cell-big">
@@ -525,7 +527,7 @@ function BookTable({
                   <span className="strong">
                     {formatWhole(o.collateralLovelace, 6)} ADA
                   </span>{" "}
-                  <span className="muted small">
+                  <span className="muted small usd">
                     ≈ $
                     {Math.round(
                       collateralUsd(o.collateralLovelace, config.adaUsd),
@@ -563,12 +565,14 @@ function BookTable({
                 </td>
                 <td className="right status-cell">
                   <span aria-live="polite">
-                    <Pill
-                      tone={pill.tone}
-                      {...(pill.tip ? { title: pill.tip } : {})}
-                    >
-                      {pill.text}
-                    </Pill>
+                    {!fillable && !unknown && (
+                      <Pill
+                        tone={pill.tone}
+                        {...(pill.tip ? { title: pill.tip } : {})}
+                      >
+                        {pill.text}
+                      </Pill>
+                    )}
                   </span>
                   {pill.tip && <span className="sr-only">{pill.tip}</span>}
                   {own ? (

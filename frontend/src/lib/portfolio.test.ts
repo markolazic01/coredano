@@ -113,4 +113,13 @@ describe("portfolio sections", () => {
     );
     expect(timelinePos(loan({ openedAt: null }), R).today).toBeGreaterThan(0);
   });
+
+  it("the timeline starts at the opening date, or a term before the window without one", () => {
+    const l = loan();
+    expect(timelinePos(l, R).start).toBe(l.openedAt);
+    const bare = loan({ openedAt: null });
+    expect(timelinePos(bare, R).start).toBe(
+      bare.repayFrom - (bare.defaultFrom - bare.repayFrom),
+    );
+  });
 });

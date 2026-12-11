@@ -199,7 +199,10 @@ export function Stepper({
           >
             {i < at ? "✓" : ""}
           </span>
-          <span>{label}</span>
+          {/* "…" only while a step runs: a finished or queued step is not in progress. */}
+          <span>
+            {i !== at && label.endsWith("…") ? label.slice(0, -1) : label}
+          </span>
           {i === 3 && i === at && txHash && <TxHashLine txHash={txHash} />}
         </li>
       ))}
