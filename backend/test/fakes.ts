@@ -61,7 +61,11 @@ export function terms(overrides: Partial<LoanTerms> = {}): LoanTerms {
   };
 }
 
-export function offer(name: string, utxo: UtxoRef, overrides: Partial<LoanTerms> = {}): Position {
+export function offer(
+  name: string,
+  utxo: UtxoRef,
+  overrides: Partial<LoanTerms> = {},
+): Extract<Position, { kind: "offer" }> {
   return { kind: "offer", name, utxo, terms: terms(overrides), expiresAt: 2_000_000_000_000 };
 }
 
