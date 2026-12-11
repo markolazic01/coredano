@@ -54,3 +54,32 @@ clean:
     just -f devnet/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'
+
+# --- Quality gate (docs/stage1/QUALITY.md) ---
+# Runs every component's `check` (format, lint, types, tests, audit), then the
+# repo-wide secret and static-analysis scans. A component without a `check`
+# target yet is reported and skipped, so a track never blocks another.
+check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for dir in on-chain off-chain backend frontend; do
+      if [ -f "$dir/Justfile" ] && just -f "$dir/Justfile" --summary | tr ' ' '\n' | grep -qx check; then
+        echo "▶ $dir · check"
+        just -f "$dir/Justfile" check
+      else
+        echo "· $dir · no check target yet, skipped"
+      fi
+    done
+    echo "▶ secrets · gitleaks"
+    gitleaks detect --no-banner --redact --source .
+    existing=$(for d in off-chain backend frontend; do [ -d "$d/src" ] && echo "$d"; done)
+    if [ -n "$existing" ]; then
+      echo "▶ static analysis · semgrep"
+      semgrep scan --quiet --error --metrics=off --config p/typescript --config p/secrets --config p/nodejsscan --exclude node_modules --exclude dist $existing
+    fi
+    echo "✓ check passed"
+
+# Install the git pre-commit hook (fast format and secret checks on staged files).
+hooks:
+    git config core.hooksPath scripts/hooks
+    @echo "✓ pre-commit hook installed"

@@ -22,7 +22,7 @@ the P2P validator stays the only place where loans live.
 
 | Step | Layer                         | Spec                                   | Status                         |
 |------|-------------------------------|----------------------------------------|--------------------------------|
-| 1    | Stake credential change       | this document, `LoanTerms`             | Spec updated, code pending     |
+| 1    | Stake credential change       | this document, `LoanTerms`             | Done (types.ak)                |
 | 2    | P2P core (this document)      | this document                          | Handlers are stubs             |
 | 3    | Reward router                 | [`reward-router.md`](reward-router.md) | Draft                          |
 | 4    | Minimal USDCx pool (`ylpool`) | [`ylpool.md`](ylpool.md)               | Draft, only if 1 to 3 are done |

@@ -1,7 +1,6 @@
 //// YieldLoan datum, redeemer and settings types. See `spec/yieldloan.md`.
 
-use aiken/crypto.{VerificationKeyHash}
-use cardano/address.{Address}
+use cardano/address.{Address, Credential}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{OutputReference}
 
@@ -21,9 +20,10 @@ pub type Asset {
 pub type LoanTerms {
   /// Where the lender is paid, on repayment and on default.
   lender_address: Address,
-  /// Stake key hash the collateral UTxO must carry while the loan is active.
-  /// A key, not a credential: a script stake credential is out of scope.
-  lender_stake_key: VerificationKeyHash,
+  /// Stake credential the collateral UTxO must carry while the loan is
+  /// active: a key, or a script such as a reward router. The ledger pays the
+  /// collateral's staking rewards to it.
+  lender_stake: Credential,
   /// The token being lent.
   principal_asset: Asset,
   /// Units of the principal asset the borrower receives.
