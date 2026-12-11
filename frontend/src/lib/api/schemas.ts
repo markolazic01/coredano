@@ -63,17 +63,18 @@ export const eventSchema = z.object({
 });
 
 export const healthSchema = z.object({
-  ok: z.literal(true),
+  // true only while the indexer is synced (INTERFACES.md section 4)
+  ok: z.boolean(),
   network: z.enum(["devnet", "preprod"]),
   // null before the indexer's first sync
   tip: z
     .object({ slot: z.number(), time: z.union([z.string(), z.number()]) })
     .nullable(),
-  // API-1 (additive): the indexer's own state, so the app can say "catching up"
+  // API-1: the indexer's own state (IndexerReport), so the app can say "catching up"
   indexer: z
     .object({
-      state: z.enum(["syncing", "synced", "idle", "error"]),
-      lagSlots: z.number().nullable().optional(),
+      state: z.enum(["idle", "starting", "synced", "stale", "error"]),
+      lagMs: z.number().nullable().optional(),
     })
     .optional(),
 });

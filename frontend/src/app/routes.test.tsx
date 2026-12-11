@@ -119,14 +119,14 @@ describe("health bar (DATA-2)", () => {
     ).toBeInTheDocument();
   });
 
-  it("says when the backend reports the indexer syncing (API-1)", async () => {
+  it("says when the backend reports the indexer stale (API-1)", async () => {
     server.use(
       http.get(`${TEST_API}/api/health`, () =>
         HttpResponse.json({
-          ok: true,
+          ok: false,
           network: "devnet",
           tip: { slot: 1, time: new Date(NOW).toISOString() },
-          indexer: { state: "syncing", lagSlots: 400 },
+          indexer: { state: "stale", lagMs: 400_000 },
         }),
       ),
     );

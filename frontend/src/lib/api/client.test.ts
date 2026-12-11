@@ -172,13 +172,13 @@ describe("timeouts and the chain lookup (DATA-1, SUB-3)", () => {
     server.use(
       http.get(`${BASE}/api/health`, () =>
         HttpResponse.json({
-          ok: true,
+          ok: false,
           network: "devnet",
           tip: null,
-          indexer: { state: "syncing", lagSlots: 3 },
+          indexer: { state: "starting", lagMs: null },
         }),
       ),
     );
-    expect((await api.health()).indexer?.state).toBe("syncing");
+    expect((await api.health()).indexer?.state).toBe("starting");
   });
 });
