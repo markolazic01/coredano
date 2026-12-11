@@ -1,12 +1,12 @@
 # State machines
 
-One section per machine: a diagram, then state → what the user (or caller) sees → exits. It describes the code on `s1/v2`. Known gaps carry their id from the state review (`docs/stage1/status/review.md`, "State-machine gaps"); "open" means not fixed yet.
+One section per machine: a diagram, then state → what the user (or caller) sees → exits. It describes the code on `s1/v2` after the state-machine fixes. Gap ids come from the state review; their outcome is in `docs/stage1/status/review.md` ("State-machine gaps"). "Open" marks what is still not fixed.
 
-Contents: [Position on-chain](#1-position-on-chain) · [SDK builders](#2-sdk-builders) · [Indexer](#3-indexer) · [Position as indexed](#4-position-as-indexed) · [Price cache](#5-price-cache) · [Faucet](#6-faucet) · [Submit and chain proxy](#7-submit-and-chain-proxy) · [Demo lifecycle](#8-demo-lifecycle) · [Wallet](#9-wallet) · [Per-query data](#10-per-query-data) · [Transaction flow](#11-transaction-flow) · [Borrow form](#12-borrow-form) · [Lend form](#13-lend-form) · [Loan row actions](#14-loan-row-actions) · [Routing](#15-routing)
+Contents: [Position on-chain](#1-position-on-chain) · [SDK builders](#2-sdk-builders) · [Indexer](#3-indexer) · [Position as indexed](#4-position-as-indexed) · [Price cache](#5-price-cache) · [Settings pause flag](#6-settings-pause-flag) · [Faucet](#7-faucet) · [Submit and chain proxy](#8-submit-and-chain-proxy) · [Demo lifecycle](#9-demo-lifecycle) · [Wallet](#10-wallet) · [Per-query data](#11-per-query-data) · [Transaction flow](#12-transaction-flow) · [Offer book (Borrow)](#13-offer-book-borrow) · [Lend form](#14-lend-form) · [Portfolio cards](#15-portfolio-cards) · [Routing](#16-routing)
 
 ## 1. Position on-chain
 
-Validator `yieldloan` (`on-chain/validators/`, spec/yieldloan.md). Settings bounds (`off-chain/src/deploy/deploy.ts`): preprod terms 14 d to 365 d with a 7 d repay window and 3 d grace; devnet terms 2 min to 365 d with 1 min window and grace. Both keep `repay_window < min_duration`, so a loan always opens before its repay window (tested in `settings.test.ts`; the validator itself does not check it, LC-06 open).
+Validator `yieldloan` (`on-chain/validators/`, spec/yieldloan.md). Accept requires `opened_at < repay_from < default_from`, and the Settings validator range-checks every field (window inside the shortest term, non-negative grace and fees, positive bounds), so no loan is born inside its repay window or already claimable (LC-06, LC-07). Shipped bounds: preprod terms 14 d to 365 d, 7 d window, 3 d grace; devnet 2 min to 365 d, 1 min window and grace.
 
 ```mermaid
 stateDiagram-v2
@@ -14,7 +14,7 @@ stateDiagram-v2
   OfferOpen --> OfferExpired: t >= expires_at
   OfferOpen --> Cancelled: CancelOffer
   OfferExpired --> Cancelled: CancelOffer
-  OfferOpen --> BeforeWindow: AcceptOffer (upper <= expires_at)
+  OfferOpen --> BeforeWindow: AcceptOffer (upper <= expires_at, not paused)
   BeforeWindow --> RepayWindow: t >= repay_from
   RepayWindow --> Claimable: t >= default_from
   RepayWindow --> Repaid: Repay
@@ -26,103 +26,102 @@ stateDiagram-v2
 
 | State | User sees | Exits |
 |---|---|---|
-| Offer open | offer on Market and in the lender's My loans | accept (borrower), cancel (lender), time → expired |
-| Offer expired | lender's My loans only, with Cancel | cancel only |
-| Active, before window | My loans: dates, no action | time → repay window |
-| Active, repay window | borrower: Repay | repay; time → claimable |
-| Active, claimable | lender: Claim ADA | claim |
-| Cancelled / Repaid / Defaulted | history (NFT burned) | none |
+| Offer open | row in the Borrow offer book; lender's Portfolio, Lending | accept (borrower), cancel (lender), time → expired |
+| Offer expired | lender's Portfolio only, with Cancel | cancel |
+| Active, before window | Portfolio: countdown, "Repay opens {date}" disabled | time → repay window |
+| Active, repay window | borrower: Repay (Needs action) | repay; time → claimable |
+| Active, claimable | lender: Claim (Needs action) | claim |
+| Cancelled / Repaid / Defaulted | History (NFT burned) | none |
 
-Exact instants: at `repay_from` Repay is allowed; at `default_from` Repay fails and ClaimDefault passes (no gap, no overlap). Pause blocks only MintPosition and AcceptOffer. Open: an offer can be minted already expired (LC-14); Settings ranges are not validated on-chain (LC-06).
+At `repay_from` Repay passes; at `default_from` Repay fails and ClaimDefault passes (no gap, no overlap). Pause blocks only MintPosition and AcceptOffer. Open: the validator still lets an offer be minted already expired; the SDK refuses it (LC-14, section 2).
 
 ## 2. SDK builders
 
-`off-chain/src/yieldloan/tx.ts`, `validity.ts`. Each `build*` reads Settings and the position, checks the guards, and returns unsigned CBOR or throws `YieldLoanError`.
+`off-chain/src/yieldloan/tx.ts`, `chain.ts`, `validity.ts`. Each `build*` reads live chain state, checks the guards, and returns unsigned CBOR or throws `YieldLoanError { reason, retryAt? }`.
 
 ```mermaid
 stateDiagram-v2
   [*] --> Read: build*()
-  Read --> Rejected: paused / fee > max / outside window / wrong kind / term out of bounds
+  Read --> Gone: position UTxO spent (taken or closed)
+  Read --> Rejected: paused / fee > max / bad terms / unordered Settings
+  Read --> TooEarly: before repay_from or default_from
+  Read --> TooLate: inside the submit margin before expires_at / default_from
   Read --> Built: guards pass
-  Read --> BuiltStale: ref already spent (provider returns it)
-  Built --> Unconfirmable: validity ends before inclusion
   Built --> [*]: signed and submitted
-  Rejected --> [*]
 ```
 
 | State | Caller sees | Exits |
 |---|---|---|
-| Rejected | `YieldLoanError` with a reason (`offer has expired`, `window opens at …`, `in default`) | none; the frontend shows the message (ERR-1 open: SDK errors still read "Something went wrong") |
-| Built | CBOR plus outputs | sign and submit |
-| Built stale | builds, then submit fails | none (LC-02 open) |
-| Unconfirmable | accept or repay built with about one slot of validity left | submit fails or the tx is dropped (LC-11, LC-12 open) |
+| Gone | reason `gone`: "is no longer open" / "is already closed" | none; the UI shows "Taken" |
+| Rejected | reason `rejected` and the rule | none |
+| Too early | reason `too-early`, `retryAt` = slot-aligned time it opens | retry at `retryAt` |
+| Too late | reason `too-late` | none |
+| Built | CBOR with a validity range that can still be confirmed | sign and submit |
 
-Accept validity: `[now − 30 s, min(start + maxValidityMs, now + 120 s, expiresAt)]`. An offer can be filled only while `now + maxValidityMs <= expiresAt`; `maxValidityMs` is now in the deployment file and `/api/config`.
+Settings is found by its NFT, not a fixed ref, and a position only while its UTxO is unspent (LC-02). Accept and repay keep `SUBMIT_MARGIN_MS` before their deadlines; a repay range may end exactly at `default_from` (LC-11, LC-12). `createOffer` refuses `expires_at` under 60 s ahead (LC-14). `decodeSettings(utxo, deployment)` reads the live Settings datum for the backend (LC-15).
 
 ## 3. Indexer
 
-`backend/src/indexer.ts`, `main.ts`. One sync per tick.
+`backend/src/indexer.ts`, `indexer-status.ts`. One sync per tick; its outcome drives the reported state.
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Idle: no chain / deployment / SDK at boot
-  [*] --> Scanning
-  Polling --> Polling: same tip
-  Polling --> Scanning: tip moved
-  Scanning --> Rollback: block hash mismatch
-  Rollback --> FullWipe: no fork point in 50 blocks
-  Rollback --> Scanning
-  FullWipe --> Scanning
-  Scanning --> Polling: recordBlock
-  Scanning --> ChainError: throw or timeout
-  ChainError --> Polling: next tick
+  [*] --> Idle: no chain / SDK / deployment (reason)
+  [*] --> Starting
+  Idle --> Starting: deployment appears (re-read each tick)
+  Starting --> Synced: sync ok
+  Synced --> Synced: sync ok
+  Synced --> Stale: no good sync for 10 polls (>= 30 s)
+  Starting --> Error: sync throws or times out
+  Synced --> Error: sync throws or times out
+  Error --> Synced: sync ok
+  Stale --> Synced: sync ok
+  Synced --> Starting: chain reset or new deployment (tables cleared)
 ```
 
-| State | API caller sees | Exits |
-|---|---|---|
-| Idle | `/api/config` 503 `not_deployed`; lists empty | restart only (IDX-7 open) |
-| Polling / Scanning | fresh lists | next tick |
-| Rollback | positions after the fork are unwound | scanning |
-| Full wipe | every row gone until rescanned (IDX-5 open) | scanning |
-| Chain error | last good data; `/api/health` still `ok: true` (API-1 open) | next tick |
+| State | `/api/health` | Lists | Exits |
+|---|---|---|---|
+| Idle | `ok: false`, `indexer.state: idle`, `reason` | empty, `syncing: true` | deployment file appears |
+| Starting | `ok: false`, `starting` | may be empty, `syncing: true` | first sync |
+| Synced | `ok: true`, `synced`, `lagMs` | current, `syncing: false` | error, stale, reset |
+| Stale / Error | `ok: false`, `lastError` | last good data, `syncing: true` | next good sync |
 
-Every chain request now times out after 30 s, so the loop cannot hang (IDX-2 fixed). Open: on the devnet a loan whose lender stake was never seen is invisible (IDX-1, LC-04); the SQLite file is not tied to a chain (IDX-6; `just demo` deletes it).
+A rollback unwinds to the fork point; no common block in the kept window means a reset devnet: every chain-derived table (rewards included) is cleared and `resets` counts it (IDX-5, IDX-6, IDX-7). A block the provider can't find is an error, not a fork. Every chain call times out after 30 s (IDX-2). Writes of one sync are one transaction, and the tip is re-read after the scan (IDX-8).
 
 ## 4. Position as indexed
 
-`indexer.ts` reconcile, `store.ts`, `views.ts` (status from the wall clock at request time).
+`indexer.ts` reconcile, `store.ts`, `views.ts`. Status follows the chain clock (last tip time, advanced since seen), not the server's (LC-13).
 
 ```mermaid
 stateDiagram-v2
-  [*] --> OfferLive: offer UTxO seen
-  [*] --> Invisible: loan whose offer was never stored (devnet)
-  OfferLive --> OfferExpired: now >= expiresAt
-  OfferLive --> Active: same name seen active
-  OfferLive --> Cancelled: UTxO gone
-  OfferExpired --> Cancelled: UTxO gone
-  Active --> RepayWindow: now >= repayFrom
-  RepayWindow --> Claimable: now >= defaultFrom
-  Active --> Repaid: gone, spentAt < defaultFrom
-  RepayWindow --> Repaid: gone, spentAt < defaultFrom
-  Claimable --> Defaulted: gone, spender found at or after defaultFrom
-  Claimable --> Claimable: gone, spender not found (retry next sync)
-  Cancelled --> OfferLive: rollback
-  Repaid --> Active: rollback
-  Defaulted --> Active: rollback
+  [*] --> OfferOpen: offer UTxO seen
+  [*] --> Active: loan seen (lender stake from script tx history)
+  OfferOpen --> OfferExpired: chain time >= expiresAt
+  OfferOpen --> Active: same name seen active
+  OfferOpen --> Active: vanished, spender's outputs hold it active
+  OfferOpen --> Cancelled: vanished, NFT burned
+  OfferExpired --> Cancelled: vanished, NFT burned
+  Active --> RepayWindow: chain time >= repayFrom
+  RepayWindow --> Claimable: chain time >= defaultFrom
+  Active --> Repaid: spender found, before defaultFrom
+  RepayWindow --> Repaid: spender found, before defaultFrom
+  Claimable --> Defaulted: spender found, at or after defaultFrom
+  Claimable --> Claimable: spender unknown (row kept live, retried)
 ```
 
 | State | API | Exits |
 |---|---|---|
-| Offer live | `/api/offers`, lender's `/api/offers?lender=` | accepted, cancelled, expiry |
-| Offer expired | hidden from the market, kept in `?lender=` so the lender can cancel (LC-01 fixed, 7b0a645); not counted in `/api/stats` (API-2, LC-16 fixed) | cancel |
-| Loan active / repay-window / claimable | `/api/loans` status | repay, claim |
-| Repaid / Defaulted | status `repaid` / `defaulted`, events with the tx | rollback |
+| Offer open | `/api/offers` (`status: open`), lender's `?lender=` | accepted, cancelled, expiry |
+| Offer expired | only `?lender=` (`status: expired`); not in `/api/stats` | cancel |
+| Offer cancelled | `status: cancelled`, `closedAt` | none |
+| Loan active / repay-window / claimable | `/api/loans`, `openedAt` from the accept tx | repay, claim |
+| Repaid / Defaulted | status, events with the real tx | rollback |
 
-After `defaultFrom` a missing spender is retried, never guessed (7595842). Before it, a missing spender still closes at tip time with txHash `""` (IDX-3, LC-05 partly fixed). An offer accepted and closed between two polls is recorded as cancelled (LC-03 open). Offer views have no status field (LC-09 open).
+Spenders are never guessed: an unknown spender keeps the row live, and an offer accepted and closed between polls is followed through its spender's outputs (IDX-3, LC-03, LC-05). Loans whose lender stake the store never saw are found from the script address's tx history (IDX-1, LC-04). A known position that stops decoding is kept and counted in `undecodable` (IDX-4). Closed rows stay, so `/api/positions/:name` answers after close.
 
 ## 5. Price cache
 
-`backend/src/market/price.ts`, 5 min TTL, saved to disk.
+`backend/src/market/price.ts`: two CoinGecko series (1 day, 1 year), 5 min TTL, 15 s timeout, saved to disk.
 
 ```mermaid
 stateDiagram-v2
@@ -134,17 +133,37 @@ stateDiagram-v2
   DiskOnly --> Stale: fetch fails
   Fresh --> Stale: TTL passed and fetch fails
   Stale --> Fresh: fetch ok
+  Unavailable --> Fresh: job retries with backoff
 ```
 
 | State | User sees | Exits |
 |---|---|---|
-| Fresh | price and chart | TTL |
-| Stale / disk only | old points, no age shown (PRICE-1 open) | next fetch |
-| Unavailable | 503 `price_unavailable`; Borrow and Lend: "The ADA price is not available yet" | next fetch |
+| Fresh | price; `stale: false`, `fetchedAt` | TTL |
+| Stale / disk only | old points with `stale: true`; `adaUsdAt` says how old (PRICE-1) | next fetch |
+| Unavailable | `adaUsd: null`; `/api/offers?minLoanSize=` 503 `price_unavailable` | next fetch |
 
-CoinGecko calls time out after 15 s (IDX-2 fixed; was "in-flight forever"). Any `days` value is its own cache key (PRICE-2 open).
+Any `days` is cut from one of the two series, so it never costs its own upstream call (PRICE-2). Failed or empty job runs retry sooner with backoff (JOB-1).
 
-## 6. Faucet
+## 6. Settings pause flag
+
+`backend/src/settings-watch.ts`: every 10 polls, the UTxO holding the Settings NFT is read and decoded with the SDK's `decodeSettings` (LC-15).
+
+```mermaid
+stateDiagram-v2
+  [*] --> Unknown
+  Unknown --> Known: one Settings UTxO decodes
+  Known --> Known: re-read (paused may flip)
+  Known --> Known: chain error (last value kept)
+  Known --> Unknown: none or several found, or no deployment
+```
+
+| State | User sees | Exits |
+|---|---|---|
+| Unknown | `/api/config` has no `paused`; the app assumes not paused | next read |
+| Known, running | `paused: false` | next read |
+| Known, paused | `paused: true`: paused banner, "Loans paused" on every row and on Post | next read |
+
+## 7. Faucet
 
 `POST /api/faucet` (`backend/src/routes/relay.ts`), SDK `faucet`.
 
@@ -155,233 +174,279 @@ stateDiagram-v2
   Validate --> Queued: quota taken
   Queued --> Sending: one at a time
   Sending --> Sent: confirmed
-  Sending --> Failed: error or 120 s
+  Sending --> Failed: error or timeout
   Failed --> [*]: quota refunded
 ```
 
 | State | Caller sees | Exits |
 |---|---|---|
-| Refused | 400 bad address, 503 `not_deployed` / `faucet_unavailable`, 429 `rate_limited` | retry later |
-| Queued / Sending | request open, up to ~120 s | sent or failed |
+| Refused | 400 bad address, 503 `not_deployed` / `faucet_unavailable` (no deployer key, known at boot), 429 `rate_limited` | retry later |
+| Queued / Sending | request open | sent or failed |
 | Sent | 200 `{ txHash }` | none |
-| Failed | 502 `faucet_failed`, quota given back | retry |
+| Failed | 503 `faucet_empty` / `chain_unavailable`, 504 `faucet_timeout` (sent, not confirmed), else 502 `faucet_failed`; quota given back | retry |
 
-Single-flight queue and refund fixed in 2279169 (FAU-1, FAU-3). Open: the devnet deployer is funded once and runs dry after about 19 calls (FAU-2).
+The devnet deployer is topped up before each send (FAU-2). Single flight and refund: FAU-1, FAU-3.
 
-## 7. Submit and chain proxy
+## 8. Submit and chain proxy
 
-`POST /api/submit` and `/api/chain/*` (`relay.ts`, `chain-proxy.ts`, `chain/blockfrost.ts`).
+`POST /api/submit`, `/api/chain/*` (`relay.ts`, `chain-proxy.ts`, `chain/blockfrost.ts`).
 
 ```mermaid
 stateDiagram-v2
   [*] --> RateLimited: 429
-  [*] --> NoChain: 503
+  [*] --> NoChain: 503 chain_unavailable
   [*] --> Upstream
   Upstream --> Accepted: 2xx + hash (JSON or text)
-  Upstream --> Rejected: 4xx
-  Upstream --> Failed: 5xx / network / timeout
-  Accepted --> [*]: caller polls the indexer
+  Upstream --> Rejected: ledger refused
+  Upstream --> Busy: provider 429
+  Upstream --> Unknown: network / timeout / unreadable answer
+  Accepted --> [*]: the frontend tracks it (section 12)
 ```
 
 | State | Caller sees | Exits |
 |---|---|---|
-| Accepted | 200 `{ txHash }` | the frontend polls (section 11) |
+| Accepted | 200 `{ txHash }` | tracked |
 | Rejected | 400 `submit_rejected` with the node's reason | fix and re-sign |
-| Failed | 502 `submit_failed`: outcome unknown | the frontend re-enables Sign (TX-4 open) |
-| Proxy, indexer down | 503 `chain_unavailable` (was 500; SUB-2 fixed) | retry |
+| Busy / no chain | 503 `chain_busy` / `chain_unavailable` | retry |
+| Unknown | 502 `submit_failed`: outcome unknown | the frontend tracks the locally computed hash, re-sign locked (SUB-3, TX-4) |
+| Proxy | upstream answer; `txs/{hash}` 200 once on chain, 404 before; 503 indexer down, 504 `chain_timeout` | retry |
 
-The submit hash is accepted as JSON or bare text (SUB-1 fixed). Requests time out after 30 s. The backend does not track submitted transactions (SUB-3 open).
+## 9. Demo lifecycle
 
-## 8. Demo lifecycle
-
-`just demo` → `demo/scripts/up.sh`, `demo/src/setup.ts`; `just demo-down` → `down.sh`.
+`just demo [fresh]` → `demo/scripts/up.sh`, `demo/src/setup.ts`; `just demo-down` → `down.sh`.
 
 ```mermaid
 stateDiagram-v2
-  [*] --> PortsFree: ports 8080/8787/5173 free?
-  PortsFree --> Failed: in use ("run just demo-down")
-  PortsFree --> Devnet
-  Devnet --> Deployed
-  Deployed --> Backend
-  Backend --> Setup: fund, faucet, delegate, price, seed
+  [*] --> Ports
+  Ports --> Failed: 8787 / 5173 taken, or 8080 not a healthy devnet
+  Ports --> Reuse: healthy devnet on 8080
+  Ports --> Devnet: free (or fresh, ours)
+  Devnet --> Deploy
+  Reuse --> Deploy: reference script missing
+  Reuse --> Backend: reference script on chain
+  Deploy --> Backend
+  Backend --> Setup: plan per wallet, skip done steps
   Setup --> Frontend
   Frontend --> Ready: URL printed
-  Setup --> Failed: any error
-  Failed --> [*]: partial state; just demo-down
+  Setup --> Failed: error, real cause named
   Ready --> [*]: just demo-down
 ```
 
 | State | User sees | Exits |
 |---|---|---|
-| Ready | `✓ YieldLoan demo running at http://localhost:5173`; offers at 2, 5, 30 min, 30 d and 365 d per lender | `just demo-down` |
-| Failed | red `✗` line and the log path in `demo/.run/` | `just demo-down`, then `just demo` |
+| Ready | `✓ YieldLoan demo running at http://localhost:5173`; seeded offers up to 365 d per lender | `just demo-down`, `just e2e` |
+| Failed | red `✗` line, the cause and the log in `demo/.run/` | fix, rerun `just demo` (setup resumes) |
 
-`just demo` and `demo-down` exist and check ports first (DEMO-1 fixed in 300c0b1). Open: setup is not idempotent (DEMO-2); a backend that is down or undeployed is reported as "no ADA price" (DEMO-3).
+`demo-down` stops only the process groups and devnet PIDs it recorded; a reused devnet keeps running (DEMO-1). Reruns never re-register stake keys or seed duplicate offers (DEMO-2). The price wait and pool lookup name the real cause (DEMO-3).
 
-## 9. Wallet
+## 10. Wallet
 
-`frontend/src/app/wallet.tsx`, `components/WalletButton.tsx`, `lib/wallet/*`.
+`frontend/src/lib/wallet/machine.ts`, `app/wallet.tsx`. Every attempt has an id; a late answer for an old attempt is ignored (WAL-4).
 
 ```mermaid
 stateDiagram-v2
   [*] --> Disconnected
-  Disconnected --> Discovering: Connect wallet
-  Discovering --> Listed: wallets found
-  Discovering --> NoneFound: none
+  [*] --> Restoring: reload with a saved wallet id
+  Restoring --> Connected: silent reconnect
+  Restoring --> Disconnected: failed
+  Disconnected --> Discovering: open picker
+  Discovering --> Listed
+  Discovering --> NoneFound
+  Discovering --> LoadFailed: wallet code failed to load
   Listed --> Connecting: pick
-  Connecting --> Connected: ok
-  Connecting --> ConnectError: refused / wrong network / other
-  ConnectError --> Connecting: retry
-  Connected --> Disconnected: click chip / reload
+  ConnectError --> Connecting: pick again
+  Connecting --> Connected
+  Connecting --> ConnectError: refused / wrong network / 60 s timeout
+  Connected --> Connected: issue (wrong-network / locked / account-changed) set or cleared
+  Connected --> Disconnected: disconnect
 ```
 
 | State | User sees | Exits |
 |---|---|---|
-| Discovering | "Looking for wallets…" | listed, none found (stuck if discovery rejects, WAL-3 open) |
-| None found | "No wallet found. Install Eternl, Lace or Vespr…" | close |
-| Connecting | buttons disabled | connected, error (no timeout, WAL-4 open) |
-| Connect error | refused / wrong network / generic message | retry |
-| Connected | address chip | click chip disconnects at once (WAL-5 open) |
+| Discovering / Listed | picker, inside the sheet when needed (TX-6) | pick, close |
+| None found / Load failed | install hint / "couldn't load wallets" with Retry (WAL-3) | retry, close |
+| Connecting | the wallet's prompt; picker locked | answer, timeout, close |
+| Connect error | reason in the picker | pick again, close |
+| Connected | address chip, ADA and tUSDC in the menu | disconnect |
+| Connected + issue | banner (wrong network, locked, account changed); builds blocked | fix in the wallet; re-checked on focus and before each build (WAL-1, WAL-2) |
 
-Open: account switch, lock or network change in the extension go unnoticed (WAL-1); a devnet build still lists CIP-30 wallets that cannot tell preprod from devnet (WAL-2); a bad `VITE_DEMO_WALLETS` shows "Install Eternl…" (WAL-6).
+On devnet the picker lists the demo wallets only (WAL-6).
 
-## 10. Per-query data
+## 11. Per-query data
 
-`app/useApi.ts` and `components/ui.tsx` `Load`.
+`frontend/src/app/useApi.ts`, `lib/api/client.ts`, `app/Banners.tsx`.
 
 ```mermaid
 stateDiagram-v2
   [*] --> Loading
   Loading --> Ready: ok
-  Loading --> Error: fail
-  Ready --> Refreshing: own tx confirmed or slow
-  Refreshing --> Ready
-  Refreshing --> Error
+  Loading --> Error: fail or 15 s timeout
+  Error --> Loading: Retry
+  Ready --> Ready: poll (20 s), focus, confirmed tx
+  Ready --> Ready: background reload fails (last data kept)
 ```
 
 | State | User sees | Exits |
 |---|---|---|
-| Loading | "Loading…" | ready, error (no timeout) |
-| Ready | the screen; empty lists say "none yet" | refresh after the user's own tx only |
-| Error | "Can't reach the YieldLoan server" or the backend message | page reload only (DATA-1 open) |
+| Loading | skeleton after 150 ms (no "Loading…" text) | settle |
+| Error | plain message and Retry (DATA-1) | retry |
+| Ready | data; estimates labelled (DATA-3) | poll |
+| Health behind | bar "Catching up with the chain" when `indexer.state` is not `synced` or the tip is > 5 min old; "Can't reach the server" when health fails (DATA-2) | next health poll |
 
-Open: no polling and no indexer-lag signal (DATA-2, API-1); the staking yield silently falls back to 2.08% (DATA-3).
+## 12. Transaction flow
 
-## 11. Transaction flow
-
-`app/tx.tsx`, `lib/tx/flow.ts`.
+`frontend/src/lib/tx/machine.ts` (sheet + tracked list), `lib/tx/flow.ts`, `app/tx.tsx`. Each flow has an id; events from an old flow are ignored (TX-1).
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Review: startTx
-  Review --> [*]: Cancel / Escape
-  Review --> Building: Sign
-  Building --> Signing
-  Building --> ReviewError: build error
-  Signing --> Submitting
-  Signing --> ReviewError: declined
-  Submitting --> Pending: txHash
-  Submitting --> ReviewError: rejected / 502
-  ReviewError --> Building: Sign again
-  Pending --> Confirmed: indexed
-  Pending --> Slow: 90 s
+  [*] --> Closed
+  Closed --> Review: open(action)
+  Review --> Working: Sign
+  Working --> Working: building → signing → submitting
+  Working --> Declined: wallet declined
+  Working --> Taken: position gone
+  Working --> Error: build / sign timeout, rejected, other
+  Working --> Tracking: 200 txHash or 502 outcome unknown
+  Declined --> Working: try again
+  Error --> Working: try again
+  Review --> Closed: close
+  Tracking --> Closed: close (keeps tracking)
+```
+
+Tracked transaction (persisted in sessionStorage, resumed after reload, TX-5):
+
+```mermaid
+stateDiagram-v2
+  [*] --> Confirming
+  [*] --> Unknown: 502 submit_failed
+  Confirming --> Slow: not indexed after 90 s
+  Confirming --> Done: indexed
+  Slow --> Done: indexed
+  Unknown --> Done: indexed
+  Confirming --> Dropped: not on chain after validity + 3 min
+  Slow --> Dropped
+  Unknown --> Dropped
 ```
 
 | State | User sees | Exits |
 |---|---|---|
-| Review | summary lines (lock, get, repay window, reserve), Cancel and Sign; "Connect a wallet first." without a wallet (TX-6 open) | sign, cancel |
-| Building / Signing / Submitting | "Preparing…" / "Confirm in your wallet…" / "Sending…"; Cancel disabled | next stage or error (a hung wallet has no exit, TX-3 open) |
-| Review error | message, Sign enabled again | retry, cancel |
-| Pending | toast "Sent. Waiting for the chain…" | confirmed, slow |
-| Confirmed | toast, every screen refreshes | close |
-| Slow | toast "It will appear once confirmed" | close; never re-checked (TX-4, LC-10 open) |
+| Review | sheet: before → after, dates, cost, "no liquidation" | Sign, close |
+| Working | stepper; build 60 s and sign 180 s limits; "Stop waiting" abandons without submitting (TX-3) | next step, failure |
+| Declined / Taken / Error | plain sentence, details toggle (ERR-1) | try again, close |
+| Confirming / Slow | toast; the position shows "Being filled…" / "Pending" and its actions are locked (TX-2) | indexed, dropped |
+| Unknown | "Outcome unknown, checking the chain"; re-sign locked | the chain answers |
+| Done | success sentence; every screen refreshes | dismiss |
+| Dropped | "Nothing happened, safe to try again" | dismiss |
 
-Open: a second tx during Pending can clear the first's stage and toast (TX-1); actions stay live until the indexer sees the tx (TX-2); a reload loses the flow (TX-5).
+Done means indexed, not merely submitted: the app polls `/api/chain/txs/{hash}` and the index (TX-4, SUB-3, LC-10).
 
-## 12. Borrow form
+## 13. Offer book (Borrow)
 
-`screens/Borrow.tsx`, `lib/loan.ts` `pickOffer`.
+`frontend/src/lib/offerBook.ts`, `screens/Borrow.tsx`. Every listed offer gets a fillability, checked in this order (FORM-2, FORM-4); "Best for you" is the first fillable row for the ask.
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Gated
-  Gated --> Form: config and price ready
-  Form --> QuoteLoading: term change
-  QuoteLoading --> Matched
-  QuoteLoading --> NoMatch
-  QuoteLoading --> QuoteError
-  Matched --> Review: Borrow
+  [*] --> NoWallet
+  NoWallet --> WrongNetwork: connected
+  WrongNetwork --> Paused
+  Paused --> Expired
+  Expired --> Expiring
+  Expiring --> Own
+  Own --> Pending
+  Pending --> NeedAda
+  NeedAda --> NoCollateral
+  NoCollateral --> Fillable
+  note right of NoWallet: each arrow = the previous check passed
 ```
 
-| State | User sees | Exits |
+| Fillability | Row shows | Exits |
 |---|---|---|
-| Gated | "Loading…", error, or "The ADA price is not available yet." | config and price ready |
-| No match | "No offer for this loan size and term yet. Try another." | edit |
-| Matched | You get / lock / repay / by / cost; Borrow enabled | review |
+| no-wallet | "Connect to check" under the table | connect |
+| wrong-network / paused | banner; row disabled | fix network / unpause |
+| expired | hidden from the market; status not `open` counts as expired | none |
+| expiring | `now + maxValidityMs >= expiresAt`: can't be confirmed in time | none |
+| own / pending | your offer / a tx of yours is in flight | indexed |
+| need-ada | "Need {n} more ADA" (collateral + 2 ADA costs) | fund the wallet |
+| no-collateral | no 5 ADA collateral UTxO | add one |
+| fillable | Borrow button | sheet (section 12) |
 
-Terms are 30/60/90 d (plus 2, 5, 30 min on the devnet) inside the Settings bounds; preprod's 14 d minimum keeps the list non-empty (FORM-3 fixed by 1f6ef31). Open: offers are not refetched while open (FORM-1); empty or garbage ADA becomes 0 and balances are not checked (FORM-2); only exact grid terms can be taken, so the seeded 365 d offers are Market-only until V2 adds 1/3/6/12-month chips (FORM-4).
+The "fillable only" switch hides the rest and shows the hidden count (persisted). The book refreshes every 20 s; an offer taken under you ends the flow as Taken, "Taken a moment ago" (FORM-1).
 
-## 13. Lend form
+## 14. Lend form
 
-`screens/Lend.tsx`.
+`frontend/src/lib/lendForm.ts`, `screens/Lend.tsx`: one check per render, first failing wins.
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Gated
-  Gated --> Invalid
-  Gated --> Valid
-  Invalid --> Valid: edit
-  Valid --> Invalid: edit
-  Valid --> Review: Create offer
-  Review --> BuildError: no stake key / not enough tUSDC
+  [*] --> NoTerms: Settings give no term
+  [*] --> Empty
+  Empty --> Invalid: not a number
+  Empty --> BelowMin
+  Empty --> BadExtra: extra not 0–5 %
+  Empty --> NoWallet
+  NoWallet --> Checking: wallet connected
+  Checking --> ExceedsBalance
+  Checking --> NoStakeKey
+  Checking --> Ready
+  Ready --> [*]: Post → sheet (section 12)
 ```
 
-| State | User sees | Exits |
+| State | Under the Post button | Exits |
 |---|---|---|
-| Invalid | Create offer disabled, field marked invalid, a hint | edit |
-| Valid | "You earn ≈ …" | review |
-| Build error | "Something went wrong" (ERR-1 open) | cancel |
+| no-terms | "No loan terms are available on this deployment." (FORM-3) | none |
+| empty / invalid / below-min / bad-extra | the matching sentence | edit |
+| no-wallet | readout shown; Post asks to connect | connect |
+| checking | "Checking your wallet…" | balances read |
+| exceeds-balance | "You have X. Lower the amount or get test funds." | edit, faucet |
+| no-stake-key | "Lending needs a wallet address with a stake key" | other wallet |
+| ready | live APR, walk-away price, riskier chip | Post |
 
-Open: the tUSDC balance is not checked before review (FORM-2).
+Terms: 1/3/6/12 months plus Custom up to `maxDurationMs`; short demo terms on devnet only.
 
-## 14. Loan row actions
+## 15. Portfolio cards
 
-`components/LoansTable.tsx` `actionFor`; status comes from the backend at fetch time.
+`frontend/src/lib/portfolio.ts`, `screens/Portfolio.tsx`. A loan's phase comes from the clock, so the card changes without a refetch (LOAN-1).
 
 ```mermaid
 stateDiagram-v2
-  Active --> RepayWindow: now >= repayFrom (on refetch)
-  RepayWindow --> Claimable: now >= defaultFrom (on refetch)
-  RepayWindow --> Repaid: repay indexed
+  [*] --> BeforeWindow
+  BeforeWindow --> WindowOpen: now >= repayFrom
+  WindowOpen --> Closing: now >= defaultFrom − 10 s
+  Closing --> Claimable: now >= defaultFrom
+  WindowOpen --> Repaid: repay indexed
   Claimable --> Defaulted: claim indexed
 ```
 
-| State | User sees | Exits |
-|---|---|---|
-| Active | dates, no action | time |
-| Repay window | borrower: Repay | repay |
-| Claimable | lender: Claim ADA | claim |
-| Repaid / Defaulted | no action | none |
-| Own offer (open or expired) | Cancel | cancel |
+| Phase | Borrower sees | Lender sees | Exits |
+|---|---|---|---|
+| before-window | countdown, "Repay opens {date}" disabled, .ics | countdown | time |
+| window-open | Needs action: Repay | waiting | repay, time |
+| closing | too late to send a repay safely | waiting | time |
+| claimable | defaulted soon, no action | Needs action: Claim | claim |
+| repaid / defaulted | History (last 20) | History | none |
 
-Open: status does not move with the clock while the page is open (LOAN-1); a loan closed elsewhere keeps its button (LOAN-2); a pending repay keeps Repay live (TX-2).
+Own offers sit under Lending with Cancel, expired ones flagged. A pending tx locks its card's action (LOAN-2).
 
-## 15. Routing
+## 16. Routing
 
-`app/routes.tsx`.
+`frontend/src/app/routes.tsx`.
 
 ```mermaid
 stateDiagram-v2
-  [*] --> ChunkLoading: known route
-  ChunkLoading --> Screen
-  ChunkLoading --> DefaultError: import fails
-  [*] --> DefaultError: unknown path
+  [*] --> Borrow: /
+  [*] --> Lend: /lend
+  [*] --> Portfolio: /portfolio
+  [*] --> Position: /positions/:name
+  [*] --> Borrow: /borrow, /market, /earn (redirect)
+  [*] --> Portfolio: /loans (redirect)
+  [*] --> Lend: /crash-test (redirect)
+  [*] --> NotFound: any other path
+  Borrow --> RouteError: chunk or render fails
 ```
 
 | State | User sees | Exits |
 |---|---|---|
-| Chunk loading | "Loading…" | screen |
-| Screen | the page under the nav | navigation |
-| Default error | React Router's "Unexpected Application Error", no nav | back button (ROUTE-1 open) |
-
-There is no `/positions/:name` page (ROUTE-2 open).
+| Page | the screen inside the layout; each route is its own chunk | nav |
+| Position | one offer or loan with its events (ROUTE-2) | nav |
+| NotFound | "Page not found" inside the layout (ROUTE-1) | nav home |
+| Route error | plain message with Reload, inside the layout | reload |
