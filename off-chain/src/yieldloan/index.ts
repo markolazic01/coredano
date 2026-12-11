@@ -1,6 +1,13 @@
 // The browser-safe SDK (INTERFACES.md section 3): no Node built-ins here.
 export type * from "./types.js";
-export { DataError, encodeAddress, decodeAddress, encodeCredential } from "./data.js";
+export {
+  DataError,
+  YieldLoanError,
+  bech32Address,
+  decodeAddress,
+  encodeAddress,
+  encodeCredential,
+} from "./data.js";
 export {
   decodePositionDatum,
   decodeProtocolSettings,
@@ -17,3 +24,20 @@ export {
 } from "./datum.js";
 export { decodePosition, positionName } from "./position.js";
 export { protocolFee, termsForLoanSize, type LoanSizeInput, type LoanSizeTerms } from "./fee.js";
+export { readSettings } from "./chain.js";
+export {
+  buildAcceptOffer,
+  buildAcceptOfferTx,
+  buildCancelOffer,
+  buildCancelOfferTx,
+  buildClaimDefault,
+  buildClaimDefaultTx,
+  buildCreateOffer,
+  buildCreateOfferTx,
+  buildRepay,
+  buildRepayTx,
+  type AcceptOfferInput,
+  type CreateOfferInput,
+  type PositionInput,
+  type WalletInput,
+} from "./tx.js";
