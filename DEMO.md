@@ -11,8 +11,11 @@
 
 ```bash
 just demo        # about 3 minutes; ends by printing http://localhost:5173
-just demo-down   # stops the frontend, backend and devnet
+just demo fresh  # restart the devnet this demo started, from a clean chain
+just demo-down   # stops what `just demo` started (a reused devnet keeps running)
 ```
+
+A healthy devnet already on 8080 is reused, and setup skips what is already done (funds, tUSDC, delegation, offers), so a rerun keeps live loans. Anything else on 8080, 8787 or 5173 stops the demo with a message.
 
 `just demo` does the following:
 

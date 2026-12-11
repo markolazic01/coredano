@@ -5,14 +5,25 @@ import type { Deployment } from "../deployment.js";
 import { ApiError } from "../http/errors.js";
 import { parseInput } from "../http/validate.js";
 import type { Store } from "../store.js";
-import { eventView, loanSizePct, loanView, offerView, type ViewContext } from "../views.js";
+import {
+  eventView,
+  loanSizePct,
+  loanView,
+  offerStatus,
+  offerView,
+  type ViewContext,
+} from "../views.js";
 
 export interface PositionRoutesDeps {
   store: Store;
-  deployment: Deployment | null;
-  now: () => number;
-  adaUsd: () => number | null;
+  deployment: () => Deployment | null;
+  /** The ledger's clock (LC-13): loan and offer status follow it, not the server's. */
+  chainNow: () => number;
+  /** The latest ADA price and when it was fetched; null before the first price. */
+  adaUsd: () => { usd: number; at: number } | null;
   stakingApyPct: () => number | null;
+  /** True while the index may be missing or behind the chain (API-1). */
+  syncing: () => boolean;
 }
 
 const offersQuery = z.object({
@@ -28,28 +39,32 @@ const nameParam = z.object({ name: z.string().regex(/^[0-9a-f]{64}$/, "expected 
 
 export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
   const context = (): ViewContext => {
-    if (deps.deployment === null) {
+    const deployment = deps.deployment();
+    if (deployment === null) {
       throw new ApiError(503, "not_deployed", "no deployment file for this network yet");
     }
     return {
-      now: deps.now(),
-      deployment: deps.deployment,
-      adaUsd: deps.adaUsd(),
+      now: deps.chainNow(),
+      deployment,
+      adaUsd: deps.adaUsd()?.usd ?? null,
       stakingApyPct: deps.stakingApyPct(),
     };
   };
 
   app.get("/api/config", (c) => {
     const ctx = context();
-    return c.json({ ...ctx.deployment, adaUsd: ctx.adaUsd });
+    const price = deps.adaUsd();
+    return c.json({
+      ...ctx.deployment,
+      adaUsd: price?.usd ?? null,
+      adaUsdAt: price === null ? null : new Date(price.at).toISOString(),
+    });
   });
 
   /** The market hides expired offers; a lender still sees theirs, to cancel them. */
   const offerRows = (lender: string | undefined, term: number | undefined, now: number) => {
     if (lender === undefined) {
-      return deps.store
-        .openOffers(term)
-        .filter((row) => row.expiresAt === null || row.expiresAt > now);
+      return deps.store.openOffers(term).filter((row) => offerStatus(row, now) === "open");
     }
     const payment = parseAddress(lender)?.payment?.hash;
     if (payment === undefined) {
@@ -63,10 +78,14 @@ export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
   app.get("/api/offers", (c) => {
     const q = parseInput(offersQuery, c.req.query());
     const ctx = context();
+    if (q.minLoanSize !== undefined && ctx.adaUsd === null) {
+      // Loan size needs a price; filtering without one would silently hide every offer (PRICE-1).
+      throw new ApiError(503, "price_unavailable", "no ADA price yet to compute loan sizes");
+    }
     const offers = offerRows(q.lender, q.term, ctx.now)
       .filter((row) => q.minLoanSize === undefined || (loanSizePct(row, ctx) ?? 0) >= q.minLoanSize)
       .map((row) => offerView(row, ctx));
-    return c.json({ offers });
+    return c.json({ offers, syncing: deps.syncing() });
   });
 
   app.get("/api/loans", (c) => {
@@ -78,6 +97,7 @@ export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
     return c.json({
       asBorrower: loans.asBorrower.map((row) => loanView(row, ctx)),
       asLender: loans.asLender.map((row) => loanView(row, ctx)),
+      syncing: deps.syncing(),
     });
   });
 
@@ -90,5 +110,7 @@ export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
     return c.json({ ...view, events: deps.store.events(name).map(eventView) });
   });
 
-  app.get("/api/stats", (c) => c.json(deps.store.stats(deps.now())));
+  app.get("/api/stats", (c) =>
+    c.json({ ...deps.store.stats(deps.chainNow()), syncing: deps.syncing() }),
+  );
 }

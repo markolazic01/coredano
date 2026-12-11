@@ -14,6 +14,11 @@ export interface ViewContext {
 }
 
 export type LoanStatus = "active" | "repay-window" | "claimable" | "repaid" | "defaulted";
+/**
+ * An offer row's state (LC-09). An accepted offer is no longer an offer row: the same name is
+ * served as a LoanView, whose status says where the loan is.
+ */
+export type OfferStatus = "open" | "expired" | "cancelled";
 
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
 const round2 = (x: number) => Math.round(x * 100) / 100;
@@ -48,10 +53,17 @@ export function lenderAprPct(row: PositionRow, ctx: ViewContext): number | null 
   return round2(((rewards + premium) / principal) * 100);
 }
 
-/** spec/yieldloan.md, Time: opened_at = default_from - grace_ms - duration_ms. */
-export function openedAt(row: PositionRow, deployment: Deployment): number | null {
-  if (row.defaultFrom === null) return null;
-  return row.defaultFrom - deployment.params.graceMs - row.durationMs;
+/**
+ * When the loan started: the accept transaction's block time, stored at index time (LC-08), so a
+ * later change of grace_ms can't move it.
+ */
+export function openedAt(row: PositionRow): number | null {
+  return row.kind === "active" ? row.openedAt : null;
+}
+
+export function offerStatus(row: PositionRow, now: number): OfferStatus {
+  if (row.closedAs !== null) return "cancelled";
+  return row.expiresAt !== null && now >= row.expiresAt ? "expired" : "open";
 }
 
 export function loanStatus(row: PositionRow, now: number): LoanStatus {
@@ -64,7 +76,7 @@ export function loanStatus(row: PositionRow, now: number): LoanStatus {
 
 /** An estimate: the network staking yield applied to the collateral for the time it was locked. */
 export function rewardsEarnedLovelace(row: PositionRow, ctx: ViewContext): string {
-  const start = openedAt(row, ctx.deployment);
+  const start = openedAt(row);
   if (start === null || ctx.stakingApyPct === null) return "0";
   const end = Math.min(row.closedAt ?? ctx.now, ctx.now);
   const elapsed = Math.max(0, end - start);
@@ -72,7 +84,7 @@ export function rewardsEarnedLovelace(row: PositionRow, ctx: ViewContext): strin
   return Math.floor(lovelace).toString();
 }
 
-export function offerView(row: PositionRow, ctx: ViewContext) {
+function positionFields(row: PositionRow, ctx: ViewContext) {
   return {
     name: row.name,
     utxo: { txHash: row.txHash, outputIndex: row.outputIndex },
@@ -83,16 +95,21 @@ export function offerView(row: PositionRow, ctx: ViewContext) {
     collateralLovelace: row.collateralLovelace,
     durationMs: row.durationMs,
     expiresAt: iso(row.expiresAt),
+    closedAt: iso(row.closedAt),
     loanSizePct: loanSizePct(row, ctx),
     lenderAprPct: lenderAprPct(row, ctx),
   };
 }
 
+export function offerView(row: PositionRow, ctx: ViewContext) {
+  return { ...positionFields(row, ctx), status: offerStatus(row, ctx.now) };
+}
+
 export function loanView(row: PositionRow, ctx: ViewContext) {
   return {
-    ...offerView(row, ctx),
+    ...positionFields(row, ctx),
     borrowerAddress: row.borrowerAddress,
-    openedAt: iso(openedAt(row, ctx.deployment)),
+    openedAt: iso(openedAt(row)),
     repayFrom: iso(row.repayFrom),
     defaultFrom: iso(row.defaultFrom),
     status: loanStatus(row, ctx.now),

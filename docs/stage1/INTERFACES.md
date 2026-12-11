@@ -119,24 +119,32 @@ All JSON. Amounts are decimal strings in base units, for example `"494000000"`. 
 
 | Method and path | Response |
 |---|---|
-| `GET /api/health` | `{ ok: true, network, tip: { slot, time } }` |
-| `GET /api/config` | the deployment file, plus `{ adaUsd }` |
-| `GET /api/offers?minLoanSize=&term=&lender=` | `{ offers: OfferView[] }` (`lender=<bech32>`: that lender's own offers, expired ones included) |
-| `GET /api/loans?address=` | `{ asBorrower: LoanView[], asLender: LoanView[] }` (address is bech32; it matches the payment or stake credential) |
+| `GET /api/health` | `{ ok, network, tip: { slot, time }, indexer: IndexerReport }` (`ok` is true only while `indexer.state` is `synced`) |
+| `GET /api/config` | the deployment file, plus `{ adaUsd, adaUsdAt }` (`adaUsdAt`: when that price was fetched, null with it) |
+| `GET /api/offers?minLoanSize=&term=&lender=` | `{ offers: OfferView[], syncing }` (`lender=<bech32>`: that lender's own offers, expired ones included; `minLoanSize` with no ADA price yet: 503 `price_unavailable`) |
+| `GET /api/loans?address=` | `{ asBorrower: LoanView[], asLender: LoanView[], syncing }` (address is bech32; it matches the payment or stake credential) |
 | `GET /api/positions/:name` | `OfferView` or `LoanView`, plus `events: Event[]` |
-| `GET /api/stats` (offeredPrincipal excludes expired offers) | `{ offeredPrincipal, lockedLovelace, activeLoans, repaidLoans, defaultedLoans, uniqueLenders }` |
-| `GET /api/market/ada-price?days=180` | `{ points: [{ t, usd }] }` (CoinGecko, cached 5 min, saved to disk so a demo survives without internet) |
+| `GET /api/stats` (offeredPrincipal excludes expired offers) | `{ offeredPrincipal, lockedLovelace, activeLoans, repaidLoans, defaultedLoans, uniqueLenders, syncing }` |
+| `GET /api/market/ada-price?days=180` | `{ points: [{ t, usd }], fetchedAt, stale }` (CoinGecko, cached 5 min, saved to disk so a demo survives without internet; `stale`: CoinGecko failed and an older copy is served; any `days` is cut from a 1-day or 1-year series) |
 | `GET /api/market/staking-yield?epochs=10` | `{ points: [{ epoch, apyPct }] }` (total rewards / active stake × 73) |
 | `GET /api/rewards?stake=` | `{ totalLovelace, perEpoch: [{ epoch, lovelace }] }` (rewards paid to a lender's stake credential) |
-| `POST /api/faucet` `{ address }` | `{ txHash }` (rate-limited per address; devnet and preprod only) |
-| `POST /api/submit` `{ cbor }` | `{ txHash }` (relays a signed transaction to the chain) |
-| `GET /api/chain/*` | keyless, allowlisted Blockfrost-compatible proxy for the browser's transaction builder (UTxOs, parameters, genesis, scripts); 503 `chain_unavailable` when the indexer is unreachable |
+| `POST /api/faucet` `{ address }` | `{ txHash }` (rate-limited per address; devnet and preprod only). A failure refunds the quota: 503 `faucet_unavailable` (no deployer key), 503 `faucet_empty`, 503 `chain_unavailable`, 504 `faucet_timeout` (sent, not confirmed in time), else 502 `faucet_failed` |
+| `POST /api/submit` `{ cbor }` | `{ txHash }` (relays a signed transaction to the chain). 400 `submit_rejected`: the ledger refused it. 503 `chain_busy` (provider 429) or `chain_unavailable` (provider 401-404). 502 `submit_failed`: outcome unknown (network, timeout, unreadable answer); check the tx before signing again |
+| `GET /api/chain/*` | keyless, allowlisted Blockfrost-compatible proxy for the browser's transaction builder (UTxOs, parameters, genesis, scripts); 503 `chain_unavailable` when the indexer is unreachable, 504 `chain_timeout` when it does not answer in time |
 
 ```ts
 OfferView = { name, utxo, lender: { address, stake }, principal, principalAmount, repayAmount, collateralLovelace,
-              durationMs, expiresAt, loanSizePct /* principal ÷ collateral value at today's price */, lenderAprPct }
-LoanView  = OfferView & { borrowerAddress, openedAt, repayFrom, defaultFrom,
+              durationMs, expiresAt, loanSizePct /* principal ÷ collateral value at today's price */, lenderAprPct
+              , closedAt, status: "open" | "expired" | "cancelled" }   // expired: now >= expiresAt
+// An accepted offer is no longer an OfferView: the same name is served as a LoanView.
+LoanView  = Omit<OfferView, "status"> & { borrowerAddress, openedAt /* accept tx block time */, repayFrom, defaultFrom,
               status: "active" | "repay-window" | "claimable" | "repaid" | "defaulted", rewardsEarnedLovelace }
+// Status and expiry follow the chain's clock (the last tip's time, advanced since it was seen).
+IndexerReport = { state: "idle" | "starting" | "synced" | "stale" | "error",
+                  reason: "no_chain" | "no_sdk" | "not_deployed" | null,   // set when idle
+                  lastSyncAt, lagMs /* since the last good sync */, lastError,
+                  skipped /* script UTxOs that are not positions */, undecodable /* known positions kept */, resets }
+// syncing (lists): true unless indexer.state is synced; the data may be missing or behind.
 // null until known: expiresAt (offer never indexed), openedAt, loanSizePct and adaUsd (no price yet),
 // lenderAprPct (no staking yield; always on Yaci). GET /api/health has tip: null before the first sync.
 // lender.stake is a Credential.
@@ -156,7 +164,7 @@ Event     = { type: "created" | "cancelled" | "accepted" | "repaid" | "claimed",
 | `BACKEND_PORT` | default 8787 | |
 | `VITE_BACKEND_URL` | default `http://localhost:8787` | frontend |
 | `VITE_NETWORK` | mirrors `CARDANO_NETWORK` | frontend |
-| `FRONTEND_ORIGIN`, `BACKEND_DATA_DIR`, `POLL_INTERVAL_MS`, `REWARDS_REFRESH_MS`, `LOG_LEVEL` | optional | backend |
+| `FRONTEND_ORIGIN`, `BACKEND_DATA_DIR`, `POLL_INTERVAL_MS`, `REWARDS_REFRESH_MS`, `STAKING_REFRESH_MS`, `LOG_LEVEL` | optional | backend |
 | `VITE_DEMO_WALLETS` | `just demo` | devnet only: `[{ label, words }]` |
 
 Devnet demo wallets: four mnemonics (Borrower, Lenders A to C) derived deterministically by `demo/src/wallets.ts` and funded by `just demo`. Devnet only, never on preprod.

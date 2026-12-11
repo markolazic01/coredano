@@ -26,6 +26,8 @@ export interface PositionRow {
   reserveLovelace: string | null;
   repayFrom: number | null;
   defaultFrom: number | null;
+  /** When the loan was accepted: the accept transaction's block time (null for an offer). */
+  openedAt: number | null;
 }
 
 export interface EventRow {
@@ -68,7 +70,8 @@ CREATE TABLE IF NOT EXISTS positions (
   borrower_stake_hash TEXT,
   reserve_lovelace TEXT,
   repay_from INTEGER,
-  default_from INTEGER
+  default_from INTEGER,
+  opened_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS positions_state ON positions (closed_as, kind, duration_ms);
 CREATE INDEX IF NOT EXISTS positions_lender_pay ON positions (lender_payment_hash);
@@ -101,9 +104,33 @@ CREATE TABLE IF NOT EXISTS rewards (
   lovelace TEXT NOT NULL,
   PRIMARY KEY (stake_hash, epoch)
 );
+CREATE TABLE IF NOT EXISTS lender_stakes (
+  type TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  PRIMARY KEY (type, hash)
+);
+CREATE TABLE IF NOT EXISTS meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
 `;
 
-const KEPT_BLOCKS = 100;
+/** Bumped when SCHEMA changes: an older file is dropped and rebuilt from the chain. */
+const SCHEMA_VERSION = "2";
+const TABLES = [
+  "positions",
+  "events",
+  "blocks",
+  "epoch_yield",
+  "rewards",
+  "lender_stakes",
+  "meta",
+] as const;
+/** Chain-derived tables: everything but `meta`, which says which chain and deployment they follow. */
+const CHAIN_TABLES = TABLES.filter((t) => t !== "meta");
+
+/** How many recent blocks are kept to find a fork point; the indexer searches all of them. */
+export const KEPT_BLOCKS = 100;
 type Row = Record<string, SQLInputValue>;
 
 const str = (v: SQLInputValue | undefined) => (typeof v === "string" ? v : null);
@@ -134,6 +161,7 @@ function toPositionRow(r: Row): PositionRow {
     reserveLovelace: str(r.reserve_lovelace),
     repayFrom: num(r.repay_from),
     defaultFrom: num(r.default_from),
+    openedAt: num(r.opened_at),
   };
 }
 
@@ -145,6 +173,49 @@ export class Store {
     this.db = new DatabaseSync(path);
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
     this.db.exec(SCHEMA);
+    if (this.meta("schema_version") !== SCHEMA_VERSION) {
+      // An older layout: its rows can't be trusted, so start over (the chain is the source).
+      for (const table of TABLES) this.db.exec(`DROP TABLE IF EXISTS ${table}`);
+      this.db.exec(SCHEMA);
+      this.setMeta("schema_version", SCHEMA_VERSION);
+    }
+  }
+
+  // --- meta ---
+
+  meta(key: string): string | null {
+    return str(this.db.prepare("SELECT value FROM meta WHERE key = ?").get(key)?.value);
+  }
+
+  setMeta(key: string, value: string | null): void {
+    if (value === null) this.db.prepare("DELETE FROM meta WHERE key = ?").run(key);
+    else this.db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)").run(key, value);
+  }
+
+  /**
+   * Ties the data to one deployment (IDX-6, IDX-7): when `identity` differs from the one stored,
+   * every chain-derived row belongs to another deployment or chain and is cleared. True if it was.
+   */
+  bindDeployment(identity: string): boolean {
+    const before = this.meta("deployment");
+    if (before === identity) return false;
+    this.transaction(() => {
+      if (before !== null) this.clearChainData();
+      this.setMeta("deployment", identity);
+    });
+    return before !== null;
+  }
+
+  /** Forgets everything read from the chain (a reset devnet or a fork deeper than KEPT_BLOCKS). */
+  resetChainData(): void {
+    this.transaction(() => {
+      this.clearChainData();
+    });
+  }
+
+  private clearChainData(): void {
+    for (const table of CHAIN_TABLES) this.db.exec(`DELETE FROM ${table}`);
+    this.setMeta("stake_cursor", null);
   }
 
   close(): void {
@@ -200,6 +271,8 @@ export class Store {
       this.db.exec(`UPDATE positions SET closed_as = NULL, closed_at = NULL
         WHERE closed_as IS NOT NULL AND NOT EXISTS (
           SELECT 1 FROM events e WHERE e.name = positions.name AND e.type IN ('cancelled', 'repaid', 'claimed'))`);
+      // The cursor may name an orphaned transaction; rescanning is safe because stakes are a set.
+      this.setMeta("stake_cursor", null);
     });
   }
 
@@ -217,8 +290,11 @@ export class Store {
       .map(toPositionRow);
   }
 
-  /** Writes the live state of a position decoded from the chain. */
-  upsertLive(p: Position): void {
+  /**
+   * Writes the live state of a position decoded from the chain. `openedAt` is the accept
+   * transaction's time, for an active position (LC-08).
+   */
+  upsertLive(p: Position, openedAt: number | null = null): void {
     const t = p.terms;
     const lender = parseAddress(t.lenderAddress);
     const active = p.kind === "active" ? p : null;
@@ -228,8 +304,9 @@ export class Store {
         `INSERT INTO positions (name, kind, closed_as, closed_at, tx_hash, output_index, lender_address,
            lender_payment_hash, lender_stake_type, lender_stake_hash, principal_policy, principal_name,
            principal_amount, repay_amount, collateral_lovelace, duration_ms, expires_at, borrower_address,
-           borrower_payment_hash, borrower_stake_hash, reserve_lovelace, repay_from, default_from)
-         VALUES (?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           borrower_payment_hash, borrower_stake_hash, reserve_lovelace, repay_from, default_from,
+           opened_at)
+         VALUES (?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (name) DO UPDATE SET kind = excluded.kind, closed_as = NULL, closed_at = NULL,
            tx_hash = excluded.tx_hash, output_index = excluded.output_index,
            lender_address = excluded.lender_address, lender_payment_hash = excluded.lender_payment_hash,
@@ -242,7 +319,8 @@ export class Store {
            borrower_payment_hash = excluded.borrower_payment_hash,
            borrower_stake_hash = excluded.borrower_stake_hash,
            reserve_lovelace = excluded.reserve_lovelace, repay_from = excluded.repay_from,
-           default_from = excluded.default_from`,
+           default_from = excluded.default_from,
+           opened_at = COALESCE(excluded.opened_at, positions.opened_at)`,
       )
       .run(
         p.name,
@@ -266,6 +344,7 @@ export class Store {
         active?.reserveLovelace.toString() ?? null,
         active?.repayFrom ?? null,
         active?.defaultFrom ?? null,
+        active ? openedAt : null,
       );
   }
 
@@ -312,13 +391,23 @@ export class Store {
     };
   }
 
+  /**
+   * Every lender stake credential seen: in a position, or in a script output found by the stake
+   * scan (IDX-1). The scan's table survives rollbacks, so a loan never becomes unfindable.
+   */
   lenderStakes(): Credential[] {
     return this.db
       .prepare(
-        "SELECT DISTINCT lender_stake_type AS type, lender_stake_hash AS hash FROM positions",
+        `SELECT lender_stake_type AS type, lender_stake_hash AS hash FROM positions
+         UNION SELECT type, hash FROM lender_stakes ORDER BY type, hash`,
       )
       .all()
       .map((r) => ({ type: str(r.type) as CredentialType, hash: str(r.hash) ?? "" }));
+  }
+
+  addLenderStakes(stakes: Credential[]): void {
+    const stmt = this.db.prepare("INSERT OR IGNORE INTO lender_stakes (type, hash) VALUES (?, ?)");
+    for (const s of stakes) stmt.run(s.type, s.hash);
   }
 
   /** Market totals; offers that expired by `now` can't be taken, so they are not counted as on offer. */
@@ -353,7 +442,9 @@ export class Store {
 
   // --- events ---
 
+  /** Every event names a real transaction (IDX-3): a guessed or empty hash is refused. */
   addEvent(name: string, type: EventType, at: TxPoint): void {
+    if (!/^[0-9a-f]{64}$/.test(at.txHash)) throw new Error(`event ${type}: not a tx hash`);
     this.db
       .prepare(
         "INSERT OR IGNORE INTO events (name, type, tx_hash, slot, time) VALUES (?, ?, ?, ?, ?)",

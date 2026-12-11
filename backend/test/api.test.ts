@@ -6,6 +6,7 @@ import { NOW, getJson, makeApp } from "./helpers.js";
 import {
   errorSchema,
   eventSchema,
+  healthSchema,
   loanViewSchema,
   offerViewSchema,
   statsSchema,
@@ -40,7 +41,7 @@ beforeEach(() => {
   );
   // L1: in its repay window. L2: repaid. L3: claimed.
   const times = { repayFrom: NOW - HOUR, defaultFrom: NOW + HOUR };
-  store.upsertLive(active(name("11"), ref("11"), times));
+  store.upsertLive(active(name("11"), ref("11"), times), NOW - 60_000);
   store.addEvent(name("11"), "created", point("10", NOW - 3 * HOUR));
   store.addEvent(name("11"), "accepted", point("11", NOW - 2 * HOUR));
   store.upsertLive(active(name("12"), ref("12"), times));
@@ -110,7 +111,10 @@ describe("GET /api/offers", () => {
   });
 
   it("answers 503 before the contracts are deployed", async () => {
-    const { status, body } = await getJson(makeApp({ store, deployment: null }).app, "/api/offers");
+    const { status, body } = await getJson(
+      makeApp({ store, deployment: () => null }).app,
+      "/api/offers",
+    );
     expect(status).toBe(503);
     expect(errorSchema.parse(body).error.code).toBe("not_deployed");
   });
@@ -131,7 +135,8 @@ describe("GET /api/loans", () => {
     ]);
     expect(loans.asBorrower[0]).toMatchObject({
       borrowerAddress: BORROWER,
-      openedAt: new Date(NOW + HOUR - deployment.params.graceMs - HOUR).toISOString(),
+      // The accept transaction's time, stored at index time (LC-08).
+      openedAt: new Date(NOW - 60_000).toISOString(),
       // Seen only once active, so the offer's expiry was never observed.
       expiresAt: null,
     });
@@ -147,7 +152,7 @@ describe("GET /api/loans", () => {
   it("estimates rewards from the staking yield while the collateral is locked", async () => {
     const { body } = await getJson(app, `/api/loans?address=${LENDER}`);
     const [open] = z.array(loanViewSchema).parse(body.asLender);
-    // 2,000 ADA at 2.5% for one minute (opened one minute ago: defaultFrom - grace - duration).
+    // 2,000 ADA at 2.5% for one minute (accepted one minute ago).
     expect(open?.rewardsEarnedLovelace).toBe("95");
   });
 
@@ -193,22 +198,98 @@ describe("GET /api/stats and /api/config", () => {
       repaidLoans: 1,
       defaultedLoans: 1,
       uniqueLenders: 2,
+      syncing: false,
     });
   });
 
-  it("returns the deployment plus the ADA price", async () => {
+  it("returns the deployment plus the ADA price and its age", async () => {
     const { body } = await getJson(app, "/api/config");
-    expect(body).toEqual({ ...deployment, adaUsd: 0.5 });
+    expect(body).toEqual({ ...deployment, adaUsd: 0.5, adaUsdAt: new Date(NOW).toISOString() });
+    const none = await getJson(makeApp({ store, adaUsd: () => null }).app, "/api/config");
+    expect(none.body).toMatchObject({ adaUsd: null, adaUsdAt: null });
   });
 });
 
 describe("loan status", () => {
   it("is active before repay_from and claimable from default_from", async () => {
-    const early = makeApp({ store, now: () => NOW - 2 * HOUR }).app;
-    const late = makeApp({ store, now: () => NOW + HOUR }).app;
+    const early = makeApp({ store, chainNow: () => NOW - 2 * HOUR }).app;
+    const late = makeApp({ store, chainNow: () => NOW + HOUR }).app;
     const status = async (a: typeof app) =>
       ((await getJson(a, `/api/positions/${name("11")}`)).body as { status: string }).status;
     expect(await status(early)).toBe("active");
     expect(await status(late)).toBe("claimable");
+  });
+});
+
+describe("offer status (LC-09)", () => {
+  const statusOf = async (n: string, a = app) =>
+    offerViewSchema
+      .extend({ events: z.array(eventSchema) })
+      .parse((await getJson(a, `/api/positions/${n}`)).body);
+
+  it("is open, expired or cancelled, with closedAt for a cancelled offer", async () => {
+    expect((await statusOf(name("01"))).status).toBe("open");
+    expect((await statusOf(name("03"))).status).toBe("expired");
+    const cancelled = await statusOf(name("02"));
+    expect(cancelled).toMatchObject({
+      status: "cancelled",
+      closedAt: new Date(NOW - HOUR).toISOString(),
+    });
+  });
+
+  it("turns expired exactly at expiresAt, by the chain's clock", async () => {
+    store.upsertLive({ ...offer(name("05"), ref("05")), expiresAt: NOW });
+    const before = makeApp({ store, chainNow: () => NOW - 1 }).app;
+    expect((await statusOf(name("05"), before)).status).toBe("open");
+    expect((await statusOf(name("05"))).status).toBe("expired");
+  });
+
+  it("labels a lender's own expired offer so it can be cancelled (LC-01)", async () => {
+    const { body } = await getJson(app, `/api/offers?lender=${LENDER}`);
+    const offers = z.object({ offers: z.array(offerViewSchema) }).parse(body).offers;
+    expect(offers.map((o) => [o.name, o.status])).toEqual([
+      [name("01"), "open"],
+      [name("03"), "expired"],
+    ]);
+  });
+});
+
+describe("syncing flag and health (API-1)", () => {
+  it("marks every list while the index is not synced", async () => {
+    const syncing = makeApp({ store, syncing: () => true }).app;
+    for (const path of ["/api/offers", `/api/loans?address=${LENDER}`, "/api/stats"]) {
+      expect((await getJson(syncing, path)).body.syncing).toBe(true);
+      expect((await getJson(app, path)).body.syncing).toBe(false);
+    }
+  });
+
+  it("reports the indexer state, ok only when synced", async () => {
+    const synced = healthSchema.parse((await getJson(app, "/api/health")).body);
+    expect(synced).toMatchObject({ ok: true, indexer: { state: "synced" } });
+    const idle = makeApp({
+      store,
+      indexer: () => ({
+        state: "idle",
+        reason: "not_deployed",
+        lastSyncAt: null,
+        lagMs: null,
+        lastError: null,
+        skipped: 0,
+        undecodable: 0,
+        resets: 0,
+      }),
+    }).app;
+    const health = healthSchema.parse((await getJson(idle, "/api/health")).body);
+    expect(health).toMatchObject({ ok: false, indexer: { state: "idle", reason: "not_deployed" } });
+  });
+});
+
+describe("loan size filter without a price (PRICE-1)", () => {
+  it("answers 503 price_unavailable instead of hiding every offer", async () => {
+    const noPrice = makeApp({ store, adaUsd: () => null }).app;
+    const { status, body } = await getJson(noPrice, "/api/offers?minLoanSize=10");
+    expect(status).toBe(503);
+    expect(errorSchema.parse(body).error.code).toBe("price_unavailable");
+    expect((await getJson(noPrice, "/api/offers")).status).toBe(200);
   });
 });

@@ -17,6 +17,10 @@ const envSchema = z.object({
     blankToUndefined,
     z.coerce.number().int().min(1000).default(300_000),
   ),
+  STAKING_REFRESH_MS: z.preprocess(
+    blankToUndefined,
+    z.coerce.number().int().min(1000).default(3_600_000),
+  ),
   LOG_LEVEL: z.preprocess(
     blankToUndefined,
     z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
@@ -38,6 +42,8 @@ export interface Config {
   pollIntervalMs: number;
   /** How often lender rewards are re-read; the demo's short epochs want it faster. */
   rewardsRefreshMs: number;
+  /** How often the network staking yield is re-read (JOB-1); a short devnet epoch wants it faster. */
+  stakingRefreshMs: number;
   logLevel: z.infer<typeof envSchema>["LOG_LEVEL"];
 }
 
@@ -62,6 +68,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     dataDir: e.BACKEND_DATA_DIR,
     pollIntervalMs: e.POLL_INTERVAL_MS,
     rewardsRefreshMs: e.REWARDS_REFRESH_MS,
+    stakingRefreshMs: e.STAKING_REFRESH_MS,
     logLevel: e.LOG_LEVEL,
   };
 }

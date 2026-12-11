@@ -24,6 +24,15 @@ import {
   type Deployment,
 } from "coredano-off-chain/node";
 
+import {
+  planWallet,
+  priceFailure,
+  probePrice,
+  type Plan,
+  type PriceProbe,
+  type Step,
+  type WalletState,
+} from "./plan.js";
 import { demoWallets, type DemoWallet } from "./wallets.js";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
@@ -59,19 +68,21 @@ async function confirmed(provider: YaciProvider, txHash: string): Promise<void> 
 }
 
 async function backendPrice(backendUrl: string): Promise<number> {
+  let last: PriceProbe = { kind: "unreachable" };
   for (let i = 0; i < 60; i++) {
     const res = await fetch(`${backendUrl}/api/config`).catch(() => null);
-    if (res?.ok) {
-      const { adaUsd } = (await res.json()) as { adaUsd: number | null };
-      if (adaUsd !== null) return adaUsd;
-    }
+    last = probePrice(res?.status ?? null, res ? await res.json().catch(() => null) : null);
+    if (last.kind === "price") return last.usd;
     await sleep(2_000);
   }
-  throw new Error("the backend has no ADA price: it needs internet access on its first run");
+  // The last answer says why (DEMO-3): down, not deployed, or no price yet.
+  throw new Error(priceFailure(last));
 }
 
 async function devnetPool(indexerUrl: string): Promise<string> {
-  const res = await fetch(`${indexerUrl.replace(/\/+$/, "")}/pools/registrations`);
+  const url = `${indexerUrl.replace(/[/]+$/, "")}/pools/registrations`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`the devnet indexer answered ${String(res.status)} for ${url}`);
   const [pool] = (await res.json()) as { pool_id_bech32: string }[];
   if (pool === undefined) throw new Error("the devnet has no stake pool");
   return pool.pool_id_bech32;
@@ -89,10 +100,40 @@ function collateralOf(utxos: UTxO[]): UTxO {
   return pick;
 }
 
-async function fund(provider: YaciProvider, w: Ready): Promise<void> {
-  const ada = w.spec.role === "lender" ? "500000" : "50000";
-  await provider.addressTopup(w.address, ada);
-  await provider.addressTopup(w.address, COLLATERAL_UTXO_ADA.toString());
+const isLender = (w: Ready) => w.spec.role === "lender";
+const topupAda = (w: Ready) => (isLender(w) ? 500_000n : 50_000n);
+const usdcTarget = (w: Ready) => (isLender(w) ? 20_000n : 1_000n) * USDC;
+
+/** What a wallet already holds on the devnet and the market, so done steps are skipped. */
+async function walletState(
+  provider: YaciProvider,
+  deployment: Deployment,
+  backendUrl: string,
+  w: Ready,
+): Promise<WalletState> {
+  const utxos = await provider.fetchAddressUTxOs(w.address);
+  const unit = deployment.principal.policyId + deployment.principal.assetName;
+  const sum = (pick: (u: UTxO) => bigint) => utxos.reduce((acc, u) => acc + pick(u), 0n);
+  const usdc = sum((u) => BigInt(u.output.amount.find((a) => a.unit === unit)?.quantity ?? "0"));
+  let delegated = false;
+  let openTerms: number[] = [];
+  if (isLender(w)) {
+    const account = await provider.fetchAccountInfo(w.rewardAddress).catch(() => null);
+    delegated = account?.active === true && Boolean(account.poolId);
+    const res = await fetch(`${backendUrl}/api/offers?lender=${w.address}`);
+    if (!res.ok) throw new Error(`the backend answered ${String(res.status)} for the offers`);
+    const { offers } = (await res.json()) as { offers: { durationMs: number; status?: string }[] };
+    openTerms = offers.filter((o) => o.status !== "expired").map((o) => o.durationMs);
+  }
+  return {
+    lovelace: sum(lovelaceOf),
+    hasCollateralUtxo: utxos.some(
+      (u) => pureAda(u) && lovelaceOf(u) >= 5n * ADA && lovelaceOf(u) <= 100n * ADA,
+    ),
+    usdc,
+    delegated,
+    openTerms,
+  };
 }
 
 async function delegate(provider: YaciProvider, w: Ready, pool: string): Promise<void> {
@@ -111,11 +152,12 @@ async function seedOffers(
   deployment: Deployment,
   w: Ready,
   adaUsd: number,
+  terms: number[],
 ): Promise<number> {
   const { stake } = addressCredentials(w.address);
   if (stake === null) throw new Error(`${w.spec.label} has no stake credential`);
   const ctx = { deployment, fetcher: provider, network: "devnet" as const };
-  for (const durationMs of TERMS_MS) {
+  for (const durationMs of terms) {
     const loan = termsForLoanSize({
       collateralLovelace: COLLATERAL_ADA * ADA,
       adaUsd,
@@ -136,7 +178,7 @@ async function seedOffers(
     await built.submit();
     await confirmed(provider, built.txHash);
   }
-  return TERMS_MS.length;
+  return terms.length;
 }
 
 async function main(): Promise<void> {
@@ -156,25 +198,56 @@ async function main(): Promise<void> {
     wallets.push({ spec, wallet, address: await wallet.getChangeAddress(), rewardAddress });
   }
 
-  log("funding the demo wallets with tADA");
-  for (const w of wallets) await fund(provider, w);
-
-  log("sending tUSDC from the faucet");
-  const deployer = await connectDeployer(env);
+  // Each wallet's remaining steps, read from the chain and the backend (DEMO-2): a rerun
+  // against a running devnet only does what is missing.
+  const plans = new Map<Ready, Plan>();
   for (const w of wallets) {
-    const usdc = (w.spec.role === "lender" ? 20_000n : 1_000n) * USDC;
-    await faucet(deployment, w.address, { usdc }, deployer);
+    const state = await walletState(provider, deployment, backendUrl, w);
+    // Half the top-up counts as funded: seeded offers lock some of it.
+    const plan = planWallet(state, {
+      lender: isLender(w),
+      lovelace: (topupAda(w) * ADA) / 2n,
+      usdc: usdcTarget(w) / 2n,
+      terms: TERMS_MS,
+    });
+    plans.set(w, plan);
+    const todo = plan.todo.length === 0 ? "ready, skipped" : `to do: ${plan.todo.join(", ")}`;
+    log(`${w.spec.label.padEnd(9)} ${todo}`);
+  }
+  const needs = (w: Ready, step: Step) => plans.get(w)?.todo.includes(step) === true;
+
+  for (const w of wallets) {
+    if (needs(w, "fund")) await provider.addressTopup(w.address, topupAda(w).toString());
+    if (needs(w, "collateral")) {
+      await provider.addressTopup(w.address, COLLATERAL_UTXO_ADA.toString());
+    }
   }
 
-  const lenders = wallets.filter((w) => w.spec.role === "lender");
-  const pool = await devnetPool(env.indexerUrl);
-  log(`registering the lenders' stake keys and delegating to ${pool}`);
-  await Promise.all(lenders.map((w) => delegate(provider, w, pool)));
+  const toFaucet = wallets.filter((w) => needs(w, "faucet"));
+  if (toFaucet.length > 0) {
+    log("sending tUSDC from the faucet");
+    const deployer = await connectDeployer(env);
+    for (const w of toFaucet) {
+      await faucet(deployment, w.address, { usdc: usdcTarget(w) }, deployer);
+    }
+  }
 
-  const adaUsd = await backendPrice(backendUrl);
-  log(`seeding offers at ADA = $${adaUsd.toFixed(4)}`);
-  const counts = await Promise.all(lenders.map((w) => seedOffers(provider, deployment, w, adaUsd)));
-  log(`${String(counts.reduce((a, b) => a + b, 0))} offers on the market`);
+  const toDelegate = wallets.filter((w) => needs(w, "delegate"));
+  if (toDelegate.length > 0) {
+    const pool = await devnetPool(env.indexerUrl);
+    log(`registering the lenders' stake keys and delegating to ${pool}`);
+    await Promise.all(toDelegate.map((w) => delegate(provider, w, pool)));
+  }
+
+  const toSeed = wallets.filter((w) => needs(w, "seed"));
+  if (toSeed.length > 0) {
+    const adaUsd = await backendPrice(backendUrl);
+    log(`seeding offers at ADA = $${adaUsd.toFixed(4)}`);
+    const counts = await Promise.all(
+      toSeed.map((w) => seedOffers(provider, deployment, w, adaUsd, plans.get(w)?.seedTerms ?? [])),
+    );
+    log(`${String(counts.reduce((a, b) => a + b, 0))} new offers on the market`);
+  }
   for (const w of wallets) log(`${w.spec.label.padEnd(9)} ${w.address}`);
 }
 

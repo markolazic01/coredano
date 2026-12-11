@@ -59,11 +59,11 @@ export const responses: Record<string, unknown> = {
     inputs: [],
     outputs: [{ output_index: 0, address: "addr_test1wloan" }],
   },
-  "/addresses/addr_test1wloan/transactions?order=desc&count=50": [
+  "/addresses/addr_test1wloan/transactions?order=desc&count=50&page=1": [
     { tx_hash: h("f2", 32), block_height: 8, block_time: 1765411160 },
     { tx_hash: h("c2", 32), block_height: 7, block_time: 1765411100 },
   ],
-  [`/addresses/${SCRIPT}/transactions?order=desc&count=50`]: [
+  [`/addresses/${SCRIPT}/transactions?order=desc&count=50&page=1`]: [
     { tx_hash: h("f3", 32), block_height: 9, block_time: 1765411170 },
     { tx_hash: h("f2", 32), block_height: 8, block_time: 1765411160 },
     { tx_hash: h("c2", 32), block_height: 7, block_time: 1765411100 },

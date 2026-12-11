@@ -50,13 +50,18 @@ describe("PriceService", () => {
   it("fetches the CoinGecko market chart and serves the cache for five minutes", async () => {
     const { fetch, calls } = counting(ok);
     const price = service(fetch);
-    expect(await price.history(180)).toEqual([
-      { t: 1765324800000, usd: 0.8812 },
-      { t: 1765411200000, usd: 0.8954 },
-      { t: 1765497600000, usd: 0.9021 },
-    ]);
+    expect(await price.history(180)).toEqual({
+      points: [
+        { t: 1765324800000, usd: 0.8812 },
+        { t: 1765411200000, usd: 0.8954 },
+        { t: 1765497600000, usd: 0.9021 },
+      ],
+      fetchedAt: clock,
+      stale: false,
+    });
+    // Any window longer than a day is cut from the one-year series (PRICE-2).
     expect(calls[0]).toBe(
-      "https://api.coingecko.com/api/v3/coins/cardano/market_chart?vs_currency=usd&days=180",
+      "https://api.coingecko.com/api/v3/coins/cardano/market_chart?vs_currency=usd&days=365",
     );
     clock += 4 * 60_000;
     await price.history(180);
@@ -64,7 +69,7 @@ describe("PriceService", () => {
     clock += 2 * 60_000;
     await price.history(180);
     expect(calls).toHaveLength(2);
-    expect(price.latest()).toBe(0.9021);
+    expect(price.latest()).toEqual({ usd: 0.9021, at: clock });
   });
 
   it("does not hang on a silent CoinGecko: it answers 503 after the timeout", async () => {
@@ -86,13 +91,16 @@ describe("PriceService", () => {
   });
 
   it("survives without internet from the copy saved on disk", async () => {
+    const fetchedAt = clock;
     await service(counting(ok).fetch).history(180);
     const later = service(offline);
     expect(later.latest()).toBeNull();
-    later.warm([180, 1]);
-    expect(later.latest()).toBe(0.9021);
+    later.warm();
+    expect(later.latest()).toEqual({ usd: 0.9021, at: fetchedAt });
     clock += 60 * 60_000;
-    expect(await later.history(180)).toHaveLength(3);
+    // Served, but flagged: the copy is an hour old (PRICE-1).
+    expect(await later.history(180)).toMatchObject({ fetchedAt, stale: true });
+    expect((await later.history(180)).points).toHaveLength(3);
   });
 
   it("answers 503 when offline with nothing cached", async () => {
@@ -120,7 +128,7 @@ describe("PriceService", () => {
       cacheDir: "/dev/null/nope",
       logger,
     });
-    expect(await price.history(1)).toHaveLength(3);
+    expect((await price.history(1)).points).toHaveLength(2);
   });
 });
 
@@ -135,7 +143,12 @@ describe("GET /api/market/ada-price", () => {
         { t: "2025-12-11T00:00:00.000Z", usd: 0.8954 },
         { t: "2025-12-12T00:00:00.000Z", usd: 0.9021 },
       ],
+      fetchedAt: new Date(clock).toISOString(),
+      stale: false,
     });
+    // One day back from the newest point: the last two days' points, from the same series.
+    const day = await getJson(app, "/api/market/ada-price?days=1");
+    expect(day.status).toBe(200);
   });
 
   it.each(["days=0", "days=366", "days=x"])("rejects ?%s", async (q) => {

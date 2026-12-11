@@ -18,13 +18,15 @@ export const offerViewSchema = z.strictObject({
   collateralLovelace: amount,
   durationMs: z.number().int(),
   expiresAt: isoTime.nullable(),
+  closedAt: isoTime.nullable(),
+  status: z.enum(["open", "expired", "cancelled"]),
   loanSizePct: z.number().nullable(),
   lenderAprPct: z.number().nullable(),
 });
 
 export const loanViewSchema = offerViewSchema.extend({
   borrowerAddress: z.string(),
-  openedAt: isoTime,
+  openedAt: isoTime.nullable(),
   repayFrom: isoTime,
   defaultFrom: isoTime,
   status: z.enum(["active", "repay-window", "claimable", "repaid", "defaulted"]),
@@ -48,4 +50,21 @@ export const statsSchema = z.strictObject({
   repaidLoans: z.number().int(),
   defaultedLoans: z.number().int(),
   uniqueLenders: z.number().int(),
+  syncing: z.boolean(),
+});
+
+export const healthSchema = z.strictObject({
+  ok: z.boolean(),
+  network: z.enum(["devnet", "preprod"]),
+  tip: z.strictObject({ slot: z.number().int(), time: isoTime }).nullable(),
+  indexer: z.strictObject({
+    state: z.enum(["idle", "starting", "synced", "stale", "error"]),
+    reason: z.enum(["no_chain", "no_sdk", "not_deployed"]).nullable(),
+    lastSyncAt: isoTime.nullable(),
+    lagMs: z.number().int().nonnegative().nullable(),
+    lastError: z.string().nullable(),
+    skipped: z.number().int().nonnegative(),
+    undecodable: z.number().int().nonnegative(),
+    resets: z.number().int().nonnegative(),
+  }),
 });

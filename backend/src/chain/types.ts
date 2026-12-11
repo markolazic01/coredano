@@ -52,8 +52,19 @@ export interface ChainReader {
    */
   scriptUtxos(scriptHash: string, stakes: Credential[]): Promise<ChainUtxo[]>;
   txPoint(txHash: string): Promise<TxPoint>;
-  /** The transaction that spent `ref`, or null if unknown. */
+  /** The transaction that spent `ref`, or null while it is unspent or its spender not yet known. */
   spentBy(ref: UtxoRef, scriptHash: string): Promise<TxPoint | null>;
+  /** A transaction's outputs, spent or not: how the indexer follows a position it missed. */
+  txOutputs(txHash: string): Promise<ChainUtxo[]>;
+  /**
+   * Lender stake credentials of the script outputs in transactions newer than `after` (a tx hash
+   * cursor, null for all history), for indexers that are asked by address (IDX-1). Returns the
+   * new cursor. A reader that can query the script credential returns no stakes.
+   */
+  scriptStakes(
+    scriptHash: string,
+    after: string | null,
+  ): Promise<{ stakes: Credential[]; cursor: string | null }>;
   /** Network-wide rewards and active stake for the last `epochs` epochs. */
   epochStakes(epochs: number): Promise<EpochStake[]>;
   accountRewards(stakeAddress: string): Promise<EpochReward[]>;

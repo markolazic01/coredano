@@ -145,3 +145,13 @@ describe("indexerForward", () => {
     });
   });
 });
+
+describe("/api/chain proxy timeouts (SUB-2)", () => {
+  it("answers 504 chain_timeout when the indexer does not answer in time", async () => {
+    const forward: ChainForward = () =>
+      Promise.reject(new DOMException("timed out", "TimeoutError"));
+    const res = await makeApp({ chainForward: forward }).app.request("/api/chain/genesis");
+    expect(res.status).toBe(504);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("chain_timeout");
+  });
+});

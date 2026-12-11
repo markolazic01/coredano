@@ -28,8 +28,23 @@ interface Entry {
   points: PricePoint[];
 }
 
+/** A price series as served: `stale` when CoinGecko failed and an older copy is returned (PRICE-1). */
+export interface PriceSeries {
+  points: PricePoint[];
+  fetchedAt: number;
+  stale: boolean;
+}
+
 const COINGECKO = "https://api.coingecko.com/api/v3";
 const FIVE_MINUTES = 5 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
+/**
+ * The only two series fetched from CoinGecko (PRICE-2): a day at fine grain, and a year that any
+ * longer window is cut from. Arbitrary `days` never cost an upstream call of their own.
+ */
+export const SERIES = [1, 365] as const;
+type Series = (typeof SERIES)[number];
+const seriesFor = (days: number): Series => (days <= 1 ? 1 : 365);
 
 const marketChartSchema = z.object({
   prices: z.array(z.tuple([z.number(), z.number().nonnegative()])).min(1),
@@ -42,8 +57,8 @@ const entrySchema = z.object({
 /** ADA/USD from CoinGecko: cached in memory for five minutes and on disk indefinitely. */
 export class PriceService {
   private readonly memory = new Map<number, Entry>();
-  private readonly inflight = new Map<number, Promise<PricePoint[]>>();
-  private latestUsd: number | null = null;
+  private readonly inflight = new Map<number, Promise<PriceSeries>>();
+  private latestUsd: { usd: number; at: number } | null = null;
   private readonly now: () => number;
   private readonly ttlMs: number;
   private readonly baseUrl: string;
@@ -54,19 +69,28 @@ export class PriceService {
     this.baseUrl = options.baseUrl ?? COINGECKO;
   }
 
-  /** The most recent price seen, from any series; never blocks on the network. */
-  latest(): number | null {
+  /** The most recent price seen, from any series, with when it was fetched; never blocks. */
+  latest(): { usd: number; at: number } | null {
     return this.latestUsd;
   }
 
   /** Loads saved series so `latest()` answers before the first fetch. */
-  warm(days: number[]): void {
-    for (const d of days) this.fromDisk(d);
+  warm(): void {
+    for (const d of SERIES) this.fromDisk(d);
   }
 
-  async history(days: number): Promise<PricePoint[]> {
+  /** The last `days` days of prices, cut from the series that covers them. */
+  async history(days: number): Promise<PriceSeries> {
+    const series = await this.series(seriesFor(days));
+    const end = series.points.at(-1)?.t ?? 0;
+    return { ...series, points: series.points.filter((p) => p.t >= end - days * DAY) };
+  }
+
+  private async series(days: Series): Promise<PriceSeries> {
     const cached = this.memory.get(days) ?? this.fromDisk(days);
-    if (cached && this.now() - cached.fetchedAt < this.ttlMs) return cached.points;
+    if (cached && this.now() - cached.fetchedAt < this.ttlMs) {
+      return { ...cached, stale: false };
+    }
     const pending = this.inflight.get(days);
     if (pending) return pending;
     const request = this.fetchSeries(days, cached).finally(() => this.inflight.delete(days));
@@ -74,7 +98,7 @@ export class PriceService {
     return request;
   }
 
-  private async fetchSeries(days: number, stale: Entry | null): Promise<PricePoint[]> {
+  private async fetchSeries(days: number, stale: Entry | null): Promise<PriceSeries> {
     try {
       const url = `${this.baseUrl}/coins/cardano/market_chart?vs_currency=usd&days=${String(days)}`;
       const res = await this.options.fetch(url, {
@@ -90,10 +114,10 @@ export class PriceService {
       };
       this.remember(days, entry);
       this.toDisk(days, entry);
-      return entry.points;
+      return { ...entry, stale: false };
     } catch (err) {
       this.options.logger.warn({ err: (err as Error).message, days }, "ADA price fetch failed");
-      if (stale) return stale.points;
+      if (stale) return { ...stale, stale: true };
       throw new ApiError(503, "price_unavailable", "ADA price unavailable and nothing cached");
     }
   }
@@ -101,7 +125,9 @@ export class PriceService {
   private remember(days: number, entry: Entry): void {
     this.memory.set(days, entry);
     const last = entry.points.at(-1);
-    if (last) this.latestUsd = last.usd;
+    if (last && (this.latestUsd === null || entry.fetchedAt >= this.latestUsd.at)) {
+      this.latestUsd = { usd: last.usd, at: entry.fetchedAt };
+    }
   }
 
   private file(days: number): string {

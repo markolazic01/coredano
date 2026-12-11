@@ -10,7 +10,9 @@ describe("every", () => {
       5,
       () => {
         runs++;
-        return runs === 1 ? Promise.reject(new Error("first run fails")) : Promise.resolve();
+        return runs === 1
+          ? Promise.reject(new Error("first run fails"))
+          : Promise.resolve("ok" as const);
       },
       createLogger("silent"),
     );

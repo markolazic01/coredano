@@ -18,3 +18,9 @@ Append one entry per ticket: id, done or blocked, the tail of `just check`, inte
 
 Interface notes (already applied to INTERFACES.md): nullable view fields, `GET /api/chain/*`, `horizonMs`, demo env keys.
 Open: lenderAprPct is null on Yaci (no pool history); script lenders cannot cancel through the SDK; on the devnet the indexer learns stake parts from offers, so a loan whose offer it never saw is missed.
+
+## States (dangling-state fixes): done
+- DEMO-1: `just demo` reuses a healthy devnet on 8080 (deploy skipped when its reference script is on chain), fails fast on anything else holding 8080, 8787 or 5173; `just demo fresh` restarts only a devnet this demo started. `demo-down` stops only recorded process groups and the devnet PIDs recorded at start; the `pkill -f ~/.yaci-cli/` path is gone. The backend exits 1 with a clear log on a taken port.
+- DEMO-2: setup reads each wallet's state (balance, collateral UTxO, tUSDC, delegation, open offer terms) and does only what is missing (`src/plan.ts`); every step logs done or skipped.
+- DEMO-3: the price wait reports the last answer: backend down, `not_deployed`, or no price; `devnetPool` checks `res.ok`.
+- Tests: `node:test` + fast-check model test of interrupted reruns (`src/plan.test.ts`), now part of `just -f demo/Justfile check` (green). The shell scripts were syntax-checked only: no devnet was started here.

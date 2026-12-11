@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Store } from "../src/store.js";
+import { healthSchema } from "./contract.js";
 import { makeApp } from "./helpers.js";
 
 describe("app scaffold", () => {
@@ -9,10 +10,11 @@ describe("app scaffold", () => {
     const { app } = makeApp({ store });
     const res = await app.request("/api/health");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
+    expect(healthSchema.parse(await res.json())).toMatchObject({
       ok: true,
       network: "devnet",
       tip: { slot: 42, time: "2026-12-11T00:00:00.000Z" },
+      indexer: { state: "synced" },
     });
   });
 
