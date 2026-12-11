@@ -1,42 +1,49 @@
-# Off-chain component (MeshJS) — GiftCard
-# Part of coredano
+# Off-chain: the YieldLoan SDK (MeshJS), deploy and faucet. See AGENTS.md.
 #
-# @meshsdk/core is pinned exactly in package.json. Since 1.9.2, MeshWallet
-# caches the wallet's UTxOs for 10 s; on 2.x a transaction's submit() clears
-# that cache, as long as the wallet and the contract share one provider object
-# (see src/node.ts). Otherwise a transaction built right after another one
-# spends UTxOs that one already spent ("Unknown transaction input"). Re-run the
-# devnet integration test before bumping it.
+# @meshsdk/core is pinned at 2.0.1. MeshWallet caches its UTxOs for 10 s; a
+# submit() clears that cache only when the wallet and the builder share one
+# provider object (src/deploy/env.ts). Re-run `just integration` before bumping.
 
-# Install dependencies only when needed — node_modules is missing, or
-# package.json changed since the last install. Keeps repeat runs fast and quiet
-# (no npm output at all when deps are already up to date). 
-#`--no-fund --no-audit --loglevel=error` trims npm's noise when it does run.
-# Delete node_modules (or `just clean`) to force a fresh install.
 _install:
     @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
 
-# Build the importable library into dist/ (JS + type declarations).
+# The quality gate (docs/stage1/QUALITY.md). Fails on any warning.
+check:
+    npm ci --no-fund --no-audit --loglevel=error
+    npx prettier --check .
+    npx eslint . --max-warnings 0
+    npx tsc --noEmit
+    npx vitest run --coverage
+    npm audit --omit=dev --audit-level=high
+
 build: _install
-    @npm run --silent build
+    @npx tsc -p tsconfig.build.json
 
 test: _install
-    @npm run --silent test
+    @npx vitest run
 
-# Status: show the loaded blueprint and whether the env is ready for txs.
-dev: _install
-    npm run start
+fmt: _install
+    @npx prettier --write .
 
-# Create a gift card: mint a token and lock <lovelace> at the script address.
-# Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
-# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
-# .env.example.
-create token lovelace: _install
-    npx tsx src/cli.ts create {{token}} {{lovelace}}
+# Rebuild the Settings and test-only scripts in settings/ (needs aiken).
+settings:
+    cd settings && aiken fmt --check && aiken build
 
-# Redeem the gift card produced by the create transaction <txhash>.
-redeem txhash: _install
-    npx tsx src/cli.ts redeem {{txhash}}
+# Write DEPLOYER_MNEMONIC to off-chain/.env (gitignored) if it is not there.
+keygen: _install
+    npx tsx src/deploy/cli.ts keygen
+
+# Deploy Settings, tUSDC and the reference script; writes ../deployments/<network>.json.
+deploy network="devnet": _install
+    npx tsx src/deploy/cli.ts deploy {{network}}
+
+# Send tUSDC (base units) and optional lovelace from the deployer.
+faucet address usdc lovelace="0": _install
+    npx tsx src/deploy/cli.ts faucet {{address}} {{usdc}} {{lovelace}}
+
+# Devnet lifecycle tests; needs a running devnet (`just -f ../devnet/Justfile dev`).
+integration: _install
+    npx vitest run --config vitest.integration.config.ts
 
 clean:
-    @rm -rf node_modules dist
+    @rm -rf node_modules dist coverage settings/build
