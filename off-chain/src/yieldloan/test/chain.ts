@@ -1,0 +1,134 @@
+// An in-memory chain for builder tests: a fetcher over a fixed UTxO set, and a
+// deployment whose reference script is the test-only always-succeeds script,
+// so Mesh's local evaluator really runs it.
+import {
+  applyParamsToScript,
+  customNetwork,
+  DEFAULT_PROTOCOL_PARAMETERS,
+  DEFAULT_V1_COST_MODEL_LIST,
+  DEFAULT_V2_COST_MODEL_LIST,
+  DEFAULT_V3_COST_MODEL_LIST,
+  resolveScriptHash,
+  resolveScriptRef,
+  type IFetcher,
+  type UTxO,
+} from "@meshsdk/core";
+
+import blueprint from "../../../settings/plutus.json" with { type: "json" };
+import { bech32Address } from "../data.js";
+import { encodeSettingsDatum, type ProtocolSettings } from "../datum.js";
+import type { Deployment, YieldLoanContext } from "../types.js";
+import { borrowerAddress, deployment, hash28, hash32, utxo } from "./fixtures.js";
+
+const alwaysSucceeds = blueprint.validators.find(
+  (v) => v.title === "always_succeeds.always_succeeds.spend",
+);
+if (alwaysSucceeds === undefined) throw new Error("settings/plutus.json lacks always_succeeds");
+
+const settingsPolicy = hash28("5e");
+const settingsName = "";
+const code = applyParamsToScript(alwaysSucceeds.compiledCode, [settingsPolicy, settingsName]);
+const scriptHash = resolveScriptHash(code, "V3");
+
+/** Midnight UTC, 1 Dec 2026; one-second slots. */
+export const SYSTEM_START = Date.UTC(2026, 11, 1);
+export const network = customNetwork({
+  name: "devnet",
+  systemStart: SYSTEM_START,
+  slotLengthMs: 1000,
+  epochLength: 600,
+});
+
+export const settings: ProtocolSettings = {
+  version: 1,
+  principal: { policyId: deployment.principal.policyId, assetName: deployment.principal.assetName },
+  minPrincipal: 1_000_000n,
+  minDurationMs: 60_000,
+  maxDurationMs: 31_536_000_000,
+  feeFixedPpm: 0,
+  feePerYearPpm: 0,
+  repayWindowMs: 60_000,
+  graceMs: 60_000,
+  maxValidityMs: 600_000,
+  treasuryAddress: bech32Address({ type: "key", hash: hash28("7e") }, null),
+  paused: false,
+};
+
+export const testDeployment: Deployment = {
+  ...deployment,
+  yieldloan: {
+    scriptHash,
+    address: bech32Address({ type: "script", hash: scriptHash }, null),
+    referenceScript: { txHash: hash32("e1"), outputIndex: 0 },
+  },
+  settings: {
+    policyId: settingsPolicy,
+    tokenName: settingsName,
+    utxo: { txHash: hash32("e2"), outputIndex: 0 },
+  },
+};
+
+function referenceScriptUtxo(): UTxO {
+  const base = utxo(testDeployment.yieldloan.referenceScript, borrowerAddress, {
+    lovelace: 20_000_000n,
+  });
+  return {
+    ...base,
+    output: { ...base.output, scriptRef: resolveScriptRef({ code, version: "V3" }), scriptHash },
+  };
+}
+
+export function settingsUtxo(value: ProtocolSettings = settings, nft = 1n): UTxO {
+  return utxo(
+    testDeployment.settings.utxo,
+    bech32Address({ type: "script", hash: settingsPolicy }, null),
+    { lovelace: 5_000_000n, [settingsPolicy + settingsName]: nft },
+    encodeSettingsDatum(value),
+  );
+}
+
+const unsupported = (): never => {
+  throw new Error("not used by the builders");
+};
+
+/** A fetcher over `utxos`, plus the reference script and, unless given, the Settings UTxO. */
+export function fakeFetcher(utxos: UTxO[]): IFetcher {
+  const known = [referenceScriptUtxo(), ...utxos];
+  if (!utxos.some((u) => u.input.txHash === testDeployment.settings.utxo.txHash)) {
+    known.push(settingsUtxo());
+  }
+  return {
+    fetchUTxOs: (hash: string, index?: number) =>
+      Promise.resolve(
+        known.filter(
+          (u) => u.input.txHash === hash && (index === undefined || u.input.outputIndex === index),
+        ),
+      ),
+    fetchProtocolParameters: () => Promise.resolve(DEFAULT_PROTOCOL_PARAMETERS),
+    fetchCostModels: () =>
+      Promise.resolve([
+        DEFAULT_V1_COST_MODEL_LIST,
+        DEFAULT_V2_COST_MODEL_LIST,
+        DEFAULT_V3_COST_MODEL_LIST,
+      ]),
+    fetchAccountInfo: unsupported,
+    fetchAddressUTxOs: unsupported,
+    fetchAddressTxs: unsupported,
+    fetchAssetAddresses: unsupported,
+    fetchAssetMetadata: unsupported,
+    fetchBlockInfo: unsupported,
+    fetchCollectionAssets: unsupported,
+    fetchTxInfo: unsupported,
+    fetchGovernanceProposal: unsupported,
+    get: unsupported,
+  };
+}
+
+export function context(utxos: UTxO[]): YieldLoanContext {
+  return {
+    deployment: testDeployment,
+    fetcher: fakeFetcher(utxos),
+    network: "devnet",
+    networkConfig: network,
+  };
+}
