@@ -18,7 +18,7 @@ import {
   type UTxO,
 } from "@meshsdk/core";
 
-import { readPosition, readSettings, networkOf } from "./chain.js";
+import { horizonOf, networkOf, readPosition, readSettings } from "./chain.js";
 import { addressCredentials, bech32Address, YieldLoanError } from "./data.js";
 import {
   encodeActiveDatum,
@@ -186,18 +186,21 @@ export async function buildAcceptOfferTx(
   ctx: YieldLoanContext,
   input: AcceptOfferInput,
 ): Promise<BuiltTx> {
-  const [{ utxo, position }, { utxo: settingsUtxo, settings }, network] = await Promise.all([
-    readPosition(ctx, input.position, "offer"),
-    readSettings(ctx),
-    networkOf(ctx),
-  ]);
+  const [{ utxo, position }, { utxo: settingsUtxo, settings }, network, horizonMs] =
+    await Promise.all([
+      readPosition(ctx, input.position, "offer"),
+      readSettings(ctx),
+      networkOf(ctx),
+      horizonOf(ctx),
+    ]);
   if (settings.paused) throw new YieldLoanError("accept offer: the protocol is paused");
   const { terms } = position;
   const fee = protocolFee(terms.principalAmount, terms.durationMs, settings);
   if (fee > input.maxFee) {
     throw new YieldLoanError(`accept offer: the fee ${String(fee)} is above max_fee`);
   }
-  const times = acceptTimes(network, input.now ?? Date.now(), { ...position, ...terms }, settings);
+  const loan = { ...position, ...terms };
+  const times = acceptTimes(network, input.now ?? Date.now(), loan, settings, horizonMs);
   const reserveLovelace = quantityOf(utxo, "lovelace");
   const { scriptHash } = ctx.deployment.yieldloan;
   const parts: TxPart[] = [
@@ -237,12 +240,13 @@ export async function buildAcceptOfferTx(
 
 /** spec/yieldloan.md, Repay: the lender gets the repay amount and the reserve, tagged. */
 export async function buildRepayTx(ctx: YieldLoanContext, input: PositionInput): Promise<BuiltTx> {
-  const [{ utxo, position }, network] = await Promise.all([
+  const [{ utxo, position }, network, horizonMs] = await Promise.all([
     readPosition(ctx, input.position, "active"),
     networkOf(ctx),
+    horizonOf(ctx),
   ]);
   const { terms } = position;
-  const range = repayRange(network, input.now ?? Date.now(), position);
+  const range = repayRange(network, input.now ?? Date.now(), position, horizonMs);
   return build(
     ctx,
     input,

@@ -69,4 +69,6 @@ export interface YieldLoanContext {
   network: Network;
   /** The slot clock. Optional: preprod's is known, a devnet's is read through the fetcher. */
   networkConfig?: NetworkConfig;
+  /** The node's forecast horizon (3k/f slots), in ms. Optional: read like the clock. */
+  horizonMs?: number;
 }

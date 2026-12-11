@@ -27,6 +27,29 @@ async function devnetConfig(fetcher: IFetcher): Promise<NetworkInput> {
   });
 }
 
+/** Preprod: k = 2160, f = 0.05, one-second slots, so 3k/f slots is 36 hours. */
+export const PREPROD_HORIZON_MS = 129_600_000;
+
+/**
+ * How far past the tip a node can turn a slot into POSIX time (3k/f slots).
+ * A validity bound beyond it fails with PastHorizon; short devnet epochs make it small.
+ */
+async function devnetHorizonMs(fetcher: IFetcher): Promise<number> {
+  const genesis = record(await fetcher.get("genesis"));
+  const k = Number(genesis.security_param);
+  const f = Number(genesis.active_slots_coefficient);
+  const slotLength = Number(genesis.slot_length);
+  if (![k, f, slotLength].every((n) => Number.isFinite(n) && n > 0)) {
+    throw new YieldLoanError("the devnet's genesis has no security parameter");
+  }
+  return Math.floor(((3 * k) / f) * slotLength * 1000);
+}
+
+export async function horizonOf(ctx: YieldLoanContext): Promise<number> {
+  if (ctx.horizonMs !== undefined) return ctx.horizonMs;
+  return ctx.network === "preprod" ? PREPROD_HORIZON_MS : devnetHorizonMs(ctx.fetcher);
+}
+
 /** The network a builder needs: preprod by name, a devnet with its clock read from the chain. */
 export async function networkFor(network: Network, fetcher: IFetcher): Promise<NetworkInput> {
   return network === "preprod" ? "preprod" : devnetConfig(fetcher);

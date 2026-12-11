@@ -1,7 +1,7 @@
 import { slotAt, timeAt } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { networkOf } from "./chain.js";
+import { horizonOf, networkOf, PREPROD_HORIZON_MS } from "./chain.js";
 import { fakeFetcher, testDeployment } from "./test/chain.js";
 import type { YieldLoanContext } from "./types.js";
 
@@ -27,5 +27,21 @@ describe("networkOf", () => {
 
   it("fails when the devnet's genesis has no clock", async () => {
     await expect(networkOf(ctx(() => Promise.resolve(null)))).rejects.toThrow("slot clock");
+  });
+});
+
+describe("horizonOf", () => {
+  it("is 36 hours on preprod", async () => {
+    const preprod = ctx(() => Promise.reject(new Error("unused")), "preprod");
+    expect(await horizonOf(preprod)).toBe(PREPROD_HORIZON_MS);
+  });
+
+  it("is 3k/f slots on a devnet, from its genesis", async () => {
+    const genesis = { security_param: 10, active_slots_coefficient: 1, slot_length: 1 };
+    expect(await horizonOf(ctx(() => Promise.resolve(genesis)))).toBe(30_000);
+  });
+
+  it("fails when the devnet's genesis has no security parameter", async () => {
+    await expect(horizonOf(ctx(() => Promise.resolve({})))).rejects.toThrow("security parameter");
   });
 });

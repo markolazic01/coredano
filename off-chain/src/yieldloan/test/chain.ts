@@ -15,6 +15,7 @@ import {
 } from "@meshsdk/core";
 
 import blueprint from "../../../settings/plutus.json" with { type: "json" };
+import { PREPROD_HORIZON_MS } from "../chain.js";
 import { bech32Address } from "../data.js";
 import { encodeSettingsDatum, type ProtocolSettings } from "../datum.js";
 import type { Deployment, YieldLoanContext } from "../types.js";
@@ -130,5 +131,6 @@ export function context(utxos: UTxO[]): YieldLoanContext {
     fetcher: fakeFetcher(utxos),
     network: "devnet",
     networkConfig: network,
+    horizonMs: PREPROD_HORIZON_MS,
   };
 }

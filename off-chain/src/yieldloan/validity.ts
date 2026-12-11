@@ -10,6 +10,12 @@ export const ACCEPT_LAG_MS = 30_000;
 /** How long an accept stays valid; its end is when the loan opens. */
 export const ACCEPT_TTL_MS = 120_000;
 
+/**
+ * The part of the node's forecast horizon a range may use. The horizon is
+ * counted from the tip, which lags the wall clock, so a third is kept back.
+ */
+export const usableHorizonMs = (horizonMs: number): number => Math.floor((horizonMs * 2) / 3);
+
 export interface SlotRange {
   invalidBefore?: number;
   invalidHereafter?: number;
@@ -31,10 +37,12 @@ export function acceptTimes(
   now: number,
   loan: { expiresAt: number; durationMs: number },
   settings: { maxValidityMs: number; repayWindowMs: number; graceMs: number },
+  horizonMs: number,
 ): AcceptTimes {
   const invalidBefore = slotAt(network, now - ACCEPT_LAG_MS, "up");
   const start = timeAt(network, invalidBefore);
-  const end = Math.min(start + settings.maxValidityMs, now + ACCEPT_TTL_MS, loan.expiresAt);
+  const ttl = Math.min(ACCEPT_TTL_MS, usableHorizonMs(horizonMs));
+  const end = Math.min(start + settings.maxValidityMs, now + ttl, loan.expiresAt);
   const invalidHereafter = slotAt(network, end, "down");
   const openedAt = timeAt(network, invalidHereafter);
   if (openedAt <= now) throw new YieldLoanError("the offer has expired");
@@ -47,14 +55,16 @@ export function acceptTimes(
   };
 }
 
-/** Repay: starts at or after `repayFrom`, ends before `defaultFrom`. */
+/** Repay: starts at or after `repayFrom`, ends before `defaultFrom` and inside the horizon. */
 export function repayRange(
   network: NetworkInput,
   now: number,
   loan: { repayFrom: number; defaultFrom: number },
+  horizonMs: number,
 ): Required<SlotRange> {
   const invalidBefore = slotAt(network, loan.repayFrom, "up");
-  const invalidHereafter = slotAt(network, loan.defaultFrom - 1, "down");
+  const end = Math.min(loan.defaultFrom - 1, now + usableHorizonMs(horizonMs));
+  const invalidHereafter = slotAt(network, end, "down");
   if (timeAt(network, invalidBefore) > now) {
     throw new YieldLoanError(`the repay window opens at ${new Date(loan.repayFrom).toISOString()}`);
   }
