@@ -2,6 +2,8 @@
 
 The contract between the parallel tracks. A track builds against these shapes, never against another track's source. To change one, write the change and the reason in your status file (`docs/stage1/status/<track>.md`). The integration track applies it.
 
+Additive changes (new optional fields, query params, union members) needed by the state-machine fixes and the v2 UX are approved by the coordinator: make them here in the same commit as the code and tests, and list them in your status file. Breaking changes still go through the coordinator.
+
 ## 1. On-chain types (source of truth: `on-chain/lib/yieldloan/types.ak`)
 
 The only type change in stage 1:
@@ -51,8 +53,9 @@ Path: `deployments/<network>.json`, where `<network>` is `devnet` or `preprod`. 
 
 - Devnet params allow loans of a few minutes.
 - Preprod params:
-  - minimum term 1 hour, maximum 90 days;
-  - repay window 7 days and grace 3 days, scaled down for terms under 14 days so the window still fits.
+  - minimum term 14 days, maximum 365 days;
+  - repay window 7 days and grace 3 days, fixed for every term.
+- Devnet minimum term 2 minutes. `params.maxValidityMs` (optional): the widest accept validity range.
 
 ## 3. SDK (`off-chain/src/yieldloan/`, exported from `coredano-off-chain`)
 
@@ -102,16 +105,16 @@ All JSON. Amounts are decimal strings in base units, for example `"494000000"`. 
 |---|---|
 | `GET /api/health` | `{ ok: true, network, tip: { slot, time } }` |
 | `GET /api/config` | the deployment file, plus `{ adaUsd }` |
-| `GET /api/offers?minLoanSize=&term=` | `{ offers: OfferView[] }` |
+| `GET /api/offers?minLoanSize=&term=&lender=` | `{ offers: OfferView[] }` (`lender=<bech32>`: that lender's own offers, expired ones included) |
 | `GET /api/loans?address=` | `{ asBorrower: LoanView[], asLender: LoanView[] }` (address is bech32; it matches the payment or stake credential) |
 | `GET /api/positions/:name` | `OfferView` or `LoanView`, plus `events: Event[]` |
-| `GET /api/stats` | `{ offeredPrincipal, lockedLovelace, activeLoans, repaidLoans, defaultedLoans, uniqueLenders }` |
+| `GET /api/stats` (offeredPrincipal excludes expired offers) | `{ offeredPrincipal, lockedLovelace, activeLoans, repaidLoans, defaultedLoans, uniqueLenders }` |
 | `GET /api/market/ada-price?days=180` | `{ points: [{ t, usd }] }` (CoinGecko, cached 5 min, saved to disk so a demo survives without internet) |
 | `GET /api/market/staking-yield?epochs=10` | `{ points: [{ epoch, apyPct }] }` (total rewards / active stake × 73) |
 | `GET /api/rewards?stake=` | `{ totalLovelace, perEpoch: [{ epoch, lovelace }] }` (rewards paid to a lender's stake credential) |
 | `POST /api/faucet` `{ address }` | `{ txHash }` (rate-limited per address; devnet and preprod only) |
 | `POST /api/submit` `{ cbor }` | `{ txHash }` (relays a signed transaction to the chain) |
-| `GET /api/chain/*` | keyless, allowlisted Blockfrost-compatible proxy for the browser's transaction builder (UTxOs, parameters, genesis) |
+| `GET /api/chain/*` | keyless, allowlisted Blockfrost-compatible proxy for the browser's transaction builder (UTxOs, parameters, genesis, scripts); 503 `chain_unavailable` when the indexer is unreachable |
 
 ```ts
 OfferView = { name, utxo, lender: { address, stake }, principal, principalAmount, repayAmount, collateralLovelace,
@@ -129,7 +132,7 @@ Event     = { type: "created" | "cancelled" | "accepted" | "repaid" | "claimed",
 | Key | Who sets it | Use |
 |---|---|---|
 | `CARDANO_NETWORK` | the person | `devnet` or `preprod` |
-| `INDEXER_URL` | `devnet` dev step, or the person (Demeter) | Blockfrost-compatible base URL |
+| `INDEXER_URL` | `devnet` dev step, or the person (Demeter) | Blockfrost-compatible base URL; blank on preprod with `BLOCKFROST_PROJECT_ID` set means Blockfrost preprod |
 | `BLOCKFROST_PROJECT_ID` | the person (Demeter or Blockfrost) | empty on the devnet |
 | `KUPO_URL`, `OGMIOS_URL` | optional | Stage 2 |
 | `YACI_ADMIN_URL` | `devnet` dev step | devnet top-ups |
