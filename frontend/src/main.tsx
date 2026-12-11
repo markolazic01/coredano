@@ -8,7 +8,9 @@ import "@fontsource/space-grotesk/700.css";
 import "./styles.css";
 import { defaultDeps } from "./app/defaultDeps";
 import { DepsProvider } from "./app/deps";
+import { RefreshProvider } from "./app/refresh";
 import { routes } from "./app/routes";
+import { TxProvider } from "./app/tx";
 import { WalletProvider } from "./app/wallet";
 import { readEnv } from "./lib/env";
 
@@ -23,9 +25,13 @@ async function start(): Promise<void> {
   createRoot(root).render(
     <StrictMode>
       <DepsProvider deps={defaultDeps(env)}>
-        <WalletProvider>
-          <RouterProvider router={createBrowserRouter(routes)} />
-        </WalletProvider>
+        <RefreshProvider>
+          <WalletProvider>
+            <TxProvider>
+              <RouterProvider router={createBrowserRouter(routes)} />
+            </TxProvider>
+          </WalletProvider>
+        </RefreshProvider>
       </DepsProvider>
     </StrictMode>,
   );

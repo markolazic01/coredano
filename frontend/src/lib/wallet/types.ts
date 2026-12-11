@@ -8,7 +8,7 @@ export interface WalletAdapter {
   name: string;
   icon?: string;
   kind: WalletKind;
-  connect(): Promise<ConnectedWallet>;
+  connect: () => Promise<ConnectedWallet>;
 }
 
 /** What the app needs from a connected wallet, whatever its kind. */
@@ -20,11 +20,11 @@ export interface ConnectedWallet {
   address: string;
   /** bech32 stake address, if the wallet has one */
   stakeAddress: string | undefined;
-  getUtxos(): Promise<UTxO[]>;
+  getUtxos: () => Promise<UTxO[]>;
   /** a pure-ADA input for script transactions (docs/stage1/CARDANO.md) */
-  getCollateral(): Promise<UTxO | undefined>;
+  getCollateral: () => Promise<UTxO | undefined>;
   /** returns the whole signed transaction, ready to submit */
-  signTx(unsignedTx: string): Promise<string>;
+  signTx: (unsignedTx: string) => Promise<string>;
 }
 
 export type WalletErrorCode =

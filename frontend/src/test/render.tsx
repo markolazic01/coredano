@@ -1,10 +1,13 @@
 import type { UTxO } from "@meshsdk/common";
 import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
 import type { AppDeps } from "../app/deps";
 import { DepsProvider } from "../app/deps";
+import { RefreshProvider } from "../app/refresh";
 import { routes } from "../app/routes";
+import { TxProvider } from "../app/tx";
 import { WalletProvider } from "../app/wallet";
 import { createApiClient } from "../lib/api/client";
 import { MOCK_ADDRESS } from "../lib/api/mocks/fixtures";
@@ -45,20 +48,30 @@ export function testDeps(overrides: Partial<AppDeps> = {}): AppDeps {
     listWallets: () => Promise.resolve([]),
     builders: mockTxBuilders(),
     now: () => NOW,
+    confirmPollMs: 5,
     ...overrides,
   };
 }
 
-export function renderApp(
-  path: string,
-  opts: { deps?: Partial<AppDeps>; wallet?: ConnectedWallet | null } = {},
-) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
+interface Options {
+  deps?: Partial<AppDeps>;
+  wallet?: ConnectedWallet | null;
+}
+
+/** The app's providers around `node`, with test dependencies. */
+export function renderWithProviders(node: ReactNode, opts: Options = {}) {
   return render(
     <DepsProvider deps={testDeps(opts.deps)}>
-      <WalletProvider initial={opts.wallet ?? null}>
-        <RouterProvider router={router} />
-      </WalletProvider>
+      <RefreshProvider>
+        <WalletProvider initial={opts.wallet ?? null}>
+          <TxProvider>{node}</TxProvider>
+        </WalletProvider>
+      </RefreshProvider>
     </DepsProvider>,
   );
+}
+
+export function renderApp(path: string, opts: Options = {}) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  return renderWithProviders(<RouterProvider router={router} />, opts);
 }

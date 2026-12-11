@@ -37,5 +37,6 @@ export function defaultDeps(env: AppEnv): AppDeps {
     // Replaced by the SDK adapter at integration (TICKETS.md E1).
     builders: mockTxBuilders(),
     now: () => Date.now(),
+    confirmPollMs: 2_000,
   };
 }

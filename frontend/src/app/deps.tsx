@@ -11,6 +11,8 @@ export interface AppDeps {
   listWallets: () => Promise<WalletAdapter[]>;
   builders: TxBuilders;
   now: () => number;
+  /** how often to ask the backend whether a submitted transaction is indexed */
+  confirmPollMs: number;
 }
 
 const DepsContext = createContext<AppDeps | null>(null);

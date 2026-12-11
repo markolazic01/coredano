@@ -20,3 +20,8 @@ Append one entry per ticket: id, done or blocked, the tail of `just check`, inte
 - `TxBuilders` (`src/lib/tx/builders.ts`) is injected through `src/app/deps.tsx`; mocks for now.
 - Check tail: `Lines 98.31% · found 0 vulnerabilities`.
 - For E1/E2: (1) wrap the SDK builders in a `TxBuilders` adapter that maps `OfferView`/`LoanView` to `Position`. (2) the demo wallets read `VITE_DEMO_WALLETS` (JSON `[{label, words}]`) and `VITE_INDEXER_URL` (default `http://localhost:8080/api/v1`) from the root `.env`; `just demo` should write them, devnet only. (3) Only `@meshsdk/wallet` is a dependency: `@meshsdk/core` 2.0.1 pulls `@meshsdk/provider` → `@utxorpc/sdk` → `undici` with 2 high advisories, which fails `npm audit`.
+
+## D5 done
+- `src/app/tx.tsx`: review dialog (plain lines from `src/lib/tx/summary.ts`: lock, get, fee, repay, by, where rewards go) → sign → `POST /api/submit` → pending toast → polls the backend until the tx hash shows (`GET /api/positions/:name` events, or `GET /api/offers` for a new offer) → refresh every screen. Declines and missing collateral stop before submit, with a plain message and a details toggle.
+- Check tail: `Lines 98.85% · found 0 vulnerabilities`.
+- For E1: `protocolFee` is mirrored from spec/yieldloan.md, Fee (`src/lib/tx/summary.ts`); swap for the SDK's at integration. Assumes `GET /api/positions/:name` still answers after a position closes (its events show the closing tx).
