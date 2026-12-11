@@ -36,25 +36,43 @@ export interface OfferQuery {
 
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
+/** DATA-1: a backend that accepts the connection but never answers must not hang a screen. */
+export const REQUEST_TIMEOUT_MS = 15_000;
+
 export function createApiClient(
   baseUrl: string,
   fetchFn: FetchFn = (i, o) => fetch(i, o),
+  timeoutMs = REQUEST_TIMEOUT_MS,
 ) {
-  async function request<S extends z.ZodType>(
-    schema: S,
-    path: string,
-    init?: RequestInit,
-  ): Promise<z.output<S>> {
-    let res: Response;
+  async function send(path: string, init?: RequestInit): Promise<Response> {
+    const abort = new AbortController();
+    const timer = setTimeout(() => {
+      abort.abort();
+    }, timeoutMs);
     try {
-      res = await fetchFn(`${baseUrl}${path}`, init);
+      return await fetchFn(`${baseUrl}${path}`, {
+        ...init,
+        signal: abort.signal,
+      });
     } catch (e) {
+      if (abort.signal.aborted)
+        throw new ApiError(0, "timeout", `No answer from ${path}`);
       throw new ApiError(
         0,
         "network",
         e instanceof Error ? e.message : String(e),
       );
+    } finally {
+      clearTimeout(timer);
     }
+  }
+
+  async function request<S extends z.ZodType>(
+    schema: S,
+    path: string,
+    init?: RequestInit,
+  ): Promise<z.output<S>> {
+    const res = await send(path, init);
     const body: unknown = await res.json().catch(() => null);
     if (!res.ok) {
       const err = errorSchema.safeParse(body);
@@ -109,6 +127,14 @@ export function createApiClient(
       request(txHashSchema, "/api/faucet", post({ address })),
     submit: (cbor: string) =>
       request(txHashSchema, "/api/submit", post({ cbor })),
+    /** SUB-3: is the transaction on chain? Through the keyless chain proxy; 404 means not (yet). */
+    chainTx: async (hash: string): Promise<boolean> => {
+      const res = await send(`/api/chain/txs/${encodeURIComponent(hash)}`);
+      if (res.status === 404) return false;
+      if (!res.ok)
+        throw new ApiError(res.status, "http", `HTTP ${String(res.status)}`);
+      return true;
+    },
   };
 }
 

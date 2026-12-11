@@ -141,3 +141,44 @@ describe("api client errors", () => {
     });
   });
 });
+
+describe("timeouts and the chain lookup (DATA-1, SUB-3)", () => {
+  it("gives up on a backend that never answers", async () => {
+    const hung = createApiClient(
+      BASE,
+      (_i, init) =>
+        new Promise((_, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new Error("aborted"));
+          });
+        }),
+      10,
+    );
+    await expect(hung.health()).rejects.toMatchObject({ code: "timeout" });
+  });
+
+  it("chainTx: true when on chain, false on 404, an error otherwise", async () => {
+    expect(await api.chainTx(MOCK_TX_HASH)).toBe(true);
+    expect(await api.chainTx("00")).toBe(false);
+    server.use(
+      http.get(`${BASE}/api/chain/txs/:hash`, () =>
+        HttpResponse.json({}, { status: 503 }),
+      ),
+    );
+    await expect(api.chainTx("00")).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("reads the optional indexer state and paused flag (API-1, additive)", async () => {
+    server.use(
+      http.get(`${BASE}/api/health`, () =>
+        HttpResponse.json({
+          ok: true,
+          network: "devnet",
+          tip: null,
+          indexer: { state: "syncing", lagSlots: 3 },
+        }),
+      ),
+    );
+    expect((await api.health()).indexer?.state).toBe("syncing");
+  });
+});

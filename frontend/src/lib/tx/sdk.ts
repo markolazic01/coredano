@@ -23,12 +23,24 @@ export interface SdkBuildersDeps {
 }
 
 export function deploymentOf(config: AppConfig): Deployment {
-  const { network, deployedAt, yieldloan, settings, principal, params } =
-    config;
+  const { network, deployedAt, yieldloan, settings, principal } = config;
+  const { maxValidityMs, ...required } = config.params;
+  const params =
+    maxValidityMs === undefined ? required : { ...required, maxValidityMs };
   return { network, deployedAt, yieldloan, settings, principal, params };
 }
 
-export function termsOf(view: OfferView): LoanTerms {
+type TermsView = Pick<
+  OfferView,
+  | "lender"
+  | "principal"
+  | "principalAmount"
+  | "repayAmount"
+  | "collateralLovelace"
+  | "durationMs"
+>;
+
+export function termsOf(view: TermsView): LoanTerms {
   return {
     lenderAddress: view.lender.address,
     lenderStake: view.lender.stake,

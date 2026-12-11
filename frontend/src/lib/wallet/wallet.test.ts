@@ -7,7 +7,7 @@ import {
   type Cip30Module,
 } from "./cip30";
 import { demoAdapters, parseDemoSeeds, type MeshWalletModule } from "./demo";
-import { lovelaceOf, pickCollateral, WalletError } from "./types";
+import { pickCollateral, WalletError } from "./types";
 
 const utxo = (lovelace: bigint, token = false): UTxO => ({
   input: { txHash: "aa", outputIndex: 0 },
@@ -64,10 +64,6 @@ describe("collateral and balance helpers", () => {
     expect(
       pickCollateral([utxo(9_000_000n, true), utxo(4_999_999n)]),
     ).toBeUndefined();
-  });
-
-  it("sums lovelace", () => {
-    expect(lovelaceOf([utxo(1n), utxo(2n, true)])).toBe(3n);
   });
 });
 
@@ -251,5 +247,72 @@ describe("Blockfrost UTxO fetcher", () => {
     await expect(
       blockfrostUtxoFetcher("http://yaci", fetchFn)("addr"),
     ).rejects.toThrow("HTTP 500");
+  });
+});
+
+describe("CIP-30 re-checks after connect (WAL-1, WAL-2, WAL-4)", () => {
+  it("check re-reads the account and the network", async () => {
+    let address = "addr_test1change";
+    let net = 0;
+    const [a] = await cip30Adapters(
+      "preprod",
+      cip30Module(
+        browserWallet({
+          getChangeAddress: () => Promise.resolve(address),
+          getNetworkId: () => Promise.resolve(net),
+        }),
+      ),
+    );
+    const w = await a?.connect();
+    expect(await w?.check?.()).toEqual({
+      address,
+      stakeAddress: "stake_test1me",
+      networkOk: true,
+    });
+    address = "addr_test1other";
+    net = 1;
+    expect(await w?.check?.()).toEqual({
+      address: "addr_test1other",
+      stakeAddress: "stake_test1me",
+      networkOk: false,
+    });
+  });
+
+  it("a wallet that stops answering is locked", async () => {
+    let fail = false;
+    const [a] = await cip30Adapters(
+      "preprod",
+      cip30Module(
+        browserWallet({
+          getNetworkId: () =>
+            fail ? Promise.reject(new Error("locked")) : Promise.resolve(0),
+        }),
+      ),
+    );
+    const w = await a?.connect();
+    fail = true;
+    await expect(w?.check?.()).rejects.toMatchObject({ code: "locked" });
+  });
+
+  it("a failure right after enable is 'locked', not a generic error", async () => {
+    const [a] = await cip30Adapters(
+      "preprod",
+      cip30Module(
+        browserWallet({
+          getRewardAddresses: () => Promise.reject(new Error("x")),
+        }),
+      ),
+    );
+    await expect(a?.connect()).rejects.toMatchObject({ code: "locked" });
+  });
+
+  it("isEnabled asks the injected CIP-30 API; false when it is missing", async () => {
+    const [a] = await cip30Adapters("preprod", cip30Module(browserWallet()));
+    expect(await a?.isEnabled?.()).toBe(false);
+    (globalThis as { cardano?: unknown }).cardano = {
+      eternl: { isEnabled: () => Promise.resolve(true) },
+    };
+    expect(await a?.isEnabled?.()).toBe(true);
+    delete (globalThis as { cardano?: unknown }).cardano;
   });
 });

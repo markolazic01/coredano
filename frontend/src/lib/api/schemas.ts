@@ -35,6 +35,8 @@ export const offerViewSchema = z.object({
   expiresAt: time.nullable(),
   loanSizePct: z.number().nullable(),
   lenderAprPct: z.number().nullable(),
+  // LC-09 (additive): open | expired | cancelled | accepted; absent on older backends
+  status: z.enum(["open", "expired", "cancelled", "accepted"]).optional(),
 });
 
 export const loanStatusSchema = z.enum([
@@ -45,7 +47,7 @@ export const loanStatusSchema = z.enum([
   "defaulted",
 ]);
 
-export const loanViewSchema = offerViewSchema.extend({
+export const loanViewSchema = offerViewSchema.omit({ status: true }).extend({
   borrowerAddress: z.string(),
   openedAt: time.nullable(),
   repayFrom: time,
@@ -67,6 +69,13 @@ export const healthSchema = z.object({
   tip: z
     .object({ slot: z.number(), time: z.union([z.string(), z.number()]) })
     .nullable(),
+  // API-1 (additive): the indexer's own state, so the app can say "catching up"
+  indexer: z
+    .object({
+      state: z.enum(["syncing", "synced", "idle", "error"]),
+      lagSlots: z.number().nullable().optional(),
+    })
+    .optional(),
 });
 
 // The deployment file (INTERFACES.md section 2); the SDK builders need all of it.
@@ -97,7 +106,11 @@ export const configSchema = z.object({
     feeFixedPpm: z.number(),
     feePerYearPpm: z.number(),
     minPrincipal: z.number(),
+    // INTERFACES.md section 2: the widest accept validity range (optional)
+    maxValidityMs: z.number().optional(),
   }),
+  // UX_SPEC.md section 3 (additive): new loans paused by the Settings admin
+  paused: z.boolean().optional(),
   // null when the backend has never fetched a price (offline first run)
   adaUsd: z.number().positive().nullable(),
 });

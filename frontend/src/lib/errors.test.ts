@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "./api/client";
-import { friendlyError } from "./errors";
+import { classifyFailure, friendlyError, SubmitOutcomeUnknown } from "./errors";
 import { WalletError } from "./wallet/types";
 
 describe("friendlyError", () => {
@@ -32,5 +32,36 @@ describe("friendlyError", () => {
     });
     expect(friendlyError(new Error("x")).detail).toBe("Error: x");
     expect(friendlyError({ a: 1 }).detail).toBe('{"a":1}');
+  });
+});
+
+describe("ERR-1: builder errors in plain words, and how a flow ended", () => {
+  it.each([
+    ["Lending needs a wallet address with a stake key", /stake key/],
+    ["UTxO Balance Insufficient", /doesn't hold enough/],
+    ["OutsideValidityIntervalUTxO", /expired/],
+  ])("%s", (raw, text) => {
+    expect(friendlyError(new Error(raw)).message).toMatch(text);
+  });
+
+  it("a timeout from the API is its own sentence", () => {
+    expect(friendlyError(new ApiError(0, "timeout", "x")).message).toMatch(
+      /not answering/,
+    );
+  });
+
+  it("classifies declined, taken, unknown and other failures", () => {
+    expect(classifyFailure(new WalletError("sign-declined", "no"))).toBe(
+      "declined",
+    );
+    expect(classifyFailure(new Error("BadInputsUTxO"))).toBe("taken");
+    expect(
+      classifyFailure(new ApiError(400, "submit_rejected", "missing input")),
+    ).toBe("taken");
+    expect(classifyFailure(new SubmitOutcomeUnknown("ab", null))).toBe(
+      "unknown",
+    );
+    expect(classifyFailure(new Error("boom"))).toBe("error");
+    expect(classifyFailure("text")).toBe("error");
   });
 });

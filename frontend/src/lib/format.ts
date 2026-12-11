@@ -1,7 +1,5 @@
 // Formatting at the edge: amounts stay bigint base units everywhere else.
 
-const LOVELACE = 1_000_000n;
-
 function groupDigits(n: bigint): string {
   return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
@@ -37,15 +35,6 @@ export function formatToken(
   return `${formatUnits(amount, decimals)} ${ticker}`;
 }
 
-export function formatUsd(value: number): string {
-  return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-/** A dash when the backend has no value yet (no price or staking yield). */
-export function formatPct(value: number | null, digits = 2): string {
-  return value === null ? "—" : `${value.toFixed(digits)}%`;
-}
-
 export function formatDate(ms: number): string {
   return new Date(ms).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -55,34 +44,10 @@ export function formatDate(ms: number): string {
   });
 }
 
-/** "30 days", "5 minutes", "2 hours": the plainest unit that divides the term. */
-export function formatTerm(ms: number): string {
-  const units: [number, string][] = [
-    [86_400_000, "day"],
-    [3_600_000, "hour"],
-    [60_000, "minute"],
-  ];
-  for (const [size, name] of units) {
-    if (ms >= size && ms % size === 0) {
-      const n = ms / size;
-      return `${String(n)} ${name}${n === 1 ? "" : "s"}`;
-    }
-  }
-  return `${String(Math.round(ms / 1000))} seconds`;
-}
-
 export function shortAddress(address: string): string {
   return address.length <= 20
     ? address
     : `${address.slice(0, 12)}…${address.slice(-6)}`;
-}
-
-export function adaToLovelace(ada: number): bigint {
-  return BigInt(Math.round(ada * 1_000_000));
-}
-
-export function lovelaceToAda(lovelace: bigint): number {
-  return Number(lovelace) / Number(LOVELACE);
 }
 
 /** Token units typed by a person ("12.5") to base units; null unless a positive amount. */
@@ -96,4 +61,63 @@ export function parseUnits(text: string, decimals: number): bigint | null {
     BigInt(m[1] ?? "0") * 10n ** BigInt(decimals) +
     BigInt(frac === "" ? "0" : frac);
   return value > 0n ? value : null;
+}
+
+/** "3 Mar" (UTC). */
+export function formatDayMonth(ms: number): string {
+  return new Date(ms).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
+/** "3–10 Mar 2027", "28 Feb – 7 Mar 2027", "28 Dec 2026 – 4 Jan 2027" (UX_SPEC.md: dates, not durations). */
+export function formatDateRange(from: number, to: number): string {
+  const a = new Date(from);
+  const b = new Date(to);
+  const sameYear = a.getUTCFullYear() === b.getUTCFullYear();
+  if (sameYear && a.getUTCMonth() === b.getUTCMonth()) {
+    if (a.getUTCDate() === b.getUTCDate()) return formatDate(to);
+    return `${String(a.getUTCDate())}–${formatDate(to)}`;
+  }
+  return sameYear
+    ? `${formatDayMonth(from)} – ${formatDate(to)}`
+    : `${formatDate(from)} – ${formatDate(to)}`;
+}
+
+/** The repay window inside a sentence: "on 9 Feb 2027", "between 3 and 10 Mar 2027", "between 28 Feb and 7 Mar 2027". */
+export function formatWindow(from: number, to: number): string {
+  const a = new Date(from);
+  const b = new Date(to);
+  const sameYear = a.getUTCFullYear() === b.getUTCFullYear();
+  const sameMonth = sameYear && a.getUTCMonth() === b.getUTCMonth();
+  if (sameMonth && a.getUTCDate() === b.getUTCDate())
+    return `on ${formatDate(to)}`;
+  if (sameMonth)
+    return `between ${String(a.getUTCDate())} and ${formatDate(to)}`;
+  return `between ${sameYear ? formatDayMonth(from) : formatDate(from)} and ${formatDate(to)}`;
+}
+
+/** Whole units with grouping, no decimals: "3,571". */
+export function formatWhole(amount: bigint, decimals: number): string {
+  return formatUnits(amount, decimals, 0);
+}
+
+/** "3 d", "5 h", "40 min": time left until `at`. */
+export function formatLeft(at: number, now: number): string {
+  const ms = Math.max(0, at - now);
+  if (ms >= 86_400_000) return `${String(Math.floor(ms / 86_400_000))} d`;
+  if (ms >= 3_600_000) return `${String(Math.floor(ms / 3_600_000))} h`;
+  return `${String(Math.max(1, Math.ceil(ms / 60_000)))} min`;
+}
+
+/** "in 12 days", "in 5 hours", "in 3 minutes". */
+export function formatIn(at: number, now: number): string {
+  const ms = Math.max(0, at - now);
+  const plural = (n: number, unit: string) =>
+    `in ${String(n)} ${unit}${n === 1 ? "" : "s"}`;
+  if (ms >= 86_400_000) return plural(Math.ceil(ms / 86_400_000), "day");
+  if (ms >= 3_600_000) return plural(Math.ceil(ms / 3_600_000), "hour");
+  return plural(Math.max(1, Math.ceil(ms / 60_000)), "minute");
 }

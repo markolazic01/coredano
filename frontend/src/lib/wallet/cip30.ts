@@ -65,19 +65,50 @@ async function connectCip30(
   } catch (e) {
     throw new WalletError("refused", `${name} did not connect.`, e);
   }
-  if ((await wallet.getNetworkId()) !== NETWORK_ID[network]) {
+  let networkId: number, stakeAddress: string | undefined, address: string;
+  try {
+    networkId = await wallet.getNetworkId();
+    [stakeAddress] = await wallet.getRewardAddresses();
+    address = await wallet.getChangeAddress();
+  } catch (e) {
+    throw new WalletError(
+      "locked",
+      `${name} did not answer. Unlock it and try again.`,
+      e,
+    );
+  }
+  if (networkId !== NETWORK_ID[network]) {
     throw new WalletError(
       "wrong-network",
       `Switch ${name} to the ${network} test network.`,
     );
   }
-  const [stakeAddress] = await wallet.getRewardAddresses();
   return {
     id,
     name,
     kind: "cip30",
-    address: await wallet.getChangeAddress(),
+    address,
     stakeAddress,
+    check: async () => {
+      try {
+        const [net, [stake], change] = await Promise.all([
+          wallet.getNetworkId(),
+          wallet.getRewardAddresses(),
+          wallet.getChangeAddress(),
+        ]);
+        return {
+          networkOk: net === NETWORK_ID[network],
+          stakeAddress: stake,
+          address: change,
+        };
+      } catch (e) {
+        throw new WalletError(
+          "locked",
+          `${name} did not answer. Unlock it and try again.`,
+          e,
+        );
+      }
+    },
     getUtxos: () => wallet.getUtxos(),
     getCollateral: async () =>
       (await wallet.getCollateral())[0] ??
@@ -89,6 +120,21 @@ async function connectCip30(
         throw signError(e);
       }
     },
+  };
+}
+
+/** CIP-30 `isEnabled`: already authorised, so a reload may reconnect without a prompt. */
+function isEnabledFor(id: string): () => Promise<boolean> {
+  return async () => {
+    const injected = (
+      globalThis as {
+        cardano?: Record<
+          string,
+          { isEnabled?: () => Promise<boolean> } | undefined
+        >;
+      }
+    ).cardano?.[id];
+    return injected?.isEnabled ? injected.isEnabled() : false;
   };
 }
 
@@ -105,5 +151,6 @@ export async function cip30Adapters(
     icon: w.icon,
     kind: "cip30",
     connect: () => connectCip30(mod, w.id, w.name, network),
+    isEnabled: isEnabledFor(w.id),
   }));
 }

@@ -120,7 +120,7 @@ All JSON. Amounts are decimal strings in base units, for example `"494000000"`. 
 | Method and path | Response |
 |---|---|
 | `GET /api/health` | `{ ok, network, tip: { slot, time }, indexer: IndexerReport }` (`ok` is true only while `indexer.state` is `synced`) |
-| `GET /api/config` | the deployment file, plus `{ adaUsd, adaUsdAt }` (`adaUsdAt`: when that price was fetched, null with it) |
+| `GET /api/config` | the deployment file, plus `{ adaUsd, adaUsdAt, paused? }` (`adaUsdAt`: when that price was fetched, null with it; `paused` optional: true while new loans are paused) |
 | `GET /api/offers?minLoanSize=&term=&lender=` | `{ offers: OfferView[], syncing }` (`lender=<bech32>`: that lender's own offers, expired ones included; `minLoanSize` with no ADA price yet: 503 `price_unavailable`) |
 | `GET /api/loans?address=` | `{ asBorrower: LoanView[], asLender: LoanView[], syncing }` (address is bech32; it matches the payment or stake credential) |
 | `GET /api/positions/:name` | `OfferView` or `LoanView`, plus `events: Event[]` |
@@ -130,7 +130,7 @@ All JSON. Amounts are decimal strings in base units, for example `"494000000"`. 
 | `GET /api/rewards?stake=` | `{ totalLovelace, perEpoch: [{ epoch, lovelace }] }` (rewards paid to a lender's stake credential) |
 | `POST /api/faucet` `{ address }` | `{ txHash }` (rate-limited per address; devnet and preprod only). A failure refunds the quota: 503 `faucet_unavailable` (no deployer key), 503 `faucet_empty`, 503 `chain_unavailable`, 504 `faucet_timeout` (sent, not confirmed in time), else 502 `faucet_failed` |
 | `POST /api/submit` `{ cbor }` | `{ txHash }` (relays a signed transaction to the chain). 400 `submit_rejected`: the ledger refused it. 503 `chain_busy` (provider 429) or `chain_unavailable` (provider 401-404). 502 `submit_failed`: outcome unknown (network, timeout, unreadable answer); check the tx before signing again |
-| `GET /api/chain/*` | keyless, allowlisted Blockfrost-compatible proxy for the browser's transaction builder (UTxOs, parameters, genesis, scripts); 503 `chain_unavailable` when the indexer is unreachable, 504 `chain_timeout` when it does not answer in time |
+| `GET /api/chain/*` | keyless, allowlisted Blockfrost-compatible proxy for the browser's transaction builder (UTxOs, parameters, genesis, scripts, and `txs/{hash}`: 200 once a transaction is on chain, 404 before; the frontend polls it after submit, SUB-3); 503 `chain_unavailable` when the indexer is unreachable, 504 `chain_timeout` when it does not answer in time |
 
 ```ts
 OfferView = { name, utxo, lender: { address, stake }, principal, principalAmount, repayAmount, collateralLovelace,
