@@ -19,6 +19,27 @@ describe("loadDeployment", () => {
     expect(loadDeployment(join(fixtures, "nope.json"))).toBeNull();
   });
 
+  it("keeps maxValidityMs, which the frontend needs to tell when an offer can still be filled", () => {
+    const dir = mkdtempSync(join(tmpdir(), "yl-"));
+    const path = join(dir, "devnet.json");
+    const withValidity = {
+      ...deployment,
+      params: { ...deployment.params, maxValidityMs: 600_000 },
+    };
+    writeFileSync(path, JSON.stringify(withValidity));
+    expect(loadDeployment(path)?.params.maxValidityMs).toBe(600_000);
+  });
+
+  it("rejects a non-positive maxValidityMs", () => {
+    const dir = mkdtempSync(join(tmpdir(), "yl-"));
+    const path = join(dir, "devnet.json");
+    writeFileSync(
+      path,
+      JSON.stringify({ ...deployment, params: { ...deployment.params, maxValidityMs: 0 } }),
+    );
+    expect(() => loadDeployment(path)).toThrow(/invalid deployment/);
+  });
+
   it("rejects a malformed file", () => {
     const dir = mkdtempSync(join(tmpdir(), "yl-"));
     const path = join(dir, "devnet.json");

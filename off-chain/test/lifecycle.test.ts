@@ -113,7 +113,7 @@ describe.skipIf(!devnetUp)(
         principalAmount: 100n * USDC,
         repayAmount: 101n * USDC,
         collateralLovelace: 300n * ADA,
-        durationMs: 60_000,
+        durationMs: 120_000,
       };
       const create = await buildCreateOfferTx(ctx, {
         ...(await walletInput(lender)),
@@ -220,7 +220,7 @@ describe.skipIf(!devnetUp)(
           principalAmount: 50n * USDC,
           repayAmount: 50n * USDC,
           collateralLovelace: 100n * ADA,
-          durationMs: 60_000,
+          durationMs: 120_000,
         },
         expiresAt: Date.now() + 3_600_000,
       });

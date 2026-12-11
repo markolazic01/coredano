@@ -32,8 +32,8 @@ const DAY = 24 * 60 * MINUTE;
 const ADA = 1_000_000n;
 const USDC = 1_000_000n;
 
-/** Terms on offer, matching the devnet term picker (frontend `termOptions`). */
-const TERMS_MS = [2 * MINUTE, 5 * MINUTE, 30 * MINUTE, 30 * DAY];
+/** Terms on offer: the devnet's minute-long demo terms, then 1 and 12 months. */
+const TERMS_MS = [2 * MINUTE, 5 * MINUTE, 30 * MINUTE, 30 * DAY, 365 * DAY];
 const COLLATERAL_ADA = 2_000n;
 /** A small pure-ADA UTxO kept apart as script collateral. */
 const COLLATERAL_UTXO_ADA = 20n;

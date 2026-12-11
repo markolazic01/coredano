@@ -36,6 +36,8 @@ export const deploymentSchema = z.object({
     feeFixedPpm: z.number().int(),
     feePerYearPpm: z.number().int(),
     minPrincipal: z.number().int(),
+    /** Widest accept validity range: an offer can be filled while now + maxValidityMs <= expiresAt. */
+    maxValidityMs: z.number().int().positive().optional(),
   }),
 });
 

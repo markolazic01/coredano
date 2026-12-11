@@ -51,6 +51,8 @@ export interface DeploymentParams {
   feeFixedPpm: number;
   feePerYearPpm: number;
   minPrincipal: number;
+  /** Widest accept validity range. An offer can be filled only while `now + maxValidityMs <= expiresAt`. */
+  maxValidityMs?: number;
 }
 
 export interface Deployment {

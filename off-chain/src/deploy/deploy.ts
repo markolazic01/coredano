@@ -42,13 +42,17 @@ import {
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-/** The Settings values per network. Devnet allows loans of a few minutes. */
-const SETTINGS: Record<
+/**
+ * The Settings values per network. Devnet allows loans of a few minutes.
+ * Preprod terms run from 14 days (the 7-day repay window always opens after
+ * the loan does) up to 12 months.
+ */
+export const SETTINGS: Record<
   Network,
   DeploymentParams & { maxValidityMs: number; applyDelayMs: number }
 > = {
   devnet: {
-    minDurationMs: 60_000,
+    minDurationMs: 2 * 60_000,
     maxDurationMs: 365 * DAY,
     repayWindowMs: 60_000,
     graceMs: 60_000,
@@ -59,8 +63,8 @@ const SETTINGS: Record<
     applyDelayMs: 60_000,
   },
   preprod: {
-    minDurationMs: HOUR,
-    maxDurationMs: 90 * DAY,
+    minDurationMs: 14 * DAY,
+    maxDurationMs: 365 * DAY,
     repayWindowMs: 7 * DAY,
     graceMs: 3 * DAY,
     feeFixedPpm: 0,
@@ -254,7 +258,7 @@ export async function deploy(network: Network, options: DeployOptions = {}): Pro
     yieldloan,
     settings,
     principal,
-    params,
+    params: { ...params, maxValidityMs },
   };
   if (options.write ?? true) {
     mkdirSync(resolve(ROOT_DIR, "deployments"), { recursive: true });
