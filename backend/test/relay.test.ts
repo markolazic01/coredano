@@ -109,6 +109,47 @@ describe("POST /api/faucet", () => {
   });
 });
 
+describe("POST /api/faucet under load", () => {
+  it("runs one faucet transaction at a time, so two never spend the same deployer UTxO", async () => {
+    let inFlight = 0;
+    let most = 0;
+    const faucet: Faucet = async () => {
+      inFlight++;
+      most = Math.max(most, inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight--;
+      return h("fa", 32);
+    };
+    const { app } = makeApp({ faucet });
+    const results = await Promise.all(
+      ["01", "02", "03"].map((b) =>
+        call(app, "/api/faucet", post({ address: baseAddress(b, "22") })),
+      ),
+    );
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect(most).toBe(1);
+  });
+
+  it("keeps going after a failed faucet transaction", async () => {
+    let n = 0;
+    const faucet: Faucet = () =>
+      n++ === 0 ? Promise.reject(new Error("bad input")) : Promise.resolve(h("fa", 32));
+    const { app } = makeApp({ faucet });
+    expect((await call(app, "/api/faucet", post({ address: BORROWER }))).status).toBe(502);
+    expect((await call(app, "/api/faucet", post({ address: LENDER }))).status).toBe(200);
+  });
+
+  it("gives the rate-limit slot back when the faucet fails", async () => {
+    let n = 0;
+    const faucet: Faucet = () =>
+      n++ === 0 ? Promise.reject(new Error("bad input")) : Promise.resolve(h("fa", 32));
+    const { app } = makeApp({ faucet });
+    expect((await call(app, "/api/faucet", post({ address: BORROWER }))).status).toBe(502);
+    expect((await call(app, "/api/faucet", post({ address: BORROWER }))).status).toBe(200);
+    expect((await call(app, "/api/faucet", post({ address: BORROWER }))).status).toBe(200);
+  });
+});
+
 describe("POST /api/submit", () => {
   it("relays a signed transaction", async () => {
     const seen: string[] = [];

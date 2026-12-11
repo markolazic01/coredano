@@ -51,6 +51,14 @@ export function relayRoutes(app: Hono, deps: RelayRoutesDeps): void {
   const faucetPerIp = new RateLimiter(10, HOUR, deps.now);
   const faucetPerAddress = new RateLimiter(2, HOUR, deps.now);
   const submitPerIp = new RateLimiter(30, 60_000, deps.now);
+  // One deployer wallet: concurrent builds would pick the same UTxOs and one would be
+  // rejected. The SDK faucet waits for confirmation, so the next build sees fresh UTxOs.
+  let faucetQueue: Promise<unknown> = Promise.resolve();
+  const oneAtATime = <T>(task: () => Promise<T>): Promise<T> => {
+    const run = faucetQueue.then(task, task);
+    faucetQueue = run.catch(() => undefined);
+    return run;
+  };
 
   app.post("/api/faucet", async (c) => {
     const { address } = parseInput(faucetBody, await jsonBody(c));
@@ -75,11 +83,14 @@ export function relayRoutes(app: Hono, deps: RelayRoutesDeps): void {
     const amounts =
       deps.network === "devnet" ? { usdc, lovelace: FAUCET_DEVNET_LOVELACE } : { usdc };
     try {
-      const txHash = await deps.faucet(deps.deployment, address, amounts);
+      const { faucet, deployment } = deps;
+      const txHash = await oneAtATime(() => faucet(deployment, address, amounts));
       deps.logger.info({ txHash }, "faucet sent");
       return c.json({ txHash });
     } catch (err) {
       deps.logger.warn({ err: (err as Error).message }, "faucet failed");
+      faucetPerIp.refund(ip);
+      faucetPerAddress.refund(address);
       throw new ApiError(502, "faucet_failed", "the faucet transaction failed");
     }
   });

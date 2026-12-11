@@ -29,6 +29,11 @@ export class RateLimiter {
     return (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs).length < this.limit;
   }
 
+  /** Gives back the key's latest hit, for a request that failed on our side. */
+  refund(key: string): void {
+    this.hits.get(key)?.pop();
+  }
+
   private prune(now: number): void {
     for (const [key, times] of this.hits) {
       if (times.every((t) => now - t >= this.windowMs)) this.hits.delete(key);
