@@ -1,0 +1,67 @@
+export interface Block {
+  height: number;
+  hash: string;
+  slot: number;
+  /** POSIX ms. */
+  time: number;
+}
+
+export interface UtxoRef {
+  txHash: string;
+  outputIndex: number;
+}
+
+/** Where and when a transaction landed. */
+export interface TxPoint {
+  txHash: string;
+  slot: number;
+  time: number;
+}
+
+/** The MeshJS `UTxO` shape, which the SDK's `decodePosition` takes. */
+export interface ChainUtxo {
+  input: UtxoRef;
+  output: {
+    address: string;
+    amount: { unit: string; quantity: string }[];
+    dataHash?: string;
+    plutusData?: string;
+    scriptHash?: string;
+  };
+}
+
+export interface EpochStake {
+  epoch: number;
+  rewards: bigint;
+  activeStake: bigint;
+}
+
+export interface EpochReward {
+  epoch: number;
+  lovelace: bigint;
+}
+
+/** Every chain read the backend makes. Tests substitute recorded fixtures. */
+export interface ChainReader {
+  tip(): Promise<Block>;
+  blockAt(height: number): Promise<Block | null>;
+  /** Every UTxO whose payment credential is the script, whatever its stake part. */
+  scriptUtxos(scriptHash: string): Promise<ChainUtxo[]>;
+  txPoint(txHash: string): Promise<TxPoint>;
+  /** The transaction that spent `ref`, or null if unknown. */
+  spentBy(ref: UtxoRef, scriptHash: string): Promise<TxPoint | null>;
+  /** Network-wide rewards and active stake for the last `epochs` epochs. */
+  epochStakes(epochs: number): Promise<EpochStake[]>;
+  accountRewards(stakeAddress: string): Promise<EpochReward[]>;
+  submitTx(cborHex: string): Promise<string>;
+}
+
+export class ChainError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ChainError";
+  }
+}

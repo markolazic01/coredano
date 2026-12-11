@@ -4,3 +4,4 @@ node_modules
 .cache
 package-lock.json
 test/fixtures/*.json
+test/fixtures/sdk-dist
