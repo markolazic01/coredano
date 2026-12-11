@@ -21,3 +21,9 @@ Append one entry per ticket: id, done or blocked, the tail of `just check`, inte
   - `expiresAt` is `null` on a loan whose offer the indexer never saw. `openedAt` = `defaultFrom - graceMs - durationMs` (spec, Time).
   - `rewardsEarnedLovelace` is an estimate: network APY × collateral × time locked. Real per-credential rewards are `GET /api/rewards`.
   - `GET /api/health` `tip` is `null` before the first sync. Routes needing the deployment answer 503 `not_deployed` without one.
+
+## C4: done
+- `just check`: 94 tests pass, lines 99.6%, 0 vulnerabilities; semgrep clean.
+- Price: CoinGecko `market_chart`, 5 min in memory, saved to `BACKEND_DATA_DIR/ada-price-<days>d.json`; offline falls back to the saved copy, else 503 `price_unavailable`. `days` 1..365.
+- Staking yield: sums `/pools/{id}/history` rewards and active stake per epoch (one call per pool, hourly, kept in SQLite). `epochs` 1..30. Yaci may not serve pool history; then points are empty and `lenderAprPct` is null.
+- `GET /api/rewards?stake=` accepts a reward address, a base address or a 28-byte hex hash. Only credentials that appear as a lender stake are tracked (refreshed every 5 min); others return zero.
