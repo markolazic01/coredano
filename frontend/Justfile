@@ -1,0 +1,30 @@
+# Frontend (Vite, React). Gate steps: docs/stage1/QUALITY.md.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm ci --no-fund --no-audit --loglevel=error; fi
+
+# Production bundle into dist/; Vite prints each chunk's size.
+build: _install
+    npm run --silent build
+
+test: _install
+    npx vitest run
+
+# Dev server against the backend at VITE_BACKEND_URL.
+dev: _install
+    npx vite
+
+# Dev server with the API mocked in the browser (MSW), no backend needed.
+dev-mock: _install
+    VITE_API_MOCKS=true npx vite
+
+check:
+    npm ci --no-fund --no-audit --loglevel=error
+    npx prettier --check .
+    npx eslint . --max-warnings 0
+    npx tsc --noEmit
+    npx vitest run --coverage
+    npm audit --omit=dev --audit-level=high
+
+clean:
+    rm -rf node_modules dist coverage
