@@ -20,3 +20,5 @@ Each fix has a test that failed before it.
 Interface notes (proposed for INTERFACES.md section 4):
 - `GET /api/offers` takes an optional `lender=<bech32>` (own offers, expired ones included).
 - The INDEXER_URL row says: "blank on preprod with BLOCKFROST_PROJECT_ID means Blockfrost preprod".
+
+Gate: root `just check` passes (`no leaks found`, semgrep clean, `✓ check passed`). On a fresh `just demo`, `just e2e` passed 9 of 9 in 5.2 min. The demo is left running at http://localhost:5173.
