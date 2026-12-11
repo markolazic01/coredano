@@ -143,6 +143,11 @@ export class Indexer {
         { txHash: row.txHash, outputIndex: row.outputIndex },
         this.deps.deployment.yieldloan.scriptHash,
       );
+      if (spent === null && ambiguousWithoutSpender(row, tip.time)) {
+        // Repaid or claimed is decided by the spender's time; retry on a later sync.
+        this.deps.logger.debug({ name: row.name }, "spender not found yet");
+        continue;
+      }
       const at = spent ?? { txHash: "", slot: tip.slot, time: tip.time };
       const closedAs = closingKind(row, at.time);
       changes.push(() => {
@@ -161,6 +166,11 @@ export class Indexer {
  * spec/yieldloan.md, Repay and Claim default: a repay must end before `default_from` and a claim
  * must start at or after it, so the spending block's time tells them apart.
  */
+/** Before default_from only a repay can spend a loan, so the tip's time is enough. */
+function ambiguousWithoutSpender(row: PositionRow, tipTime: number): boolean {
+  return row.kind === "active" && row.defaultFrom !== null && tipTime >= row.defaultFrom;
+}
+
 export function closingKind(row: PositionRow, spentAt: number): ClosedAs {
   if (row.kind === "offer") return "cancelled";
   return row.defaultFrom !== null && spentAt >= row.defaultFrom ? "claimed" : "repaid";

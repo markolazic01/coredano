@@ -93,6 +93,32 @@ describe("indexer lifecycle", () => {
   });
 });
 
+describe("indexer with an unknown spender", () => {
+  beforeEach(async () => {
+    chain.put(active(N1, ref("d1"), { repayFrom: T0, defaultFrom: T0 + 9000 }));
+    await indexer.syncOnce();
+    chain.addBlock("b1", T0 + 5000);
+    chain.utxos.clear();
+  });
+
+  it("closes a loan as repaid when the tip is still before default_from", async () => {
+    await indexer.syncOnce();
+    expect(store.getPosition(N1)?.closedAs).toBe("repaid");
+  });
+
+  it("waits for the spender once default_from has passed, rather than guess a claim", async () => {
+    chain.addBlock("b2", T0 + 9000);
+    await indexer.syncOnce();
+    expect(store.getPosition(N1)?.closedAs).toBeNull();
+
+    // Repaid at T0 + 5000, seen only now: the spender's time decides.
+    chain.spent.set(`${h("d1", 32)}#0`, { txHash: h("e1", 32), slot: 10, time: T0 + 5000 });
+    chain.addBlock("b3", T0 + 10_000);
+    await indexer.syncOnce();
+    expect(store.getPosition(N1)).toMatchObject({ closedAs: "repaid", closedAt: T0 + 5000 });
+  });
+});
+
 describe("indexer defensive decoding", () => {
   it("skips and counts UTxOs that do not decode", async () => {
     chain.put(offer(N1, ref("c1")));
