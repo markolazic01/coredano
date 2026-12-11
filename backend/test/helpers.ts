@@ -1,5 +1,6 @@
 import { createApp, type AppDeps } from "../src/app.js";
 import { createLogger } from "../src/logger.js";
+import { PriceService } from "../src/market/price.js";
 import { Store } from "../src/store.js";
 import { deployment } from "./fakes.js";
 
@@ -16,6 +17,11 @@ export function makeApp(overrides: Partial<AppDeps> = {}) {
     now: () => NOW,
     adaUsd: () => 0.5,
     stakingApyPct: () => 2.5,
+    price: new PriceService({
+      fetch: () => Promise.reject(new Error("offline")),
+      cacheDir: "/nonexistent/yieldloan-test",
+      logger: createLogger("silent"),
+    }),
     ...overrides,
   };
   return { app: createApp(deps), store };

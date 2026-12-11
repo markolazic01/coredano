@@ -6,7 +6,10 @@ import { createBlockfrostChain } from "./chain/blockfrost.js";
 import { loadConfig } from "./config.js";
 import { loadDeployment } from "./deployment.js";
 import { Indexer } from "./indexer.js";
+import { every } from "./jobs.js";
 import { createLogger } from "./logger.js";
+import { PriceService } from "./market/price.js";
+import { latestApyPct, refreshLenderRewards, refreshStakingYield } from "./market/staking.js";
 import { loadSdk } from "./sdk.js";
 import { Store } from "./store.js";
 
@@ -38,6 +41,15 @@ if (chain && deployment && sdk.decodePosition) {
   );
 }
 
+const MINUTE = 60_000;
+const price = new PriceService({ fetch, cacheDir: dataDir, logger });
+price.warm([1, 180]);
+every("ada-price", 5 * MINUTE, () => price.history(1), logger);
+if (chain) {
+  every("staking-yield", 60 * MINUTE, () => refreshStakingYield(chain, store), logger);
+  every("lender-rewards", 5 * MINUTE, () => refreshLenderRewards(chain, store), logger);
+}
+
 const app = createApp({
   network: config.network,
   frontendOrigin: config.frontendOrigin,
@@ -45,8 +57,9 @@ const app = createApp({
   store,
   deployment,
   now: () => Date.now(),
-  adaUsd: () => null,
-  stakingApyPct: () => null,
+  price,
+  adaUsd: () => price.latest(),
+  stakingApyPct: () => latestApyPct(store),
 });
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {
