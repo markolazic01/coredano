@@ -153,7 +153,7 @@ describe("at-risk price and crash test", () => {
 
 describe("borrow quote", () => {
   it("gives the offer's amounts, the repay date and the cost", () => {
-    const q = borrowQuote(offer(), 2.08, 1_000);
+    const q = borrowQuote({ ...offer(), loanSizePct: 40 }, 2.08, 1_000);
     expect(q.youGet).toBe(496_000_000n);
     expect(q.youRepay).toBe(496_000_000n);
     expect(q.repayBy).toBe(1_000 + 30 * DAY);

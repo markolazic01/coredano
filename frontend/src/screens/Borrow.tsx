@@ -5,8 +5,8 @@ import { useApi } from "../app/useApi";
 import { useConfig, useStakingApy } from "../app/useMarket";
 import { LineChart } from "../components/charts/LineChart";
 import { protocolFee } from "../lib/tx/summary";
-import { Load, LoanSizePicker, Rows } from "../components/ui";
-import type { AppConfig } from "../lib/api/schemas";
+import { Load, LoanSizePicker, Rows, WithPrice } from "../components/ui";
+import type { PricedConfig } from "../lib/api/schemas";
 import {
   adaToLovelace,
   formatAda,
@@ -29,12 +29,16 @@ export default function Borrow() {
   return (
     <>
       <h1>Borrow</h1>
-      <Load value={config}>{(c) => <BorrowForm config={c} />}</Load>
+      <Load value={config}>
+        {(c) => (
+          <WithPrice config={c}>{(p) => <BorrowForm config={p} />}</WithPrice>
+        )}
+      </Load>
     </>
   );
 }
 
-function BorrowForm({ config }: { config: AppConfig }) {
+function BorrowForm({ config }: { config: PricedConfig }) {
   const { env, now } = useDeps();
   const startTx = useStartTx();
   const { apy } = useStakingApy();

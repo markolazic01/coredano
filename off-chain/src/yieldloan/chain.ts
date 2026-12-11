@@ -1,6 +1,12 @@
 // Chain reads the builders need: the network's slot clock, the Settings UTxO
 // and a position's UTxO. All through the injected fetcher.
-import { customNetwork, type IFetcher, type NetworkInput, type UTxO } from "@meshsdk/core";
+import {
+  customNetwork,
+  YaciProvider,
+  type IFetcher,
+  type NetworkInput,
+  type UTxO,
+} from "@meshsdk/core";
 
 import { parseDatum, YieldLoanError } from "./data.js";
 import { decodeSettingsDatum, type ProtocolSettings } from "./datum.js";
@@ -9,6 +15,15 @@ import type { Network, Position, UtxoRef, YieldLoanContext } from "./types.js";
 
 const record = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+
+/**
+ * A fetcher over any Blockfrost-compatible base URL with no key in it, such as the backend's
+ * `/api/chain` proxy. YaciProvider states no network, so a builder for any network accepts it;
+ * Mesh's BlockfrostProvider claims mainnet for a bare URL.
+ */
+export function chainFetcher(baseUrl: string): IFetcher {
+  return new YaciProvider(`${baseUrl.replace(/\/+$/, "")}/`);
+}
 
 /** A devnet restarts with a new genesis, so its clock is read from the chain. */
 async function devnetConfig(fetcher: IFetcher): Promise<NetworkInput> {

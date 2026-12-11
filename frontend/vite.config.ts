@@ -6,6 +6,17 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   envDir: "..",
+  // The SDK is linked from ../off-chain; let the dev server read it.
+  server: { fs: { allow: [".", "../off-chain"] } },
+  // Same versions in both trees: load Mesh once, not once per tree.
+  resolve: {
+    dedupe: [
+      "@meshsdk/common",
+      "@meshsdk/core-cst",
+      "@meshsdk/transaction",
+      "@meshsdk/wallet",
+    ],
+  },
   build: { reportCompressedSize: true },
   test: {
     environment: "jsdom",

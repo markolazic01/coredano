@@ -34,9 +34,10 @@ export const offerViewSchema = z.object({
   repayAmount: amount,
   collateralLovelace: amount,
   durationMs: z.number().int().positive(),
-  expiresAt: time,
-  loanSizePct: z.number(),
-  lenderAprPct: z.number(),
+  // null until the indexer has seen the offer, or the backend knows a price / staking yield
+  expiresAt: time.nullable(),
+  loanSizePct: z.number().nullable(),
+  lenderAprPct: z.number().nullable(),
 });
 
 export const loanStatusSchema = z.enum([
@@ -49,7 +50,7 @@ export const loanStatusSchema = z.enum([
 
 export const loanViewSchema = offerViewSchema.extend({
   borrowerAddress: z.string(),
-  openedAt: time,
+  openedAt: time.nullable(),
   repayFrom: time,
   defaultFrom: time,
   status: loanStatusSchema,
@@ -65,13 +66,26 @@ export const eventSchema = z.object({
 export const healthSchema = z.object({
   ok: z.literal(true),
   network: z.enum(["devnet", "preprod"]),
-  tip: z.object({ slot: z.number(), time: z.union([z.string(), z.number()]) }),
+  // null before the indexer's first sync
+  tip: z
+    .object({ slot: z.number(), time: z.union([z.string(), z.number()]) })
+    .nullable(),
 });
 
-// Only the parts of the deployment file the app reads.
+// The deployment file (INTERFACES.md section 2); the SDK builders need all of it.
 export const configSchema = z.object({
   network: z.enum(["devnet", "preprod"]),
-  yieldloan: z.object({ address: z.string() }),
+  deployedAt: z.string(),
+  yieldloan: z.object({
+    scriptHash: z.string(),
+    address: z.string(),
+    referenceScript: utxoRef,
+  }),
+  settings: z.object({
+    policyId: z.string(),
+    tokenName: z.string(),
+    utxo: utxoRef,
+  }),
   principal: z.object({
     policyId: z.string(),
     assetName: z.string(),
@@ -87,7 +101,8 @@ export const configSchema = z.object({
     feePerYearPpm: z.number(),
     minPrincipal: z.number(),
   }),
-  adaUsd: z.number().positive(),
+  // null when the backend has never fetched a price (offline first run)
+  adaUsd: z.number().positive().nullable(),
 });
 
 export const offersSchema = z.object({ offers: z.array(offerViewSchema) });
@@ -129,6 +144,8 @@ export type LoanView = z.output<typeof loanViewSchema>;
 export type LoanStatus = z.output<typeof loanStatusSchema>;
 export type PositionView = z.output<typeof positionSchema>;
 export type AppConfig = z.output<typeof configSchema>;
+/** A config with a known ADA price; the borrow and lend forms need one. */
+export type PricedConfig = AppConfig & { adaUsd: number };
 export type Stats = z.output<typeof statsSchema>;
 export type PricePoint = z.output<typeof adaPriceSchema>["points"][number];
 export type YieldPoint = z.output<typeof stakingYieldSchema>["points"][number];

@@ -43,7 +43,7 @@ describe("api client against the mocks", () => {
     expect(offers.length).toBeGreaterThan(0);
     expect(
       offers.every(
-        (o) => o.loanSizePct >= 50 && o.durationMs === 30 * 86_400_000,
+        (o) => (o.loanSizePct ?? 0) >= 50 && o.durationMs === 30 * 86_400_000,
       ),
     ).toBe(true);
   });

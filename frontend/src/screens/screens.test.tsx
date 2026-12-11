@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { offersFixture } from "../lib/api/mocks/fixtures";
+import { configFixture, offersFixture } from "../lib/api/mocks/fixtures";
 import { server, setupMockServer, TEST_API } from "../test/msw";
 import { fakeWallet, renderApp } from "../test/render";
 
@@ -35,6 +35,23 @@ describe("How it works", () => {
       await screen.findByText(/last 10 epochs \(2\.\d\d% a year\)/),
     ).toBeInTheDocument();
   });
+});
+
+describe("without an ADA price", () => {
+  it.each(["/borrow", "/lend"])(
+    "%s says the price is not there yet",
+    async (path) => {
+      server.use(
+        http.get(`${TEST_API}/api/config`, () =>
+          HttpResponse.json({ ...configFixture, adaUsd: null }),
+        ),
+      );
+      renderApp(path);
+      expect(
+        await screen.findByText(/The ADA price is not available yet/),
+      ).toBeInTheDocument();
+    },
+  );
 });
 
 describe("Borrow", () => {

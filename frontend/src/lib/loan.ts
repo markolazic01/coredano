@@ -121,8 +121,11 @@ export function rewardsGivenUp(
   );
 }
 
+/** An offer whose loan size is known, which needs a price. */
+export type PricedOffer = OfferView & { loanSizePct: number };
+
 export interface BorrowQuote {
-  offer: OfferView;
+  offer: PricedOffer;
   youLock: bigint;
   youGet: bigint;
   youRepay: bigint;
@@ -132,7 +135,7 @@ export interface BorrowQuote {
 }
 
 export function borrowQuote(
-  offer: OfferView,
+  offer: PricedOffer,
   stakingApyPct: number,
   now: number,
 ): BorrowQuote {
@@ -162,13 +165,14 @@ const abs = (n: bigint) => (n < 0n ? -n : n);
 export function pickOffer(
   offers: OfferView[],
   want: { collateralLovelace: bigint; loanSizePct: number; durationMs: number },
-): OfferView | undefined {
+): PricedOffer | undefined {
   const fits = offers.filter(
-    (o) =>
+    (o): o is PricedOffer =>
+      o.loanSizePct !== null &&
       Math.abs(o.loanSizePct - want.loanSizePct) <= 5 &&
       o.durationMs === want.durationMs,
   );
-  return fits.reduce<OfferView | undefined>((best, o) => {
+  return fits.reduce<PricedOffer | undefined>((best, o) => {
     if (!best) return o;
     const d = abs(o.collateralLovelace - want.collateralLovelace);
     const bestD = abs(best.collateralLovelace - want.collateralLovelace);
@@ -196,7 +200,9 @@ export function offeredBySize(
   return LOAN_SIZES.map((size) => ({
     loanSizePct: size,
     principal: offers
-      .filter((o) => nearestSize(o.loanSizePct) === size)
+      .filter(
+        (o) => o.loanSizePct !== null && nearestSize(o.loanSizePct) === size,
+      )
       .reduce((sum, o) => sum + o.principalAmount, 0n),
   }));
 }

@@ -41,8 +41,9 @@ export function formatUsd(value: number): string {
   return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export function formatPct(value: number, digits = 2): string {
-  return `${value.toFixed(digits)}%`;
+/** A dash when the backend has no value yet (no price or staking yield). */
+export function formatPct(value: number | null, digits = 2): string {
+  return value === null ? "—" : `${value.toFixed(digits)}%`;
 }
 
 export function formatDate(ms: number): string {

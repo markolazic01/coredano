@@ -1,6 +1,5 @@
 // The SDK's transaction builders (INTERFACES.md section 3), as the app sees them.
-// Injected: mocks until integration (E1), then an adapter over the real SDK
-// that maps these views to its `Position` and `YieldLoanContext`.
+// Injected: `sdkTxBuilders` (./sdk.ts) at runtime, `mockTxBuilders` in tests.
 import type { UTxO } from "@meshsdk/common";
 import type { LoanView, OfferView } from "../api/schemas";
 

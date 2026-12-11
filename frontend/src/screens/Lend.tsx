@@ -6,8 +6,8 @@ import { useConfig, useStakingApy } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
 import { BarChart } from "../components/charts/BarChart";
 import { LoansTable } from "../components/LoansTable";
-import { Load, LoanSizePicker, Rows } from "../components/ui";
-import type { AppConfig } from "../lib/api/schemas";
+import { Load, LoanSizePicker, Rows, WithPrice } from "../components/ui";
+import type { AppConfig, PricedConfig } from "../lib/api/schemas";
 import {
   formatAda,
   formatPct,
@@ -30,12 +30,16 @@ export default function Lend() {
   return (
     <>
       <h1>Lend</h1>
-      <Load value={config}>{(c) => <LendForm config={c} />}</Load>
+      <Load value={config}>
+        {(c) => (
+          <WithPrice config={c}>{(p) => <LendForm config={p} />}</WithPrice>
+        )}
+      </Load>
     </>
   );
 }
 
-function LendForm({ config }: { config: AppConfig }) {
+function LendForm({ config }: { config: PricedConfig }) {
   const { env, now } = useDeps();
   const { wallet } = useWallet();
   const startTx = useStartTx();

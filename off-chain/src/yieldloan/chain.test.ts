@@ -1,7 +1,7 @@
 import { slotAt, timeAt } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { horizonOf, networkOf, PREPROD_HORIZON_MS } from "./chain.js";
+import { chainFetcher, horizonOf, networkOf, PREPROD_HORIZON_MS } from "./chain.js";
 import { fakeFetcher, testDeployment } from "./test/chain.js";
 import type { YieldLoanContext } from "./types.js";
 
@@ -43,5 +43,13 @@ describe("horizonOf", () => {
 
   it("fails when the devnet's genesis has no security parameter", async () => {
     await expect(horizonOf(ctx(() => Promise.resolve({})))).rejects.toThrow("security parameter");
+  });
+});
+
+describe("chainFetcher", () => {
+  it("states no network, so a devnet or preprod builder accepts it", () => {
+    const fetcher = chainFetcher("http://localhost:8787/api/chain/");
+    expect("network" in fetcher).toBe(false);
+    expect(typeof fetcher.fetchUTxOs).toBe("function");
   });
 });

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Loadable } from "../app/useApi";
+import type { AppConfig, PricedConfig } from "../lib/api/schemas";
 import { LOAN_SIZES } from "../lib/loan";
 import { ErrorMessage } from "./ErrorMessage";
 
@@ -70,4 +71,23 @@ export function Rows({ rows }: { rows: [string, ReactNode][] }) {
       ))}
     </dl>
   );
+}
+
+/** Renders `children` only once the backend knows an ADA price. */
+export function WithPrice({
+  config,
+  children,
+}: {
+  config: AppConfig;
+  children: (config: PricedConfig) => ReactNode;
+}) {
+  const { adaUsd } = config;
+  if (adaUsd === null) {
+    return (
+      <p className="muted" role="status">
+        The ADA price is not available yet. Try again in a minute.
+      </p>
+    );
+  }
+  return children({ ...config, adaUsd });
 }
