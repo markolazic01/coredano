@@ -17,6 +17,9 @@ import type { AssetId, Credential } from "./types.js";
 
 export class DataError extends Error {}
 
+/** A transaction the SDK refuses to build, with the reason in plain words. */
+export class YieldLoanError extends Error {}
+
 export type PlutusJson =
   | { constructor: bigint | number; fields: PlutusJson[] }
   | { bytes: string }
