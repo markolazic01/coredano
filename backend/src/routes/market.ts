@@ -21,9 +21,9 @@ const rewardsQuery = z.object({ stake: z.string().min(1).max(200) });
 /** A stake credential hash from a bech32 address (reward or base) or a bare 28-byte hex hash. */
 function stakeHash(stake: string): string {
   if (/^[0-9a-f]{56}$/.test(stake)) return stake;
-  const hash = parseAddress(stake)?.stake?.hash;
-  if (hash === undefined) throw new ApiError(400, "bad_request", "stake: not a stake credential");
-  return hash;
+  const credential = parseAddress(stake)?.stake;
+  if (!credential) throw new ApiError(400, "bad_request", "stake: not a stake credential");
+  return credential.hash;
 }
 
 export function marketRoutes(app: Hono, deps: MarketRoutesDeps): void {
