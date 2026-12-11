@@ -88,7 +88,7 @@ describe("POST /api/faucet", () => {
 
   it("answers 503 without a deployment or a faucet", async () => {
     const noDeploy = await call(
-      makeApp({ deployment: null }).app,
+      makeApp({ deployment: () => null }).app,
       "/api/faucet",
       post({ address: BORROWER }),
     );

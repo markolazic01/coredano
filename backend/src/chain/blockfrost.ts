@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { scriptAddress, scriptCredential } from "../cardano/address.js";
+import {
+  parseAddress,
+  scriptAddress,
+  scriptCredential,
+  type Credential,
+} from "../cardano/address.js";
 import {
   ChainError,
   type Block,
@@ -19,7 +24,7 @@ export interface BlockfrostOptions {
   projectId?: string | undefined;
   fetch?: Fetch;
   pageSize?: number;
-  /** How many recent script transactions to scan when `consumed_by_tx` is unavailable. */
+  /** Page size of the script transactions scanned when `consumed_by_tx` is unavailable. */
   spentScanDepth?: number;
   /** Ask for the script's UTxOs by address, not by script credential (Yaci Store). */
   byAddress?: boolean;
@@ -59,6 +64,9 @@ const txUtxosSchema = z.object({
     z.object({
       output_index: z.number().int(),
       address: z.string().optional(),
+      amount: z.array(z.object({ unit: z.string(), quantity: z.string() })).optional(),
+      data_hash: z.string().nullish(),
+      inline_datum: z.string().nullish(),
       consumed_by_tx: z.string().nullish(),
     }),
   ),
@@ -145,17 +153,31 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
     address: string | undefined,
   ): Promise<TxPoint | null> {
     const where = options.byAddress && address ? address : scriptCredential(scriptHash);
-    const path = `/addresses/${where}/transactions?order=desc&count=${String(scanDepth)}`;
-    const txs = (await get(path, addressTxsSchema)) ?? [];
-    for (const { tx_hash } of txs) {
-      if (tx_hash === ref.txHash) return null;
-      const utxos = await must(`/txs/${tx_hash}/utxos`, txUtxosSchema);
-      const spends = utxos.inputs.some(
-        (i) => i.tx_hash === ref.txHash && i.output_index === ref.outputIndex,
-      );
-      if (spends) return txPoint(tx_hash);
+    // Newest first, back to the transaction that created `ref`: nothing older can spend it, so a
+    // null here means "not spent", never "too old to find" (IDX-3).
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const path = `/addresses/${where}/transactions?order=desc&count=${String(scanDepth)}&page=${String(page)}`;
+      const txs = (await get(path, addressTxsSchema)) ?? [];
+      for (const { tx_hash } of txs) {
+        if (tx_hash === ref.txHash) return null;
+        const utxos = await must(`/txs/${tx_hash}/utxos`, txUtxosSchema);
+        const spends = utxos.inputs.some(
+          (i) => i.tx_hash === ref.txHash && i.output_index === ref.outputIndex,
+        );
+        if (spends) return txPoint(tx_hash);
+      }
+      if (txs.length < scanDepth) break;
     }
     return null;
+  }
+
+  /** The stake credentials of a transaction's outputs at the script (YieldLoan loans). */
+  async function stakesIn(txHash: string, scriptHash: string): Promise<Credential[]> {
+    const utxos = await must(`/txs/${txHash}/utxos`, txUtxosSchema);
+    return utxos.outputs.flatMap((o) => {
+      const parsed = o.address === undefined ? null : parseAddress(o.address);
+      return parsed?.payment?.hash === scriptHash && parsed.stake ? [parsed.stake] : [];
+    });
   }
 
   return {
@@ -182,6 +204,43 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
     },
 
     txPoint,
+
+    async txOutputs(txHash) {
+      const utxos = await must(`/txs/${txHash}/utxos`, txUtxosSchema);
+      return utxos.outputs.flatMap((o) =>
+        o.address === undefined || o.amount === undefined
+          ? []
+          : [
+              toChainUtxo({
+                tx_hash: txHash,
+                output_index: o.output_index,
+                address: o.address,
+                amount: o.amount,
+                data_hash: o.data_hash,
+                inline_datum: o.inline_datum,
+              }),
+            ],
+      );
+    },
+
+    async scriptStakes(scriptHash, after) {
+      if (!options.byAddress) return { stakes: [], cursor: after };
+      const offers = scriptAddress(scriptHash, null);
+      const fresh: string[] = [];
+      // Every accept spends an offer at the enterprise address, so its transaction is listed there.
+      scan: for (let page = 1; page <= MAX_PAGES; page++) {
+        const path = `/addresses/${offers}/transactions?order=desc&count=${String(pageSize)}&page=${String(page)}`;
+        const txs = (await get(path, addressTxsSchema)) ?? [];
+        for (const { tx_hash } of txs) {
+          if (tx_hash === after) break scan;
+          fresh.push(tx_hash);
+        }
+        if (txs.length < pageSize) break;
+      }
+      const stakes: Credential[] = [];
+      for (const txHash of fresh) stakes.push(...(await stakesIn(txHash, scriptHash)));
+      return { stakes, cursor: fresh[0] ?? after };
+    },
 
     async spentBy(ref, scriptHash) {
       const utxos = await get(`/txs/${ref.txHash}/utxos`, txUtxosSchema);

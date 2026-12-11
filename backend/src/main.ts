@@ -1,12 +1,13 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { mkdirSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { createApp } from "./app.js";
 import { createBlockfrostChain } from "./chain/blockfrost.js";
 import { loadConfig } from "./config.js";
-import { loadDeployment } from "./deployment.js";
+import { deploymentSource, loadDeployment } from "./deployment.js";
 import { Indexer } from "./indexer.js";
+import { IndexerStatus } from "./indexer-status.js";
 import { every } from "./jobs.js";
 import { createLogger } from "./logger.js";
 import { PriceService } from "./market/price.js";
@@ -27,7 +28,12 @@ const dataDir = resolve(BACKEND_DIR, config.dataDir);
 mkdirSync(dataDir, { recursive: true });
 
 const store = new Store(join(dataDir, `yieldloan-${config.network}.sqlite`));
-const deployment = loadDeployment(join(REPO_ROOT, "deployments", `${config.network}.json`));
+const deploymentPath = join(REPO_ROOT, "deployments", `${config.network}.json`);
+// A malformed file at boot is still fatal; later edits are re-read on the fly (IDX-7).
+loadDeployment(deploymentPath);
+const deployment = deploymentSource(deploymentPath, (err) => {
+  logger.error({ err: err.message }, "the deployment file does not parse");
+});
 const sdk = await loadSdk(join(REPO_ROOT, "off-chain", "dist"), logger);
 const chain = config.indexerUrl
   ? createBlockfrostChain({
@@ -38,23 +44,39 @@ const chain = config.indexerUrl
     })
   : null;
 
-if (chain && deployment && sdk.decodePosition) {
-  new Indexer({ chain, store, deployment, decodePosition: sdk.decodePosition, logger }).start(
-    config.pollIntervalMs,
-  );
+/** Stale once no sync has succeeded for this long: ten polls, and at least 30 s. */
+const status = new IndexerStatus(() => Date.now(), Math.max(30_000, 10 * config.pollIntervalMs));
+if (chain === null) {
+  status.apply({ type: "unavailable", reason: "no_chain" });
+  logger.warn("indexer idle: needs INDEXER_URL");
+} else if (sdk.decodePosition === null) {
+  status.apply({ type: "unavailable", reason: "no_sdk" });
+  logger.warn("indexer idle: needs the built SDK (off-chain/dist)");
 } else {
-  logger.warn(
-    { chain: chain !== null, deployment: deployment !== null, sdk: sdk.decodePosition !== null },
-    "indexer idle: needs INDEXER_URL, a deployment file and the built SDK",
-  );
+  new Indexer({
+    chain,
+    store,
+    deployment,
+    decodePosition: sdk.decodePosition,
+    logger,
+    status,
+  }).start(config.pollIntervalMs);
 }
 
 const MINUTE = 60_000;
 const price = new PriceService({ fetch, cacheDir: dataDir, logger });
-price.warm([1, 180]);
-every("ada-price", 5 * MINUTE, () => price.history(1), logger);
+price.warm();
+every(
+  "ada-price",
+  5 * MINUTE,
+  async () => {
+    await price.history(1);
+    return "ok";
+  },
+  logger,
+);
 if (chain) {
-  every("staking-yield", 60 * MINUTE, () => refreshStakingYield(chain, store), logger);
+  every("staking-yield", config.stakingRefreshMs, () => refreshStakingYield(chain, store), logger);
   every(
     "lender-rewards",
     config.rewardsRefreshMs,
@@ -70,6 +92,9 @@ const app = createApp({
   store,
   deployment,
   now: () => Date.now(),
+  chainNow: () => status.chainNow(),
+  syncing: () => status.syncing(),
+  indexer: () => status.report(),
   price,
   adaUsd: () => price.latest(),
   stakingApyPct: () => latestApyPct(store),
@@ -81,6 +106,14 @@ const app = createApp({
   clientIp: (c) => ipKey(getConnInfo(c).remote.address ?? "unknown"),
 });
 
-serve({ fetch: app.fetch, port: config.port }, (info) => {
+const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   logger.info({ port: info.port, network: config.network }, "backend listening");
+});
+// A taken port is a clear, fatal startup error, not an unhandled exception (DEMO-1).
+server.on("error", (err: NodeJS.ErrnoException) => {
+  logger.fatal(
+    { port: config.port, code: err.code },
+    err.code === "EADDRINUSE" ? "port in use: is another backend running?" : "server error",
+  );
+  process.exit(1);
 });

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { z } from "zod";
 
 const hex = (bytes?: number) =>
@@ -46,7 +46,42 @@ export type Deployment = z.infer<typeof deploymentSchema>;
 /** The deployment may not exist yet (rule 4: degrade gracefully). Malformed files are an error. */
 export function loadDeployment(path: string): Deployment | null {
   if (!existsSync(path)) return null;
-  const parsed = deploymentSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
+  let json: unknown;
+  try {
+    json = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    throw new Error(`invalid deployment file ${path}`);
+  }
+  const parsed = deploymentSchema.safeParse(json);
   if (!parsed.success) throw new Error(`invalid deployment file ${path}`);
   return parsed.data;
+}
+
+/**
+ * The deployment file, re-read when it changes (IDX-7): a deploy after boot, or a redeploy, is
+ * picked up without a restart. A file that disappears or stops parsing reads as "not deployed".
+ */
+export function deploymentSource(
+  path: string,
+  onError: (err: Error) => void,
+): () => Deployment | null {
+  let seen: { mtimeMs: number; size: number } | null = null;
+  let current: Deployment | null = null;
+  return () => {
+    const stat = statSync(path, { throwIfNoEntry: false });
+    if (stat === undefined) {
+      seen = null;
+      current = null;
+      return null;
+    }
+    if (seen?.mtimeMs === stat.mtimeMs && seen.size === stat.size) return current;
+    seen = { mtimeMs: stat.mtimeMs, size: stat.size };
+    try {
+      current = loadDeployment(path);
+    } catch (err) {
+      onError(err as Error);
+      current = null;
+    }
+    return current;
+  };
 }

@@ -65,7 +65,10 @@ export function chainProxyRoutes(app: Hono, deps: ChainProxyDeps): void {
       method,
       ...(body === undefined ? {} : { body }),
       ...(contentType === undefined ? {} : { contentType }),
-    }).catch(() => {
+    }).catch((err: unknown) => {
+      if (err instanceof Error && err.name === "TimeoutError") {
+        throw new ApiError(504, "chain_timeout", "the chain indexer did not answer in time");
+      }
       throw new ApiError(503, "chain_unavailable", "the chain indexer is not reachable");
     });
     return new Response(await res.arrayBuffer(), {

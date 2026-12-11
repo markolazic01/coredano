@@ -29,8 +29,12 @@ function stakeHash(stake: string): string {
 export function marketRoutes(app: Hono, deps: MarketRoutesDeps): void {
   app.get("/api/market/ada-price", async (c) => {
     const { days } = parseInput(priceQuery, c.req.query());
-    const points = await deps.price.history(days);
-    return c.json({ points: points.map((p) => ({ t: new Date(p.t).toISOString(), usd: p.usd })) });
+    const series = await deps.price.history(days);
+    return c.json({
+      points: series.points.map((p) => ({ t: new Date(p.t).toISOString(), usd: p.usd })),
+      fetchedAt: new Date(series.fetchedAt).toISOString(),
+      stale: series.stale,
+    });
   });
 
   app.get("/api/market/staking-yield", (c) => {

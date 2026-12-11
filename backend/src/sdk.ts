@@ -50,6 +50,23 @@ async function importIfPresent(path: string): Promise<Record<string, unknown> | 
 }
 
 /**
+ * The faucet signs with the deployer mnemonic; without one every call would fail, so the faucet
+ * is reported unavailable (503) instead (FAU-1). An SDK without `loadEnv` can't be asked: assume
+ * the key is there and let a failing call say so.
+ */
+function hasDeployerKey(loadEnv: unknown, logger: Logger): boolean {
+  if (!isFunction(loadEnv)) return true;
+  try {
+    const env = (loadEnv as () => { deployerMnemonic?: unknown })();
+    const words = env.deployerMnemonic;
+    return Array.isArray(words) && words.length > 0;
+  } catch (err) {
+    logger.warn({ err: (err as Error).message }, "could not read the deployer key");
+    return false;
+  }
+}
+
+/**
  * Loads the built SDK (`off-chain/dist`) at runtime, so the backend builds and tests without it.
  * A missing export disables its feature instead of crashing (AGENTS.md rule 4).
  */
@@ -60,7 +77,9 @@ export async function loadSdk(distDir: string, logger: Logger): Promise<Sdk> {
     const node = await importIfPresent(`${distDir}/node.js`);
     if (isFunction(main?.decodePosition))
       sdk.decodePosition = main.decodePosition as DecodePosition;
-    if (isFunction(node?.faucet)) sdk.faucet = node.faucet as Faucet;
+    if (isFunction(node?.faucet) && hasDeployerKey(node.loadEnv, logger)) {
+      sdk.faucet = node.faucet as Faucet;
+    }
   } catch (err) {
     logger.warn({ err: (err as Error).message }, "SDK failed to load");
   }

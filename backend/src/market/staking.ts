@@ -1,5 +1,6 @@
 import { stakeAddress } from "../cardano/address.js";
 import type { ChainReader } from "../chain/types.js";
+import type { JobOutcome } from "../jobs.js";
 import type { Store } from "../store.js";
 
 /** Epochs per year on Cardano (365 days / 5-day epochs). */
@@ -28,13 +29,26 @@ export function latestApyPct(store: Store): number | null {
   return stakingYieldPoints(store, 1).at(-1)?.apyPct ?? null;
 }
 
-export async function refreshStakingYield(chain: ChainReader, store: Store): Promise<void> {
-  store.putEpochYields(await chain.epochStakes(KEPT_EPOCHS));
+/** "empty" while the chain has no pool history yet (a fresh devnet), so the job retries soon. */
+export async function refreshStakingYield(chain: ChainReader, store: Store): Promise<JobOutcome> {
+  const rows = await chain.epochStakes(KEPT_EPOCHS);
+  store.putEpochYields(rows);
+  return rows.some((r) => r.activeStake > 0n) ? "ok" : "empty";
 }
 
-/** Pulls the rewards paid to every lender stake credential the indexer knows. */
-export async function refreshLenderRewards(chain: ChainReader, store: Store): Promise<void> {
+/**
+ * Pulls the rewards paid to every lender stake credential the indexer knows. One lender's
+ * failure doesn't stop the others (JOB-1); it is reported once they have all been tried.
+ */
+export async function refreshLenderRewards(chain: ChainReader, store: Store): Promise<JobOutcome> {
+  const failed: string[] = [];
   for (const cred of store.lenderStakes()) {
-    store.putRewards(cred.hash, await chain.accountRewards(stakeAddress(cred)));
+    try {
+      store.putRewards(cred.hash, await chain.accountRewards(stakeAddress(cred)));
+    } catch (err) {
+      failed.push(`${cred.hash}: ${(err as Error).message}`);
+    }
   }
+  if (failed.length > 0) throw new Error(`rewards failed for ${failed.join("; ")}`);
+  return "ok";
 }

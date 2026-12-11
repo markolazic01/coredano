@@ -1,4 +1,5 @@
 import { bech32 } from "@scure/base";
+import type { Credential } from "../src/cardano/address.js";
 import type {
   Block,
   ChainReader,
@@ -96,6 +97,17 @@ export class FakeChain implements ChainReader {
   rewards = new Map<string, EpochReward[]>();
   submitted: string[] = [];
   calls: string[] = [];
+  /**
+   * Like Yaci Store: loans are only found at base addresses whose lender stake the caller names,
+   * and `scriptStakes` lists the stakes of script outputs in transactions after a cursor.
+   */
+  byAddress = false;
+  /** Every transaction that created a position, oldest first (the script address's history). */
+  readonly history: { txHash: string; stake: Credential | null }[] = [];
+  /** Tips to answer, in order, before the real tip (a chain that moves during a scan). */
+  readonly tipQueue: Block[] = [];
+  /** Heights for which the provider answers nothing (an unsupported by-height lookup). */
+  readonly missingHeights = new Set<number>();
 
   addBlock(hash: string, time: number): Block {
     const height = this.blocks.length;
@@ -120,7 +132,15 @@ export class FakeChain implements ChainReader {
       time: tip?.time ?? 0,
     });
     this.positions.set(key, position);
-    this.utxos.set(key, {
+    this.history.push({
+      txHash: position.utxo.txHash,
+      stake: position.kind === "active" ? position.terms.lenderStake : null,
+    });
+    this.utxos.set(key, this.utxoOf(position));
+  }
+
+  utxoOf(position: Position): ChainUtxo {
+    return {
       input: position.utxo,
       output: {
         address: "addr_test1script",
@@ -130,7 +150,7 @@ export class FakeChain implements ChainReader {
         ],
         plutusData: "d87980",
       },
-    });
+    };
   }
 
   /** Spends a UTxO in a transaction at the current tip. */
@@ -144,16 +164,41 @@ export class FakeChain implements ChainReader {
 
   tip(): Promise<Block> {
     this.calls.push("tip");
+    const queued = this.tipQueue.shift();
+    if (queued) return Promise.resolve(queued);
     const tip = this.blocks.at(-1);
     return tip ? Promise.resolve(tip) : Promise.reject(new Error("no blocks"));
   }
   blockAt(height: number): Promise<Block | null> {
     this.calls.push("blockAt");
+    if (this.missingHeights.has(height)) return Promise.resolve(null);
     return Promise.resolve(this.blocks[height] ?? null);
   }
-  scriptUtxos(): Promise<ChainUtxo[]> {
+  scriptUtxos(_scriptHash: string, stakes: Credential[]): Promise<ChainUtxo[]> {
     this.calls.push("scriptUtxos");
-    return Promise.resolve([...this.utxos.values()]);
+    const findable = (u: ChainUtxo) => {
+      const p = this.positions.get(refKey(u.input));
+      if (!this.byAddress || p?.kind !== "active") return true;
+      return stakes.some((s) => s.hash === p.terms.lenderStake.hash);
+    };
+    return Promise.resolve([...this.utxos.values()].filter(findable));
+  }
+  txOutputs(txHash: string): Promise<ChainUtxo[]> {
+    const outputs = [...this.positions.values()].filter((p) => p.utxo.txHash === txHash);
+    return Promise.resolve(outputs.map((p) => this.utxoOf(p)));
+  }
+  scriptStakes(
+    _scriptHash: string,
+    after: string | null,
+  ): Promise<{ stakes: Credential[]; cursor: string | null }> {
+    this.calls.push("scriptStakes");
+    if (!this.byAddress) return Promise.resolve({ stakes: [], cursor: after });
+    const start = after === null ? 0 : this.history.findIndex((t) => t.txHash === after) + 1;
+    const fresh = this.history.slice(start);
+    return Promise.resolve({
+      stakes: fresh.flatMap((t) => (t.stake ? [t.stake] : [])),
+      cursor: fresh.at(-1)?.txHash ?? after,
+    });
   }
   txPoint(txHash: string): Promise<TxPoint> {
     const point = this.txs.get(txHash);

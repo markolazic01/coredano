@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import type { Network } from "./config.js";
+import type { IndexerReport } from "./indexer-status.js";
 import { ApiError, errorBody, sendError } from "./http/errors.js";
 import type { Logger } from "./logger.js";
 import { chainProxyRoutes, type ChainProxyDeps } from "./routes/chain-proxy.js";
@@ -15,6 +16,7 @@ export interface AppDeps
   network: Network;
   frontendOrigin: string;
   logger: Logger;
+  indexer: () => IndexerReport;
 }
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -34,10 +36,13 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get("/api/health", (c) => {
     const tip = deps.store.tip();
+    const indexer = deps.indexer();
+    // ok means the lists are current: "no offers" then really means none (API-1).
     return c.json({
-      ok: true,
+      ok: indexer.state === "synced",
       network: deps.network,
       tip: tip === null ? null : { slot: tip.slot, time: new Date(tip.time).toISOString() },
+      indexer,
     });
   });
   positionRoutes(app, deps);
