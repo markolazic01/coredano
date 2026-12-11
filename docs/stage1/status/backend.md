@@ -27,3 +27,9 @@ Append one entry per ticket: id, done or blocked, the tail of `just check`, inte
 - Price: CoinGecko `market_chart`, 5 min in memory, saved to `BACKEND_DATA_DIR/ada-price-<days>d.json`; offline falls back to the saved copy, else 503 `price_unavailable`. `days` 1..365.
 - Staking yield: sums `/pools/{id}/history` rewards and active stake per epoch (one call per pool, hourly, kept in SQLite). `epochs` 1..30. Yaci may not serve pool history; then points are empty and `lenderAprPct` is null.
 - `GET /api/rewards?stake=` accepts a reward address, a base address or a 28-byte hex hash. Only credentials that appear as a lender stake are tracked (refreshed every 5 min); others return zero.
+
+## C5: done
+- `just -f backend/Justfile check`: 115 tests pass, lines 99.7%, 0 vulnerabilities. Root: gitleaks clean; semgrep on `off-chain backend` exits 0. Smoke run of `src/main.ts`: health, 503s and CORS answer as documented.
+- Faucet: injected SDK `faucet(deployment, address, { usdc, lovelace? })`; 1,000 tUSDC, plus 1,000 tADA on the devnet only. Limits: 2 per address and 10 per IP an hour (in memory, peer IP, proxy headers not trusted). Errors: 400, 429 `rate_limited`, 503 `not_deployed` / `faucet_unavailable`, 502 `faucet_failed`.
+- Submit: `{ cbor }` hex, at most 16 KiB; relayed through the chain reader's `POST /tx/submit` (not the SDK: INTERFACES.md section 3 has no submit). Ledger rejection: 400 `submit_rejected` with the reason; unreachable: 502; no `INDEXER_URL`: 503. 30 per IP a minute.
+- Root `just check` bug (coordinator's Justfile, not changed here): `existing=$(for d in ...; do [ -d "$d/src" ] && echo "$d"; done)` exits 1 under `set -e` when the last dir (`frontend`) has no `src/`, so the root gate fails right after gitleaks. Fix: append `|| true` inside the substitution, or `[ ! -d ... ] || echo`.
