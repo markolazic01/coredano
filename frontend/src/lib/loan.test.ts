@@ -199,6 +199,7 @@ describe("terms, buckets and averages", () => {
   it("offers minute terms only on the devnet, inside the bounds", () => {
     const wide = { minDurationMs: 60_000, maxDurationMs: YEAR_MS };
     expect(termOptions("devnet", wide)).toEqual([
+      120_000,
       300_000,
       1_800_000,
       30 * DAY,

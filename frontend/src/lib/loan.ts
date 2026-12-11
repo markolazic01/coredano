@@ -187,7 +187,8 @@ export function termOptions(
   bounds: { minDurationMs: number; maxDurationMs: number },
 ): number[] {
   const days = [30, 60, 90].map((d) => d * DAY_MS);
-  const minutes = network === "devnet" ? [5 * 60_000, 30 * 60_000] : [];
+  const minutes =
+    network === "devnet" ? [2 * 60_000, 5 * 60_000, 30 * 60_000] : [];
   return [...minutes, ...days].filter(
     (t) => t >= bounds.minDurationMs && t <= bounds.maxDurationMs,
   );
