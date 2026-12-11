@@ -21,7 +21,7 @@ A component may have its own short `AGENTS.md` with its commands. Read it when y
 3. **Stay in your directory.** Each work stream owns its directories (`TICKETS.md` says which). Don't edit others, so parallel branches merge cleanly.
 4. **The blueprint and `.env` are the seams.** Read script bytes and shapes only from `blueprint/plutus.json`, which may be absent: degrade gracefully. Read connections from the root `.env`, and fall back gracefully when keys are blank. Never commit secrets.
 5. **Done means `just check` is green**, in your component and at the root. Never weaken a lint rule, a threshold or a test to get there. The gate and the code rules: `docs/stage1/QUALITY.md`.
-6. **Test first, from the spec.** Every rule gets a test that passes and a test that must fail.
+6. **Tests are part of the change, not a follow-up.** Each change ships in the same commit with the tests that cover it: a passing and a failing test for every rule, every state and edge case it adds or touches, and a regression test for every bug fix. If you find a gap in tests while working, close it in the same loop. Code without its tests is not done.
 7. **Commit small**, Conventional Commits, with the ticket id in the body. After each ticket, append to `docs/stage1/status/<stream>.md`: id, done or blocked, the tail of `just check`, interface notes. Only the coordinator edits `TICKETS.md`.
 8. **Don't wait, stub.** If you need another stream's work, code against its interface with a fixture or mock behind an injected dependency, and move on.
 
@@ -37,4 +37,4 @@ just -f <dir>/Justfile --list    # a component's own targets (dev, demo, ...)
 
 ## Cardano knowledge
 
-Cardano tooling changes fast, so prefer the cardano-dev-skills references (`write-validator`, `review-contract`, `build-transaction`, `connect-wallet`, `query-chain`, `setup-devnet`) over memory. The local paths are in `docs/stage1/QUALITY.md`. MeshJS is pinned at 2.0.1: when the wallet and the contract code use one provider object, `submit()` clears the wallet's UTxO cache (`off-chain/Justfile`).
+Read `docs/stage1/CARDANO.md` first (one page of the facts this project depends on). Cardano tooling changes fast, so prefer the cardano-dev-skills references (`write-validator`, `review-contract`, `build-transaction`, `connect-wallet`, `query-chain`, `setup-devnet`) over memory. The local paths are in `docs/stage1/QUALITY.md`. MeshJS is pinned at 2.0.1: when the wallet and the contract code use one provider object, `submit()` clears the wallet's UTxO cache (`off-chain/Justfile`).

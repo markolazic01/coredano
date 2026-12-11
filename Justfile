@@ -72,7 +72,7 @@ check:
     done
     echo "▶ secrets · gitleaks"
     gitleaks detect --no-banner --redact --source .
-    existing=$(for d in off-chain backend frontend; do [ -d "$d/src" ] && echo "$d"; done)
+    existing=$(for d in off-chain backend frontend; do if [ -d "$d/src" ]; then echo "$d"; fi; done)
     if [ -n "$existing" ]; then
       echo "▶ static analysis · semgrep"
       semgrep scan --quiet --error --metrics=off --config p/typescript --config p/secrets --config p/nodejsscan --exclude node_modules --exclude dist $existing
