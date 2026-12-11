@@ -81,8 +81,9 @@ check:
 
 # --- Demo (DEMO.md) ---
 # Start the devnet demo (deploy, wallets, offers, backend, frontend); prints the URL.
-demo:
-    @just -f demo/Justfile up
+# Reuses a healthy running devnet; `just demo fresh` restarts the one it started.
+demo *mode:
+    @just -f demo/Justfile up {{mode}}
 
 # Stop everything `just demo` started.
 demo-down:

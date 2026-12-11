@@ -119,7 +119,7 @@ just check    # the full gate: format, lint, types, tests, audit, gitleaks, semg
 just demo        # ~3 min: devnet, deploy, 4 funded demo wallets, 12 offers, backend, frontend
                  # → http://localhost:5173  (API http://localhost:8787)
 just e2e         # optional: Playwright end-to-end run against the demo
-just demo-down   # stop everything; the next `just demo` starts from a clean chain
+just demo-down   # stop what the demo started; `just demo fresh` starts from a clean chain
 ```
 
 What to click, and how to switch to preprod: [`DEMO.md`](DEMO.md). Ports used: 8080, 10000 (devnet), 8787, 5173.
