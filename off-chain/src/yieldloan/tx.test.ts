@@ -251,6 +251,12 @@ describe("buildAcceptOffer", () => {
     expect(until).toBeGreaterThan(NOW);
   });
 
+  it("keeps the collateral UTxO out of coin selection", async () => {
+    const built = await buildAcceptOfferTx(context([offerUtxo]), input);
+    expect(built.inputs.map((i) => i.txHash)).not.toContain(hash32("02"));
+    expect(built.collateral?.inputs.map((i) => i.txHash)).toEqual([hash32("02")]);
+  });
+
   it("gives the principal to the borrower", async () => {
     const built = await buildAcceptOfferTx(context([offerUtxo]), input);
     const toBorrower = built.outputs
