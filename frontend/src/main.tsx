@@ -6,7 +6,10 @@ import "@fontsource/inter/600.css";
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/700.css";
 import "./styles.css";
+import { defaultDeps } from "./app/defaultDeps";
+import { DepsProvider } from "./app/deps";
 import { routes } from "./app/routes";
+import { WalletProvider } from "./app/wallet";
 import { readEnv } from "./lib/env";
 
 async function start(): Promise<void> {
@@ -19,7 +22,11 @@ async function start(): Promise<void> {
   if (!root) return;
   createRoot(root).render(
     <StrictMode>
-      <RouterProvider router={createBrowserRouter(routes)} />
+      <DepsProvider deps={defaultDeps(env)}>
+        <WalletProvider>
+          <RouterProvider router={createBrowserRouter(routes)} />
+        </WalletProvider>
+      </DepsProvider>
     </StrictMode>,
   );
 }

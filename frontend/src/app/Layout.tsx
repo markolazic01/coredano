@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router";
+import { WalletButton } from "../components/WalletButton";
 import { NAV } from "./routes";
 
 export function Layout() {
@@ -15,6 +16,7 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
+        <WalletButton />
       </header>
       <main>
         <Outlet />

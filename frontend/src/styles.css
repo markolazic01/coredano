@@ -273,7 +273,8 @@ td.num {
   color: #c7d2fe;
 }
 
-dialog {
+.modal {
+  background: #fff;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1.5rem;
@@ -281,7 +282,12 @@ dialog {
   width: 100%;
 }
 
-dialog::backdrop {
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
   background: rgb(11 18 32 / 40%);
 }
 
@@ -303,4 +309,16 @@ dialog::backdrop {
   color: var(--ink);
   white-space: pre-wrap;
   font-size: 0.8rem;
+}
+
+.wallet-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.wallet-list button {
+  width: 100%;
+  text-align: left;
 }
