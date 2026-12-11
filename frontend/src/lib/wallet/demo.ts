@@ -60,6 +60,8 @@ export function demoAdapters(deps: DemoDeps): WalletAdapter[] {
     id: `demo-${String(i)}`,
     name: seed.label,
     kind: "demo",
+    // The seed lives in the page, so a reload reconnects without asking.
+    isEnabled: () => Promise.resolve(true),
     connect: async (): Promise<ConnectedWallet> => {
       const { MeshWallet } = await load();
       const wallet = new MeshWallet({

@@ -82,6 +82,12 @@ export function createHandlers(baseUrl: string) {
         return apiError(400, "bad-request", "address is required");
       return HttpResponse.json({ txHash: MOCK_TX_HASH });
     }),
+    // The chain proxy's transaction lookup (SUB-3): only the mock hash is "on chain".
+    http.get(u("/api/chain/txs/:hash"), ({ params }) =>
+      params.hash === MOCK_TX_HASH
+        ? HttpResponse.json({ hash: MOCK_TX_HASH })
+        : HttpResponse.json({ status_code: 404 }, { status: 404 }),
+    ),
     http.post(u("/api/submit"), async ({ request }) => {
       const body: unknown = await request.json();
       if (!hasString(body, "cbor"))

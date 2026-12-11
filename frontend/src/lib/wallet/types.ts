@@ -9,6 +9,8 @@ export interface WalletAdapter {
   icon?: string;
   kind: WalletKind;
   connect: () => Promise<ConnectedWallet>;
+  /** true when the site is already authorised, so a reload can reconnect silently (TX-5) */
+  isEnabled?: () => Promise<boolean>;
 }
 
 /** What the app needs from a connected wallet, whatever its kind. */
@@ -25,10 +27,30 @@ export interface ConnectedWallet {
   getCollateral: () => Promise<UTxO | undefined>;
   /** returns the whole signed transaction, ready to submit */
   signTx: (unsignedTx: string) => Promise<string>;
+  /**
+   * Re-reads the account from the extension (WAL-1/WAL-2): the current change
+   * address and whether the network is right. Throws WalletError("locked") when
+   * the wallet no longer answers. Absent for wallets that cannot change (demo).
+   */
+  check?: () => Promise<WalletCheck>;
+}
+
+export interface WalletCheck {
+  address: string;
+  stakeAddress: string | undefined;
+  networkOk: boolean;
 }
 
 export type WalletErrorCode =
-  "not-installed" | "refused" | "wrong-network" | "sign-declined" | "unknown";
+  | "not-installed"
+  | "refused"
+  | "wrong-network"
+  | "sign-declined"
+  | "account-changed"
+  | "locked"
+  | "timeout"
+  | "no-collateral"
+  | "unknown";
 
 export class WalletError extends Error {
   constructor(
@@ -53,11 +75,4 @@ export function pickCollateral(utxos: UTxO[]): UTxO | undefined {
       BigInt(only.quantity) >= MIN_COLLATERAL
     );
   });
-}
-
-export function lovelaceOf(utxos: UTxO[]): bigint {
-  return utxos
-    .flatMap((u) => u.output.amount)
-    .filter((a) => a.unit === "lovelace")
-    .reduce((sum, a) => sum + BigInt(a.quantity), 0n);
 }

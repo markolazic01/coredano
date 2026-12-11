@@ -27,13 +27,13 @@ export function defaultDeps(env: AppEnv): AppDeps {
   return {
     env,
     api,
-    listWallets: async () => {
-      const [browser, demo] = await Promise.all([
-        cip30Adapters(env.network).catch(() => []),
-        devnetDemoWallets(env),
-      ]);
-      return [...demo, ...browser];
-    },
+    // WAL-2: a devnet build offers only the demo wallets; a browser wallet
+    // there would read preprod UTxOs. A failure to load the wallet code is an
+    // error for the picker, not "no wallet installed" (WAL-3).
+    listWallets: () =>
+      env.network === "devnet"
+        ? devnetDemoWallets(env)
+        : cip30Adapters(env.network),
     builders: sdkTxBuilders({
       network: env.network,
       chainUrl: chainUrl(env),

@@ -2,20 +2,18 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { OfferView } from "./api/schemas";
 import {
-  atRiskPrice,
   averageApy,
-  borrowQuote,
   collateralFor,
-  crashOutcome,
+  collateralUsd,
+  coverRatio,
   extraRepayPct,
   FALLBACK_STAKING_APY,
-  nearestSize,
-  offeredBySize,
-  pickOffer,
+  healthOf,
+  lendReadout,
   principalFor,
   repayFor,
   rewardsGivenUp,
-  termOptions,
+  walkAwayPrice,
   YEAR_MS,
   yearlyRatePct,
 } from "./loan";
@@ -118,123 +116,145 @@ describe("extra repayment", () => {
   });
 });
 
-describe("at-risk price and crash test", () => {
-  it("a typical 40% loan is liquidated at a 50% drop, not before", () => {
-    expect(crashOutcome(49).defiLiquidated).toBe(false);
-    expect(crashOutcome(50).defiLiquidated).toBe(true);
-    expect(crashOutcome(0).liquidationDropPct).toBeCloseTo(50);
-    expect(crashOutcome(100).loanToValuePct).toBe(Infinity);
+describe("staking rewards", () => {
+  it("rewards over a year are the staking yield", () => {
+    expect(rewardsGivenUp(100_000_000n, 2, YEAR_MS)).toBe(2_000_000n);
+  });
+});
+
+describe("staking yield average (DATA-3)", () => {
+  it("averages live points", () => {
+    expect(averageApy([{ apyPct: 2 }, { apyPct: 3 }])).toEqual({
+      apy: 2.5,
+      estimate: false,
+    });
   });
 
-  it("the at-risk price is the price after the liquidating drop (property)", () => {
-    fc.assert(
-      fc.property(price, fc.integer({ min: 10, max: 79 }), (usd, s) => {
-        const risk = atRiskPrice(usd, s);
-        expect(risk).toBeLessThan(usd);
-        const drop = (1 - risk / usd) * 100;
-        expect(drop).toBeCloseTo(crashOutcome(0, s).liquidationDropPct, 6);
-      }),
-    );
+  it("falls back and says it is an estimate when empty", () => {
+    expect(averageApy([])).toEqual({
+      apy: FALLBACK_STAKING_APY,
+      estimate: true,
+    });
+  });
+});
+
+describe("walk-away price", () => {
+  it("is the repayment over the locked ADA: 500 against 3,571 ADA is $0.14", () => {
+    expect(walkAwayPrice(500_000_000n, 3_571_000_000n, 6)).toBeCloseTo(0.14, 2);
   });
 
-  it("liquidation happens exactly past the threshold (property)", () => {
+  it("is infinite with nothing locked", () => {
+    expect(walkAwayPrice(1n, 0n, 6)).toBe(Infinity);
+  });
+
+  it("equals loan size × price for a loan sized at today's price (property)", () => {
     fc.assert(
       fc.property(
-        fc.double({ min: 0, max: 99, noNaN: true }),
-        size,
-        (drop, s) => {
-          const o = crashOutcome(drop, s);
-          expect(o.defiLiquidated).toBe(o.loanToValuePct >= 80);
+        fc.integer({ min: 1, max: 1_000_000 }),
+        fc.double({ min: 0.05, max: 5, noNaN: true }),
+        fc.integer({ min: 10, max: 90 }),
+        (units, price, size) => {
+          const principal = BigInt(units) * 1_000_000n;
+          const lock = collateralFor(principal, price, size, 6);
+          const walk = walkAwayPrice(principal, lock, 6);
+          // collateral rounds up and the price is kept to 6 decimals
+          const want = (price * size) / 100;
+          expect(Math.abs(walk - want) / want).toBeLessThan(1e-3);
         },
       ),
     );
   });
 });
 
-describe("borrow quote", () => {
-  it("gives the offer's amounts, the repay date and the cost", () => {
-    const q = borrowQuote({ ...offer(), loanSizePct: 40 }, 2.08, 1_000);
-    expect(q.youGet).toBe(496_000_000n);
-    expect(q.youRepay).toBe(496_000_000n);
-    expect(q.repayBy).toBe(1_000 + 30 * DAY);
-    expect(q.costPerYearPct).toBeCloseTo(5.2);
-    expect(q.rewardsGivenUpLovelace).toBe(
-      rewardsGivenUp(2_000_000_000n, 2.08, 30 * DAY),
+describe("health in words", () => {
+  it.each([
+    [2.6, "comfortable"],
+    [1.5, "comfortable"],
+    [1.49, "tight"],
+    [1, "tight"],
+    [0.99, "under-water"],
+  ] as const)("%s× is %s", (ratio, health) => {
+    expect(healthOf(ratio)).toBe(health);
+  });
+
+  it("cover ratio: 3,571 ADA at $0.35 over 500 is 2.5×", () => {
+    expect(coverRatio(3_571_000_000n, 0.35, 500_000_000n, 6)).toBeCloseTo(
+      2.5,
+      1,
+    );
+    expect(coverRatio(1n, 1, 0n, 6)).toBe(Infinity);
+  });
+
+  it("health never improves as the price falls (property)", () => {
+    const rank = { comfortable: 2, tight: 1, "under-water": 0 };
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0.01, max: 5, noNaN: true }),
+        fc.double({ min: 0.01, max: 5, noNaN: true }),
+        (a, b) => {
+          const [lo, hi] = a < b ? [a, b] : [b, a];
+          const at = (p: number) =>
+            rank[healthOf(coverRatio(3_571_000_000n, p, 500_000_000n, 6))];
+          expect(at(lo)).toBeLessThanOrEqual(at(hi));
+        },
+      ),
+    );
+  });
+});
+
+describe("lend readout (UX_SPEC.md section 4, Lend)", () => {
+  const base = {
+    principal: 500_000_000n,
+    adaUsd: 0.35,
+    loanSizePct: 40,
+    extraRepayPct: 0,
+    termMs: 91 * DAY,
+    stakingApyPct: 2.08,
+    decimals: 6,
+  };
+
+  it("500 tUSDC, 3 mo, 40%, ADA $0.35: ≈5.2%/yr, 3,571 ADA, walk-away $0.14", () => {
+    const r = lendReadout(base);
+    expect(r.aprPct).toBeCloseTo(5.2, 1);
+    expect(r.collateralLovelace / 1_000_000n).toBe(3571n);
+    expect(r.collateralUsd).toBeCloseTo(1250, 0);
+    expect(r.walkAway).toBeCloseTo(0.14, 2);
+    expect(r.halfUsd).toBeCloseTo(625, 0);
+    expect(Number(r.earn) / 1e6).toBeCloseTo(6.5, 0);
+  });
+
+  it("collateralUsd is ADA × price", () => {
+    expect(collateralUsd(2_000_000n, 0.5)).toBe(1);
+  });
+
+  it("earnings grow with the term and the extra repayment (property)", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 365 }),
+        fc.integer({ min: 1, max: 365 }),
+        fc.integer({ min: 0, max: 10 }),
+        (d1, d2, extraHalves) => {
+          const [s, l] = d1 < d2 ? [d1, d2] : [d2, d1];
+          const at = (days: number, extra: number) =>
+            lendReadout({ ...base, termMs: days * DAY, extraRepayPct: extra })
+              .earn;
+          expect(at(s, 0)).toBeLessThanOrEqual(at(l, 0));
+          expect(at(s, 0)).toBeLessThanOrEqual(at(s, extraHalves / 2));
+        },
+      ),
     );
   });
 
-  it("rewards over a year are the staking yield", () => {
-    expect(rewardsGivenUp(100_000_000n, 2, YEAR_MS)).toBe(2_000_000n);
-  });
-});
-
-describe("pickOffer", () => {
-  const want = {
-    collateralLovelace: 2_000_000_000n,
-    loanSizePct: 40,
-    durationMs: 30 * DAY,
-  };
-
-  it("takes the closest collateral at the same loan size and term", () => {
-    const near = offer({ name: "near", collateralLovelace: 2_100_000_000n });
-    const far = offer({ name: "far", collateralLovelace: 9_000_000_000n });
-    expect(pickOffer([far, near], want)?.name).toBe("near");
-  });
-
-  it("prefers the smaller extra repayment on a tie", () => {
-    const cheap = offer({ name: "cheap" });
-    const dear = offer({ name: "dear", repayAmount: 500_000_000n });
-    expect(pickOffer([dear, cheap], want)?.name).toBe("cheap");
-    expect(pickOffer([cheap, dear], want)?.name).toBe("cheap");
-  });
-
-  it("ignores another loan size or term", () => {
-    expect(
-      pickOffer([offer({ loanSizePct: 50 }), offer({ durationMs: DAY })], want),
-    ).toBeUndefined();
-  });
-});
-
-describe("terms, buckets and averages", () => {
-  it("offers minute terms only on the devnet, inside the bounds", () => {
-    const wide = { minDurationMs: 60_000, maxDurationMs: YEAR_MS };
-    expect(termOptions("devnet", wide)).toEqual([
-      120_000,
-      300_000,
-      1_800_000,
-      30 * DAY,
-      60 * DAY,
-      90 * DAY,
-    ]);
-    expect(
-      termOptions("preprod", {
-        minDurationMs: 3_600_000,
-        maxDurationMs: 90 * DAY,
+  it("a lower loan size means more ADA locked and a lower walk-away price (property)", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 10, max: 89 }), (size) => {
+        const a = lendReadout({ ...base, loanSizePct: size });
+        const b = lendReadout({ ...base, loanSizePct: size + 1 });
+        expect(a.collateralLovelace).toBeGreaterThanOrEqual(
+          b.collateralLovelace,
+        );
+        expect(a.walkAway).toBeLessThanOrEqual(b.walkAway + 1e-12);
       }),
-    ).toEqual([30 * DAY, 60 * DAY, 90 * DAY]);
-    expect(
-      termOptions("preprod", {
-        minDurationMs: 3_600_000,
-        maxDurationMs: 45 * DAY,
-      }),
-    ).toEqual([30 * DAY]);
-  });
-
-  it("buckets offered principal by the nearest loan size", () => {
-    const rows = offeredBySize([
-      offer({ loanSizePct: 41, principalAmount: 5n }),
-      offer({ loanSizePct: 52, principalAmount: 7n }),
-    ]);
-    expect(rows).toEqual([
-      { loanSizePct: 30, principal: 0n },
-      { loanSizePct: 40, principal: 5n },
-      { loanSizePct: 50, principal: 7n },
-    ]);
-    expect(nearestSize(33)).toBe(30);
-  });
-
-  it("averages the staking yield, with a fallback when empty", () => {
-    expect(averageApy([{ apyPct: 2 }, { apyPct: 3 }])).toBe(2.5);
-    expect(averageApy([])).toBe(FALLBACK_STAKING_APY);
+    );
   });
 });

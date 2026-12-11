@@ -1,18 +1,14 @@
 // Loan math shown on the screens. Plain words: "loan size" is the loan's value
 // as a share of the locked ADA's value; "extra repayment" is repay − principal.
 import type { OfferView } from "./api/schemas";
-import type { Network } from "./env";
 
 export const YEAR_MS = 31_536_000_000;
-const DAY_MS = 86_400_000;
 const MICRO = 1_000_000n;
 
-export const LOAN_SIZES = [30, 40, 50] as const;
-export const DEFAULT_LOAN_SIZE = 40;
-/** Used only when the staking-yield endpoint has no data yet. */
+/** UX_SPEC.md section 6: the loan sizes a lender picks from (the term defaults are among them). */
+export const LOAN_SIZES = [30, 35, 40, 45, 50] as const;
+/** Used only when the staking-yield endpoint has no data yet; screens then say "estimate". */
 export const FALLBACK_STAKING_APY = 2.08;
-/** A typical DeFi loan is liquidated once it reaches this share of the collateral's value. */
-export const TYPICAL_LIQUIDATION_PCT = 80;
 
 /**
  * What the lender earns per year, as a share of the loan: the staking rewards
@@ -78,37 +74,6 @@ export function extraRepayPct(
   );
 }
 
-/** The ADA price below which a typical DeFi loan of this size is liquidated. */
-export function atRiskPrice(
-  adaUsd: number,
-  loanSizePct: number,
-  liquidationPct = TYPICAL_LIQUIDATION_PCT,
-): number {
-  return (adaUsd * loanSizePct) / liquidationPct;
-}
-
-export interface CrashOutcome {
-  /** the loan as a share of the collateral's value after the drop */
-  loanToValuePct: number;
-  defiLiquidated: boolean;
-  /** the drop at which the typical DeFi loan is liquidated */
-  liquidationDropPct: number;
-}
-
-export function crashOutcome(
-  dropPct: number,
-  loanSizePct = DEFAULT_LOAN_SIZE,
-  liquidationPct = TYPICAL_LIQUIDATION_PCT,
-): CrashOutcome {
-  const remaining = Math.max(0, 1 - dropPct / 100);
-  const loanToValuePct = remaining === 0 ? Infinity : loanSizePct / remaining;
-  return {
-    loanToValuePct,
-    defiLiquidated: loanToValuePct >= liquidationPct,
-    liquidationDropPct: (1 - loanSizePct / liquidationPct) * 100,
-  };
-}
-
 /** The staking rewards the locked ADA earns over the term; they go to the lender. */
 export function rewardsGivenUp(
   collateralLovelace: bigint,
@@ -121,100 +86,112 @@ export function rewardsGivenUp(
   );
 }
 
-/** An offer whose loan size is known, which needs a price. */
-export type PricedOffer = OfferView & { loanSizePct: number };
-
-export interface BorrowQuote {
-  offer: PricedOffer;
-  youLock: bigint;
-  youGet: bigint;
-  youRepay: bigint;
-  repayBy: number;
-  costPerYearPct: number;
-  rewardsGivenUpLovelace: bigint;
+/** The staking yield to quote, and whether it is the fallback rather than live data (DATA-3). */
+export interface StakingApy {
+  apy: number;
+  estimate: boolean;
 }
 
-export function borrowQuote(
-  offer: PricedOffer,
-  stakingApyPct: number,
-  now: number,
-): BorrowQuote {
+export function averageApy(points: { apyPct: number }[]): StakingApy {
+  if (points.length === 0) return { apy: FALLBACK_STAKING_APY, estimate: true };
   return {
-    offer,
-    youLock: offer.collateralLovelace,
-    youGet: offer.principalAmount,
-    youRepay: offer.repayAmount,
-    repayBy: now + offer.durationMs,
-    costPerYearPct: yearlyRatePct(
-      stakingApyPct,
-      offer.loanSizePct,
-      extraRepayPct(offer),
-      offer.durationMs,
-    ),
-    rewardsGivenUpLovelace: rewardsGivenUp(
-      offer.collateralLovelace,
-      stakingApyPct,
-      offer.durationMs,
-    ),
+    apy: points.reduce((s, p) => s + p.apyPct, 0) / points.length,
+    estimate: false,
   };
 }
 
-const abs = (n: bigint) => (n < 0n ? -n : n);
+/**
+ * The ADA price at which the locked ADA is worth exactly the repayment: below it
+ * a borrower may rather keep the tUSDC and let the lender claim the ADA.
+ */
+export function walkAwayPrice(
+  repay: bigint,
+  collateralLovelace: bigint,
+  decimals: number,
+): number {
+  if (collateralLovelace === 0n) return Infinity;
+  return Number(repay) / 10 ** decimals / (Number(collateralLovelace) / 1e6);
+}
 
-/** The offer closest to what the borrower asked for, at their loan size (±5 points) and term. */
-export function pickOffer(
-  offers: OfferView[],
-  want: { collateralLovelace: bigint; loanSizePct: number; durationMs: number },
-): PricedOffer | undefined {
-  const fits = offers.filter(
-    (o): o is PricedOffer =>
-      o.loanSizePct !== null &&
-      Math.abs(o.loanSizePct - want.loanSizePct) <= 5 &&
-      o.durationMs === want.durationMs,
+/** The locked ADA's value in dollars at `adaUsd`. */
+export function collateralUsd(
+  collateralLovelace: bigint,
+  adaUsd: number,
+): number {
+  return (Number(collateralLovelace) / 1e6) * adaUsd;
+}
+
+export type Health = "comfortable" | "tight" | "under-water";
+
+/** UX_SPEC.md section 4, Borrow card: ADA value over the debt, in words. */
+export function healthOf(ratio: number): Health {
+  if (ratio >= 1.5) return "comfortable";
+  if (ratio >= 1) return "tight";
+  return "under-water";
+}
+
+/** The locked ADA's value as a multiple of the repayment (tUSDC is $1). */
+export function coverRatio(
+  collateralLovelace: bigint,
+  adaUsd: number,
+  repay: bigint,
+  decimals: number,
+): number {
+  const debt = Number(repay) / 10 ** decimals;
+  return debt === 0
+    ? Infinity
+    : collateralUsd(collateralLovelace, adaUsd) / debt;
+}
+
+export interface LendReadout {
+  aprPct: number;
+  /** what the lender earns over the term, in principal base units */
+  earn: bigint;
+  collateralLovelace: bigint;
+  collateralUsd: number;
+  walkAway: number;
+  /** the collateral's dollar value if ADA halves */
+  halfUsd: number;
+}
+
+/** The Lend page's right-hand readout (UX_SPEC.md section 4, Lend). */
+export function lendReadout(input: {
+  principal: bigint;
+  adaUsd: number;
+  loanSizePct: number;
+  extraRepayPct: number;
+  termMs: number;
+  stakingApyPct: number;
+  decimals: number;
+}): LendReadout {
+  const collateral = collateralFor(
+    input.principal,
+    input.adaUsd,
+    input.loanSizePct,
+    input.decimals,
   );
-  return fits.reduce<PricedOffer | undefined>((best, o) => {
-    if (!best) return o;
-    const d = abs(o.collateralLovelace - want.collateralLovelace);
-    const bestD = abs(best.collateralLovelace - want.collateralLovelace);
-    if (d !== bestD) return d < bestD ? o : best;
-    return extraRepayPct(o) < extraRepayPct(best) ? o : best;
-  }, undefined);
-}
-
-/** Term choices inside the Settings bounds; the devnet adds minute-long loans for live demos. */
-export function termOptions(
-  network: Network,
-  bounds: { minDurationMs: number; maxDurationMs: number },
-): number[] {
-  const days = [30, 60, 90].map((d) => d * DAY_MS);
-  const minutes =
-    network === "devnet" ? [2 * 60_000, 5 * 60_000, 30 * 60_000] : [];
-  return [...minutes, ...days].filter(
-    (t) => t >= bounds.minDurationMs && t <= bounds.maxDurationMs,
+  const aprPct = yearlyRatePct(
+    input.stakingApyPct,
+    input.loanSizePct,
+    input.extraRepayPct,
+    input.termMs,
   );
-}
-
-/** Principal on offer per loan-size bucket (30/40/50, nearest), for the market chart. */
-export function offeredBySize(
-  offers: OfferView[],
-): { loanSizePct: number; principal: bigint }[] {
-  return LOAN_SIZES.map((size) => ({
-    loanSizePct: size,
-    principal: offers
-      .filter(
-        (o) => o.loanSizePct !== null && nearestSize(o.loanSizePct) === size,
-      )
-      .reduce((sum, o) => sum + o.principalAmount, 0n),
-  }));
-}
-
-export function nearestSize(pct: number): number {
-  return LOAN_SIZES.reduce((best, s) =>
-    Math.abs(s - pct) < Math.abs(best - pct) ? s : best,
-  );
-}
-
-export function averageApy(points: { apyPct: number }[]): number {
-  if (points.length === 0) return FALLBACK_STAKING_APY;
-  return points.reduce((s, p) => s + p.apyPct, 0) / points.length;
+  const earn =
+    (input.principal *
+      BigInt(Math.round(aprPct * 100)) *
+      BigInt(input.termMs)) /
+    (10_000n * BigInt(YEAR_MS));
+  const usd = collateralUsd(collateral, input.adaUsd);
+  return {
+    aprPct,
+    earn,
+    collateralLovelace: collateral,
+    collateralUsd: usd,
+    walkAway: walkAwayPrice(
+      repayFor(input.principal, input.extraRepayPct),
+      collateral,
+      input.decimals,
+    ),
+    halfUsd: usd / 2,
+  };
 }
