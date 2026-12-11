@@ -11,6 +11,7 @@ import { every } from "./jobs.js";
 import { createLogger } from "./logger.js";
 import { PriceService } from "./market/price.js";
 import { latestApyPct, refreshLenderRewards, refreshStakingYield } from "./market/staking.js";
+import { ipKey } from "./http/rate-limit.js";
 import { indexerForward } from "./routes/chain-proxy.js";
 import { loadSdk } from "./sdk.js";
 import { Store } from "./store.js";
@@ -77,7 +78,7 @@ const app = createApp({
   chainForward: config.indexerUrl
     ? indexerForward(config.indexerUrl, config.blockfrostProjectId)
     : null,
-  clientIp: (c) => getConnInfo(c).remote.address ?? "unknown",
+  clientIp: (c) => ipKey(getConnInfo(c).remote.address ?? "unknown"),
 });
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {

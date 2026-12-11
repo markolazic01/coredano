@@ -2,7 +2,7 @@ import { bech32 } from "@scure/base";
 import { describe, expect, it } from "vitest";
 import { stakeAddress } from "../src/cardano/address.js";
 import { ChainError } from "../src/chain/types.js";
-import { RateLimiter } from "../src/http/rate-limit.js";
+import { RateLimiter, ipKey } from "../src/http/rate-limit.js";
 import type { Faucet } from "../src/sdk.js";
 import { BORROWER, LENDER, baseAddress, deployment, h } from "./fakes.js";
 import { NOW, makeApp } from "./helpers.js";
@@ -209,5 +209,25 @@ describe("RateLimiter", () => {
     expect(limiter.take("b")).toBe(true);
     expect(limiter.take("c")).toBe(true);
     expect(limiter.take("a")).toBe(true);
+  });
+});
+
+describe("RateLimiter memory", () => {
+  it("never holds more than maxKeys, even when every key is inside its window", () => {
+    const limiter = new RateLimiter(1, 1000, () => NOW, 2);
+    for (const key of ["a", "b", "c", "d"]) limiter.take(key);
+    expect(limiter.size).toBe(2);
+  });
+});
+
+describe("ipKey", () => {
+  it("keys IPv6 by its /64, so one host cannot rotate through its own prefix", () => {
+    expect(ipKey("2001:db8:1:2:aaaa::1")).toBe(ipKey("2001:db8:1:2:bbbb::9"));
+    expect(ipKey("2001:db8:1:2::1")).not.toBe(ipKey("2001:db8:1:3::1"));
+  });
+
+  it("keeps IPv4, including IPv4-mapped IPv6, as the address", () => {
+    expect(ipKey("10.0.0.1")).toBe("10.0.0.1");
+    expect(ipKey("::ffff:10.0.0.1")).toBe("10.0.0.1");
   });
 });
