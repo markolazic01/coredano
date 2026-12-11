@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Fast checks on staged files only. The full gate is `just check`.
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+
+gitleaks protect --staged --no-banner --redact
+
+if echo "$staged" | grep -q '^on-chain/.*\.ak$'; then
+  (cd "$root/on-chain" && aiken fmt --check)
+fi
+
+for pkg in off-chain backend frontend; do
+  files=$(echo "$staged" | grep -E "^$pkg/.*\.(ts|tsx|js|mjs|json|css|md)$" | sed "s#^$pkg/##" || true)
+  if [ -n "$files" ] && [ -x "$root/$pkg/node_modules/.bin/prettier" ]; then
+    (cd "$root/$pkg" && echo "$files" | xargs ./node_modules/.bin/prettier --check)
+  fi
+done

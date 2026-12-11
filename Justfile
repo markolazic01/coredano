@@ -54,3 +54,53 @@ clean:
     just -f devnet/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'
+
+# --- Quality gate (docs/stage1/QUALITY.md) ---
+# Runs every component's `check` (format, lint, types, tests, audit), then the
+# repo-wide secret and static-analysis scans. A component without a `check`
+# target yet is reported and skipped, so a track never blocks another.
+check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for dir in on-chain off-chain backend frontend; do
+      if [ -f "$dir/Justfile" ] && just -f "$dir/Justfile" --summary | tr ' ' '\n' | grep -qx check; then
+        echo "▶ $dir · check"
+        just -f "$dir/Justfile" check
+      else
+        echo "· $dir · no check target yet, skipped"
+      fi
+    done
+    echo "▶ secrets · gitleaks"
+    gitleaks detect --no-banner --redact --source .
+    existing=$(for d in off-chain backend frontend; do if [ -d "$d/src" ]; then echo "$d"; fi; done)
+    if [ -n "$existing" ]; then
+      echo "▶ static analysis · semgrep"
+      semgrep scan --quiet --error --metrics=off --config p/typescript --config p/secrets --config p/nodejsscan --exclude node_modules --exclude dist $existing
+    fi
+    echo "✓ check passed"
+
+# Check the local toolchain (read-only; never starts or stops a devnet).
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    bad=0
+    need() { # name, version command, minimum (major.minor), install hint
+      if ! command -v "$1" >/dev/null 2>&1; then echo "✗ $1 missing · $4"; bad=1; return; fi
+      v=$(eval "$2" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1)
+      if [ -n "$3" ] && [ "$(printf '%s\n%s\n' "$3" "$v" | sort -V | head -1)" != "$3" ]; then echo "✗ $1 $v, need $3+ · $4"; bad=1; else echo "✓ $1 $v"; fi
+    }
+    need node "node -v" 24.0 "brew install node"
+    need just "just --version" 1.40 "brew install just"
+    need aiken "aiken --version" 1.1.24 "brew install aiken-lang/tap/aiken"
+    need java "java -version 2>&1" 21.0 "brew install openjdk@21"
+    need jq "jq --version" "" "brew install jq"
+    need gitleaks "gitleaks version" "" "brew install gitleaks"
+    need semgrep "semgrep --version" "" "brew install semgrep"
+    if npm ls -g @bloxbean/yaci-devkit >/dev/null 2>&1; then echo "✓ yaci-devkit $(npm ls -g @bloxbean/yaci-devkit | grep -oE 'yaci-devkit@[0-9.]+' | cut -d@ -f2)"; else echo "✗ yaci-devkit missing · npm install -g @bloxbean/yaci-devkit"; bad=1; fi
+    [ -f .env ] && echo "✓ .env present" || echo "· .env will be created from .env.example on first build"
+    exit $bad
+
+# Install the git pre-commit hook (fast format and secret checks on staged files).
+hooks:
+    git config core.hooksPath scripts/hooks
+    @echo "✓ pre-commit hook installed"
