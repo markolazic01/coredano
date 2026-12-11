@@ -116,6 +116,7 @@ export const responses: Record<string, unknown> = {
     { epoch: 9, amount: "500000", pool_id: "pool1a", type: "refund" },
   ],
   [`/accounts/${STAKE}/rewards?order=desc&count=2&page=2`]: [
-    { epoch: 8, amount: "1200000", pool_id: "pool1a", type: "member" },
+    // Yaci Store sends the amount as a JSON number.
+    { epoch: 8, amount: 1200000, pool_id: "pool1a", type: "member" },
   ],
 };

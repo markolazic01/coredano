@@ -66,7 +66,9 @@ const poolIdsSchema = z.array(z.string());
 const poolHistorySchema = z.array(
   z.object({ epoch: z.number().int(), active_stake: z.string(), rewards: z.string() }),
 );
-const accountRewardsSchema = z.array(z.object({ epoch: z.number().int(), amount: z.string() }));
+// Blockfrost sends amounts as strings, Yaci Store as JSON numbers.
+const lovelaceSchema = z.union([z.string().regex(/^\d+$/), z.number().int().nonnegative()]);
+const accountRewardsSchema = z.array(z.object({ epoch: z.number().int(), amount: lovelaceSchema }));
 
 const toBlock = (b: z.infer<typeof blockSchema>): Block => ({
   height: b.height,
