@@ -33,3 +33,4 @@ devnet/yaci-cli.history
 # Claude Code: agent worktrees and personal settings
 .claude/worktrees/
 .claude/settings.local.json
+.git-hook-stamps/
