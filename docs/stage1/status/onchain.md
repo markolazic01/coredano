@@ -11,3 +11,8 @@ Append one entry per ticket: id, done or blocked, the tail of `just check`, inte
 ## A3 done
 - Cancel: lender authorises (key signature, or a withdrawal of the script credential), only script input, exactly its NFT burned. Tests: `tests/cancel.ak`.
 - `just check`: `Summary 2724 checks, 0 errors, 0 warnings`.
+
+## A4 done
+- Accept: full loan address pinned with `Inline(lender_stake)`, exact value, Active datum equality, times from the upper bound, fee (0 allowed) to the treasury, no minting. Tests: `tests/accept.ak`, including stake hijack (attacker key, none, key hash as script).
+- Flag: the ticket says "the principal goes to the borrower", the spec says the validator does not check it. I followed the spec (the borrower builds the transaction; `accept_offer_ignores_where_the_principal_goes`). Coordinator: confirm or change the spec.
+- `just check`: `Summary 2724 checks, 0 errors, 0 warnings`.
