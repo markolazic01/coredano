@@ -31,7 +31,7 @@ Each component's `Justfile` has a `check` target. The root `check` runs them all
 | backend | routes, indexer, rate limits | `fast-check`: zod rejects malformed input, the indexer ignores garbage datums, pagination is stable | API contract tests against INTERFACES.md |
 | frontend | Vitest and Testing Library for every screen's states (empty, loading, error, wallet missing) | `fast-check` on loan math (loan size, cost, at-risk price) | Playwright: the borrow, repay and default flows; `@axe-core/playwright` accessibility scan on every screen |
 
-**After every edit (Claude Code hook):** `scripts/hooks/after-edit.sh` runs on each file an agent writes. It does format and lint on that file, plus the tests related to it (Aiken: a quick `check`; TypeScript: `vitest related`). A failure goes straight back to the agent to fix before it moves on.
+**After every edit (Claude Code hook):** `scripts/hooks/after-edit.sh` runs on each file an agent writes. Every edit gets format and lint on that file, which takes about a second. The related tests (Aiken: a quick `check`; TypeScript: `vitest related`) run at most once every 5 minutes per component (`AFTER_EDIT_THROTTLE`). A failure goes straight back to the agent. The exhaustive run is `just check`, once per ticket.
 
 **Pre-commit hook** (`scripts/hooks/pre-commit`, installed by `just hooks`): Prettier and Aiken format checks on staged files, and `gitleaks protect --staged`. It is fast, so it never blocks for long; the full gate runs before a ticket closes.
 
