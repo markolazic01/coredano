@@ -320,6 +320,56 @@ test accept_offer_at_expires_at_succeeds() {
   )
 }
 
+// Time: the loan opens before its repay window, and the window is not empty.
+
+/// Accept under Settings `s`, with the Active datum computed from `s`.
+fn accept_under(s: ProtocolSettings) -> Bool {
+  let maturity = opened_at + terms().duration_ms
+  let tx = with_active(
+    active(
+      f.borrower_address(),
+      reserve,
+      maturity - s.repay_window_ms,
+      maturity + s.grace_ms,
+    ),
+  )
+  accept(Transaction { ..tx, reference_inputs: [settings_input(s)] })
+}
+
+test accept_offer_with_the_widest_repay_window_succeeds() {
+  accept_under(
+    ProtocolSettings {
+      ..protocol_settings(),
+      repay_window_ms: terms().duration_ms - 1,
+    },
+  )
+}
+
+test accept_offer_born_in_its_repay_window_fails() fail {
+  accept_under(
+    ProtocolSettings {
+      ..protocol_settings(),
+      repay_window_ms: terms().duration_ms,
+    },
+  )
+}
+
+test accept_offer_born_claimable_fails() fail {
+  accept_under(
+    ProtocolSettings { ..protocol_settings(), grace_ms: -terms().duration_ms },
+  )
+}
+
+test accept_offer_with_an_empty_repay_window_fails() fail {
+  accept_under(
+    ProtocolSettings { ..protocol_settings(), repay_window_ms: 0, grace_ms: 0 },
+  )
+}
+
+test accept_offer_with_no_grace_succeeds() {
+  accept_under(ProtocolSettings { ..protocol_settings(), grace_ms: 0 })
+}
+
 test accept_offer_after_expires_at_fails() fail {
   accept(
     Transaction {

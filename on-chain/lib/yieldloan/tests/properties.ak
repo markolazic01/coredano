@@ -16,7 +16,7 @@ use yieldloan/tests/fixtures.{
   treasury_output,
 } as f
 use yieldloan/time
-use yieldloan/types.{LoanTerms, Offer, ProtocolSettings}
+use yieldloan/types.{Active, LoanTerms, Offer, PositionDatum, ProtocolSettings}
 
 fn accept(tx: Transaction) -> Bool {
   offer.accept(
@@ -236,4 +236,81 @@ test prop_loan_window_is_ordered(
   )
   let maturity = opened + duration
   from <= maturity && maturity <= default && from >= opened
+}
+
+// Time, model of the Active states: accept opens a loan only when its states
+// come in order (before the window, repay window, claimable), so every Active
+// state it can produce has an exit. Settings are fuzzed past their valid
+// ranges, as they can change between offer and accept.
+
+fn window_under(window: Int, grace: Int) -> (ProtocolSettings, Int, Int) {
+  let s = ProtocolSettings {
+    ..protocol_settings(),
+    repay_window_ms: window,
+    grace_ms: grace,
+  }
+  let maturity = f.opened_at + terms().duration_ms
+  (s, maturity - window, maturity + grace)
+}
+
+fn active_at(from: Int, default: Int) -> PositionDatum {
+  Active {
+    terms: terms(),
+    borrower_address: f.borrower_address(),
+    reserve_lovelace: reserve,
+    repay_from: from,
+    default_from: default,
+  }
+}
+
+fn accept_under(window: Int, grace: Int) -> Bool {
+  let (s, from, default) = window_under(window, grace)
+  let datum = active_at(from, default)
+  let tx = with_loan(Output { ..loan_output(), datum: InlineDatum(datum) })
+  accept(Transaction { ..tx, reference_inputs: [settings_input(s)] })
+}
+
+fn settings_fuzzer() -> Fuzzer<(Int, Int)> {
+  let duration = terms().duration_ms
+  fuzz.both(
+    fuzz.int_between(-duration, 2 * duration),
+    fuzz.int_between(-2 * duration, duration),
+  )
+}
+
+fn is_ordered_under(window: Int, grace: Int) -> Bool {
+  let (_, from, default) = window_under(window, grace)
+  time.is_ordered(f.opened_at, from, default)
+}
+
+test prop_accept_of_an_unordered_loan_window_fails(
+  (window, grace) via settings_fuzzer(),
+) fail {
+  expect !is_ordered_under(window, grace)
+  accept_under(window, grace)
+}
+
+test prop_every_accepted_loan_can_be_repaid_and_then_claimed(
+  (window, grace) via settings_fuzzer(),
+) {
+  let (_, from, default) = window_under(window, grace)
+  if is_ordered_under(window, grace) {
+    let datum = active_at(from, default)
+    let at = fn(tx: Transaction) { position.spent(loan_ref, tx.inputs) }
+    let repaid = Transaction {
+      ..repay_tx(),
+      validity_range: range(from, default),
+    }
+    let claimed = Transaction {
+      ..claim_tx(),
+      validity_range: range(default, default + 1000),
+    }
+    and {
+      accept_under(window, grace),
+      loan.repay(datum, at(repaid), repaid),
+      loan.claim_default(datum, at(claimed), claimed),
+    }
+  } else {
+    True
+  }
 }

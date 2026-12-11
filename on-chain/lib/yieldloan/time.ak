@@ -55,6 +55,23 @@ pub fn loan_window(
   (maturity - settings.repay_window_ms, maturity + settings.grace_ms)
 }
 
+/// A loan opens before its repay window, and the window is not empty: every
+/// Active state has an exit (repay, then claim default). Settings are checked
+/// for this when written, but they can change between offer and accept, so
+/// accept checks it again (spec/yieldloan.md, Time).
+pub fn is_ordered(opened_at: Int, repay_from: Int, default_from: Int) -> Bool {
+  opened_at < repay_from && repay_from < default_from
+}
+
+test is_ordered_cases() {
+  and {
+    is_ordered(0, 1, 2),
+    !is_ordered(1, 1, 2),
+    !is_ordered(0, 2, 2),
+    !is_ordered(0, 3, 2),
+  }
+}
+
 test starts_at_or_after_cases() {
   and {
     starts_at_or_after(interval.after(10), 10),
