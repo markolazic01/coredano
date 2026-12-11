@@ -38,5 +38,22 @@ Append one entry per ticket: id, done or blocked, the tail of `just check`, inte
 | claim default | 449,860 | 146,401,211 | 3.2% / 1.5% |
 | burn (mint) | 156,447 | 58,525,191 | 1.1% / 0.6% |
 
-- Repay and cancel also run the mint handler (`BurnPosition`), so add the burn row to them.
+- Cancel, repay and claim default also run the mint handler (`BurnPosition`): add the burn row to each.
 - `just check`: `Summary 2724 checks, 0 errors, 0 warnings` · `7043 bytes`.
+
+## A8 done
+Self-review against the 33-item review-contract checklist. No open critical or high findings. The items that apply:
+- 1 double satisfaction and 8 invariant: at most one script input per transaction, and every lender payout carries the position-name tag.
+- 5 staking: the loan output's full address is pinned. Lender and borrower payouts compare full addresses.
+- 10 and 29 minting: create mints exactly `{name: 1}`. Each spend requires `{name: -1}`, and accept requires nothing minted under the policy. Burning alone needs the NFT, which only ever sits at the script.
+- 14 and 19 authentication: Settings is found by its NFT among reference inputs. A position is found by exactly one policy token.
+- 15 time: an accept range is finite and at most `max_validity_ms` wide. The borrower can therefore push `opened_at` later by up to that much, which is bounded and accepted.
+- 22 dust: offer and loan values are exact.
+- 23 unpayable addresses: `lender_address` is checked at create and `borrower_address` at accept.
+
+Documented, not fixed:
+- A script lender is authorised for cancel by the mere presence of its withdrawal (the ContractsLibrary caution). Its withdraw handler must check the transaction itself.
+- A `lender_stake` of the YieldLoan script hash would lock that loan's rewards. Only the lender loses, and the spec allows any credential.
+- Interface note for B and C: value sent to the script without a position NFT can never be spent, so `decodePosition` must require exactly one policy token.
+- Root `just check` blocker, outside my directories: the root Justfile line `existing=$(for d in ...; do [ -d "$d/src" ] && echo "$d"; done)` exits 1 under `set -e` when the last directory has no `src`, so root check fails right after gitleaks ("no leaks found"). Fix: append `|| true`, or use `if`.
+- `just check` (on-chain): `Summary 2724 checks, 0 errors, 0 warnings` · `7043 bytes`.
