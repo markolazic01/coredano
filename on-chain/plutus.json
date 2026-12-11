@@ -110,10 +110,89 @@
       ],
       "compiledCode": "58e20101002229800aba2aba1aab9faab9eaab9dab9a9bae0039bae0024888888896600264646644b30013370e900118041baa0018994c004c0300066018601a0033232330010013756601c601e601e601e601e60186ea8c03801c8966002003003899192cc004cdc8805800c56600266e3c02c00626eacc03c00a00a806a26600800860240068068dd718068009807800a01c14bd6f7b6302444b300130100018992cc004cdc3a40026eb4c038006266e3cdd71806800805c5282018300f0018b201c18049baa0018b200e30090013009300a001300900130053754013149a26cac8019",
       "hash": "8852c93eced77bf2f47bf8dcfae478e32556b98df0533235f8cf7655"
+    },
+    {
+      "title": "yieldloan.yieldloan.mint",
+      "redeemer": {
+        "title": "redeemer",
+        "schema": {
+          "$ref": "#/definitions/yieldloan~1types~1MintAction"
+        }
+      },
+      "parameters": [
+        {
+          "title": "settings_policy",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1PolicyId"
+          }
+        },
+        {
+          "title": "settings_token_name",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1AssetName"
+          }
+        }
+      ],
+      "compiledCode": "5901a40101002229800aba2aba1aab9faab9eaab9dab9a9bae0039bae00248888888966002646465300130073754003370e90014dc3a4001300a0039805001244444b300130030058cc004dd7180798069baa0068acc004c00cc030dd5000c5a2c805a60186ea8005222598009803000c4c966002602800313259800980418089baa0018991919912cc004c06400e01116405c6eb4c058004dd7180b001180b00098091baa0018b202030130018b2024301037540091598009803800c56600260206ea801200516404516403880711598009802002c4c8ca60022b30013005300e3754003132598009803000c5a2b300130070018b456600266e1d20040018b45900e201c4038601c6ea800e2c806a601c6ea800e60220049112cc004c02000a2b30013012375400d0038b20268acc004c02400a26464b30013017002802c590151bad30150013012375400d15980099b874801000a2b30013012375400d0038b20268acc004cdc3a400c00515980098091baa006801c5901345901020204040808060206022002601a6ea801a2c805900b0c024c028004c024004c014dd5004c52689b2b20061",
+      "hash": "4544ce0f7ef55f9f2c87fed1e7b6968a5cbf89fe2351cdfaf25c86b4"
+    },
+    {
+      "title": "yieldloan.yieldloan.spend",
+      "datum": {
+        "title": "datum",
+        "schema": {
+          "$ref": "#/definitions/yieldloan~1types~1PositionDatum"
+        }
+      },
+      "redeemer": {
+        "title": "redeemer",
+        "schema": {
+          "$ref": "#/definitions/yieldloan~1types~1SpendAction"
+        }
+      },
+      "parameters": [
+        {
+          "title": "settings_policy",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1PolicyId"
+          }
+        },
+        {
+          "title": "settings_token_name",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1AssetName"
+          }
+        }
+      ],
+      "compiledCode": "5901a40101002229800aba2aba1aab9faab9eaab9dab9a9bae0039bae00248888888966002646465300130073754003370e90014dc3a4001300a0039805001244444b300130030058cc004dd7180798069baa0068acc004c00cc030dd5000c5a2c805a60186ea8005222598009803000c4c966002602800313259800980418089baa0018991919912cc004c06400e01116405c6eb4c058004dd7180b001180b00098091baa0018b202030130018b2024301037540091598009803800c56600260206ea801200516404516403880711598009802002c4c8ca60022b30013005300e3754003132598009803000c5a2b300130070018b456600266e1d20040018b45900e201c4038601c6ea800e2c806a601c6ea800e60220049112cc004c02000a2b30013012375400d0038b20268acc004c02400a26464b30013017002802c590151bad30150013012375400d15980099b874801000a2b30013012375400d0038b20268acc004cdc3a400c00515980098091baa006801c5901345901020204040808060206022002601a6ea801a2c805900b0c024c028004c024004c014dd5004c52689b2b20061",
+      "hash": "4544ce0f7ef55f9f2c87fed1e7b6968a5cbf89fe2351cdfaf25c86b4"
+    },
+    {
+      "title": "yieldloan.yieldloan.else",
+      "redeemer": {
+        "schema": {}
+      },
+      "parameters": [
+        {
+          "title": "settings_policy",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1PolicyId"
+          }
+        },
+        {
+          "title": "settings_token_name",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1AssetName"
+          }
+        }
+      ],
+      "compiledCode": "5901a40101002229800aba2aba1aab9faab9eaab9dab9a9bae0039bae00248888888966002646465300130073754003370e90014dc3a4001300a0039805001244444b300130030058cc004dd7180798069baa0068acc004c00cc030dd5000c5a2c805a60186ea8005222598009803000c4c966002602800313259800980418089baa0018991919912cc004c06400e01116405c6eb4c058004dd7180b001180b00098091baa0018b202030130018b2024301037540091598009803800c56600260206ea801200516404516403880711598009802002c4c8ca60022b30013005300e3754003132598009803000c5a2b300130070018b456600266e1d20040018b45900e201c4038601c6ea800e2c806a601c6ea800e60220049112cc004c02000a2b30013012375400d0038b20268acc004c02400a26464b30013017002802c590151bad30150013012375400d15980099b874801000a2b30013012375400d0038b20268acc004cdc3a400c00515980098091baa006801c5901345901020204040808060206022002601a6ea801a2c805900b0c024c028004c024004c014dd5004c52689b2b20061",
+      "hash": "4544ce0f7ef55f9f2c87fed1e7b6968a5cbf89fe2351cdfaf25c86b4"
     }
   ],
   "definitions": {
     "ByteArray": {
+      "title": "ByteArray",
       "dataType": "bytes"
     },
     "Data": {
@@ -122,6 +201,153 @@
     },
     "Int": {
       "dataType": "integer"
+    },
+    "Option<cardano/address/StakeCredential>": {
+      "title": "Option",
+      "anyOf": [
+        {
+          "title": "Some",
+          "description": "An optional value.",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/cardano~1address~1StakeCredential"
+            }
+          ]
+        },
+        {
+          "title": "None",
+          "description": "Nothing.",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": []
+        }
+      ]
+    },
+    "aiken/crypto/ScriptHash": {
+      "title": "ScriptHash",
+      "dataType": "bytes"
+    },
+    "aiken/crypto/VerificationKeyHash": {
+      "title": "VerificationKeyHash",
+      "dataType": "bytes"
+    },
+    "cardano/address/Address": {
+      "title": "Address",
+      "description": "A Cardano `Address` typically holding one or two credential references.\n\n Note that legacy bootstrap addresses (a.k.a. 'Byron addresses') are\n completely excluded from Plutus contexts. Thus, from an on-chain\n perspective only exists addresses of type 00, 01, ..., 07 as detailed\n in [CIP-0019 :: Shelley Addresses](https://github.com/cardano-foundation/CIPs/tree/master/CIP-0019/#shelley-addresses).",
+      "anyOf": [
+        {
+          "title": "Address",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "payment_credential",
+              "$ref": "#/definitions/cardano~1address~1PaymentCredential"
+            },
+            {
+              "title": "stake_credential",
+              "$ref": "#/definitions/Option<cardano~1address~1StakeCredential>"
+            }
+          ]
+        }
+      ]
+    },
+    "cardano/address/Credential": {
+      "title": "Credential",
+      "description": "A general structure for representing an on-chain `Credential`.\n\n Credentials are always one of two kinds: a direct public/private key\n pair, or a script (native or Plutus).",
+      "anyOf": [
+        {
+          "title": "VerificationKey",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            }
+          ]
+        },
+        {
+          "title": "Script",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": [
+            {
+              "$ref": "#/definitions/aiken~1crypto~1ScriptHash"
+            }
+          ]
+        }
+      ]
+    },
+    "cardano/address/PaymentCredential": {
+      "title": "PaymentCredential",
+      "description": "A general structure for representing an on-chain `Credential`.\n\n Credentials are always one of two kinds: a direct public/private key\n pair, or a script (native or Plutus).",
+      "anyOf": [
+        {
+          "title": "VerificationKey",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            }
+          ]
+        },
+        {
+          "title": "Script",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": [
+            {
+              "$ref": "#/definitions/aiken~1crypto~1ScriptHash"
+            }
+          ]
+        }
+      ]
+    },
+    "cardano/address/StakeCredential": {
+      "title": "StakeCredential",
+      "description": "Represent a type of object that can be represented either inline (by hash)\n or via a reference (i.e. a pointer to an on-chain location).\n\n This is mainly use for capturing pointers to a stake credential\n registration certificate in the case of so-called pointer addresses.",
+      "anyOf": [
+        {
+          "title": "Inline",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/cardano~1address~1Credential"
+            }
+          ]
+        },
+        {
+          "title": "Pointer",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": [
+            {
+              "title": "slot_number",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "transaction_index",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "certificate_index",
+              "$ref": "#/definitions/Int"
+            }
+          ]
+        }
+      ]
+    },
+    "cardano/assets/AssetName": {
+      "title": "AssetName",
+      "dataType": "bytes"
+    },
+    "cardano/assets/PolicyId": {
+      "title": "PolicyId",
+      "dataType": "bytes"
     },
     "cardano/transaction/OutputReference": {
       "title": "OutputReference",
@@ -158,6 +384,192 @@
           "title": "Burn",
           "dataType": "constructor",
           "index": 1,
+          "fields": []
+        }
+      ]
+    },
+    "yieldloan/types/Asset": {
+      "title": "Asset",
+      "description": "A native token, identified by its policy id and asset name.",
+      "anyOf": [
+        {
+          "title": "Asset",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "policy_id",
+              "$ref": "#/definitions/cardano~1assets~1PolicyId"
+            },
+            {
+              "title": "asset_name",
+              "$ref": "#/definitions/cardano~1assets~1AssetName"
+            }
+          ]
+        }
+      ]
+    },
+    "yieldloan/types/LoanTerms": {
+      "title": "LoanTerms",
+      "description": "The terms a lender fixes when creating an offer. Accepting an offer copies\n them into the active loan unchanged, so \"the terms did not change\" is a\n single equality check.\n\n All amounts are in the asset's smallest unit and all times are in\n milliseconds. The types do not bound the integers: the validator rejects\n non-positive amounts and out-of-range durations when the offer is created.",
+      "anyOf": [
+        {
+          "title": "LoanTerms",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "lender_address",
+              "description": "Where the lender is paid, on repayment and on default.",
+              "$ref": "#/definitions/cardano~1address~1Address"
+            },
+            {
+              "title": "lender_stake",
+              "description": "Stake credential the collateral UTxO must carry while the loan is active.\n A key pays the rewards to a wallet. A script lets a contract, such as a\n reward router, receive them.",
+              "$ref": "#/definitions/cardano~1address~1Credential"
+            },
+            {
+              "title": "principal_asset",
+              "description": "The token being lent.",
+              "$ref": "#/definitions/yieldloan~1types~1Asset"
+            },
+            {
+              "title": "principal_amount",
+              "description": "Units of the principal asset the borrower receives.",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "repay_amount",
+              "description": "Units of the principal asset the lender is owed. At least\n `principal_amount`; the difference is the lender's cash premium.",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "collateral_lovelace",
+              "description": "Lovelace the borrower must lock as collateral.",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "duration_ms",
+              "description": "Loan term, counted from the moment the offer is accepted.",
+              "$ref": "#/definitions/Int"
+            }
+          ]
+        }
+      ]
+    },
+    "yieldloan/types/MintAction": {
+      "title": "MintAction",
+      "description": "Redeemer of the mint handler.",
+      "anyOf": [
+        {
+          "title": "MintPosition",
+          "description": "Mint one position NFT. `seed` is a UTxO spent by the same transaction;\n the token name is derived from it, which makes the NFT unique.",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "seed",
+              "$ref": "#/definitions/cardano~1transaction~1OutputReference"
+            }
+          ]
+        },
+        {
+          "title": "BurnPosition",
+          "description": "Burn position NFTs. The spend handler decides when a position may close.",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": []
+        }
+      ]
+    },
+    "yieldloan/types/PositionDatum": {
+      "title": "PositionDatum",
+      "description": "Datum of a position UTxO. A position is either an open offer holding the\n lender's principal, or an active loan holding the borrower's collateral.",
+      "anyOf": [
+        {
+          "title": "Offer",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "terms",
+              "$ref": "#/definitions/yieldloan~1types~1LoanTerms"
+            },
+            {
+              "title": "expires_at",
+              "description": "Last moment the offer can be accepted (POSIX milliseconds).",
+              "$ref": "#/definitions/Int"
+            }
+          ]
+        },
+        {
+          "title": "Active",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": [
+            {
+              "title": "terms",
+              "$ref": "#/definitions/yieldloan~1types~1LoanTerms"
+            },
+            {
+              "title": "borrower_address",
+              "description": "Where the collateral returns on repayment.",
+              "$ref": "#/definitions/cardano~1address~1Address"
+            },
+            {
+              "title": "reserve_lovelace",
+              "description": "Lovelace that came with the offer UTxO. It rides along with the\n collateral and returns to the lender when the loan closes.",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "repay_from",
+              "description": "Start of the repayment window (POSIX milliseconds).",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "default_from",
+              "description": "Maturity plus grace (POSIX milliseconds). Repayment must happen before\n it; from this moment on the lender may claim the collateral.",
+              "$ref": "#/definitions/Int"
+            }
+          ]
+        }
+      ]
+    },
+    "yieldloan/types/SpendAction": {
+      "title": "SpendAction",
+      "description": "Redeemer of the spend handler.",
+      "anyOf": [
+        {
+          "title": "CancelOffer",
+          "description": "The lender withdraws an open offer.",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": []
+        },
+        {
+          "title": "AcceptOffer",
+          "description": "A borrower takes an open offer. `max_fee` caps the protocol fee the\n borrower agrees to pay, in units of the principal asset.",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": [
+            {
+              "title": "max_fee",
+              "$ref": "#/definitions/Int"
+            }
+          ]
+        },
+        {
+          "title": "Repay",
+          "description": "The loan is repaid inside the repayment window.",
+          "dataType": "constructor",
+          "index": 2,
+          "fields": []
+        },
+        {
+          "title": "ClaimDefault",
+          "description": "The lender takes the collateral once the loan is in default.",
+          "dataType": "constructor",
+          "index": 3,
           "fields": []
         }
       ]
