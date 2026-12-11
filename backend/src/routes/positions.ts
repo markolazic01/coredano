@@ -20,6 +20,8 @@ const offersQuery = z.object({
   minLoanSize: z.coerce.number().min(0).max(1000).optional(),
   /** Longest term, in milliseconds. */
   term: z.coerce.number().int().positive().optional(),
+  /** A lender's bech32 address: their own offers, expired ones included, matched by payment credential. */
+  lender: z.string().min(1).max(200).optional(),
 });
 const loansQuery = z.object({ address: z.string().min(1).max(200) });
 const nameParam = z.object({ name: z.string().regex(/^[0-9a-f]{64}$/, "expected 32-byte hex") });
@@ -42,12 +44,26 @@ export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
     return c.json({ ...ctx.deployment, adaUsd: ctx.adaUsd });
   });
 
+  /** The market hides expired offers; a lender still sees theirs, to cancel them. */
+  const offerRows = (lender: string | undefined, term: number | undefined, now: number) => {
+    if (lender === undefined) {
+      return deps.store
+        .openOffers(term)
+        .filter((row) => row.expiresAt === null || row.expiresAt > now);
+    }
+    const payment = parseAddress(lender)?.payment?.hash;
+    if (payment === undefined) {
+      throw new ApiError(400, "bad_request", "lender: not a bech32 address");
+    }
+    return deps.store
+      .openOffersOf(payment)
+      .filter((row) => term === undefined || row.durationMs <= term);
+  };
+
   app.get("/api/offers", (c) => {
     const q = parseInput(offersQuery, c.req.query());
     const ctx = context();
-    const offers = deps.store
-      .openOffers(q.term)
-      .filter((row) => row.expiresAt === null || row.expiresAt > ctx.now)
+    const offers = offerRows(q.lender, q.term, ctx.now)
       .filter((row) => q.minLoanSize === undefined || (loanSizePct(row, ctx) ?? 0) >= q.minLoanSize)
       .map((row) => offerView(row, ctx));
     return c.json({ offers });

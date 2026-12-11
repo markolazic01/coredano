@@ -27,7 +27,10 @@ export default function MyLoans() {
 function Loans({ address, config }: { address: string; config: AppConfig }) {
   const startTx = useStartTx();
   const loans = useApi((a) => a.loans(address), `loans:${address}`);
-  const offers = useApi((a) => a.offers(), "offers:all");
+  const offers = useApi(
+    (a) => a.offers({ lender: address }),
+    `offers:lender:${address}`,
+  );
   const tok = (n: bigint) =>
     formatToken(n, config.principal.decimals, config.principal.ticker);
   return (
@@ -67,8 +70,7 @@ function Loans({ address, config }: { address: string; config: AppConfig }) {
       <section className="card section">
         <h2>Your open offers</h2>
         <Load value={offers}>
-          {(o) => {
-            const mine = o.offers.filter((x) => x.lender.address === address);
+          {({ offers: mine }) => {
             if (mine.length === 0)
               return <p className="muted">Your open offers: none.</p>;
             return (

@@ -286,6 +286,16 @@ export class Store {
     return rows.map(toPositionRow);
   }
 
+  /** A lender's open offers by payment credential, expired ones included, so they can still cancel. */
+  openOffersOf(paymentHash: string): PositionRow[] {
+    return this.db
+      .prepare(
+        "SELECT * FROM positions WHERE closed_as IS NULL AND kind = 'offer' AND lender_payment_hash = ? ORDER BY rowid",
+      )
+      .all(paymentHash)
+      .map(toPositionRow);
+  }
+
   /** Loans (positions that were accepted) where a credential is the borrower's or the lender's. */
   loansFor(payment: string | null, stake: string | null) {
     const loans = "kind = 'active' AND (closed_as IS NULL OR closed_as IN ('repaid', 'claimed'))";

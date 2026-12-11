@@ -30,6 +30,8 @@ export interface OfferQuery {
   minLoanSize?: number;
   /** term in milliseconds */
   term?: number;
+  /** A lender's address: their own open offers, expired ones included. */
+  lender?: string;
 }
 
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
@@ -85,6 +87,7 @@ export function createApiClient(
       if (q.minLoanSize !== undefined)
         params.set("minLoanSize", String(q.minLoanSize));
       if (q.term !== undefined) params.set("term", String(q.term));
+      if (q.lender !== undefined) params.set("lender", q.lender);
       const qs = params.toString();
       return request(offersSchema, `/api/offers${qs ? `?${qs}` : ""}`);
     },

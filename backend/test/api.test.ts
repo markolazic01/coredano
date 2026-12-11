@@ -95,6 +95,20 @@ describe("GET /api/offers", () => {
     },
   );
 
+  it("lists a lender's own open offers, expired ones included, by payment credential", async () => {
+    // Same payment key, another stake part: a multi-address wallet's other address.
+    const other = baseAddress("11", "99");
+    const { status, body } = await getJson(app, `/api/offers?lender=${other}`);
+    expect(status).toBe(200);
+    const offers = z.object({ offers: z.array(offerViewSchema) }).parse(body).offers;
+    expect(offers.map((o) => o.name)).toEqual([name("01"), name("03")]);
+  });
+
+  it("rejects a lender that is not a bech32 address", async () => {
+    const { status } = await getJson(app, "/api/offers?lender=nope");
+    expect(status).toBe(400);
+  });
+
   it("answers 503 before the contracts are deployed", async () => {
     const { status, body } = await getJson(makeApp({ store, deployment: null }).app, "/api/offers");
     expect(status).toBe(503);

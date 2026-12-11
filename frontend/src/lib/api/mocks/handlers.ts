@@ -33,8 +33,10 @@ export function createHandlers(baseUrl: string) {
       const q = new URL(request.url).searchParams;
       const minLoanSize = Number(q.get("minLoanSize") ?? 0);
       const term = q.get("term");
+      const lender = q.get("lender");
       const offers = offersFixture.filter(
         (o) =>
+          (lender === null || o.lender.address === lender) &&
           o.loanSizePct >= minLoanSize &&
           (term === null || o.durationMs === Number(term)),
       );

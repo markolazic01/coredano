@@ -2,7 +2,11 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { configFixture, offersFixture } from "../lib/api/mocks/fixtures";
+import {
+  configFixture,
+  MOCK_ADDRESS,
+  offersFixture,
+} from "../lib/api/mocks/fixtures";
 import { server, setupMockServer, TEST_API } from "../test/msw";
 import { fakeWallet, renderApp } from "../test/render";
 
@@ -132,6 +136,29 @@ describe("My loans", () => {
     );
     expect(
       await screen.findByRole("dialog", { name: "Cancel offer" }),
+    ).toBeInTheDocument();
+  });
+
+  it("asks for the lender's own offers, so expired ones can still be cancelled", async () => {
+    const expired = {
+      ...offersFixture[0],
+      // The wallet's other address, and past its expiry: the market hides it.
+      lender: { ...offersFixture[0]?.lender, address: "addr_test1other" },
+      expiresAt: "2020-01-01T00:00:00.000Z",
+    };
+    server.use(
+      http.get(`${TEST_API}/api/offers`, ({ request }) =>
+        HttpResponse.json({
+          offers:
+            new URL(request.url).searchParams.get("lender") === MOCK_ADDRESS
+              ? [expired]
+              : [],
+        }),
+      ),
+    );
+    renderApp("/loans", { wallet: fakeWallet() });
+    expect(
+      await screen.findByRole("button", { name: "Cancel" }),
     ).toBeInTheDocument();
   });
 
