@@ -85,6 +85,9 @@ pub fn validate(
             p.id,
             terms.principal_asset,
             fee,
+          ) && payout.no_withdrawal(
+            tx.withdrawals,
+            ids.stake_hash(template, p.policy, p.id),
           ),
           @"take: the open fee is paid to the treasury, tagged",
         ),

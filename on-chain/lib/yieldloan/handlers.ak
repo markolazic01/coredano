@@ -55,7 +55,7 @@ pub fn spend(
   when redeemer is {
     Take -> take.validate(settings_nft, template, datum, p, tx)
     Repay -> repay.validate(template, datum, p, tx)
-    ClaimDefault -> claim.validate(datum, p, tx)
+    ClaimDefault -> claim.validate(template, datum, p, tx)
     GiveNotice -> notice.validate(datum, p, tx)
     SetPayouts -> payouts.validate(datum, p, tx)
     Close -> close.validate(template, datum, p, tx)

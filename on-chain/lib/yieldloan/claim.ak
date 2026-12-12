@@ -7,13 +7,21 @@
 use cardano/assets
 use cardano/transaction.{Transaction}
 use yieldloan/guard.{require}
+use yieldloan/ids
 use yieldloan/payout
 use yieldloan/position.{Position}
 use yieldloan/time
-use yieldloan/types.{Active, Collateral, Ended, Nothing, PositionDatum}
+use yieldloan/types.{
+  Active, Collateral, Ended, Nothing, PositionDatum, StakeTemplate,
+}
 
 /// Active -> Ended, at or after `due + grace_ms`.
-pub fn validate(datum: PositionDatum, p: Position, tx: Transaction) -> Bool {
+pub fn validate(
+  template: StakeTemplate,
+  datum: PositionDatum,
+  p: Position,
+  tx: Transaction,
+) -> Bool {
   when datum is {
     // SM-D01, NP-06
     Active { terms, cycle, collateral_lovelace, due: Some(due), clock, .. } -> {
@@ -27,6 +35,14 @@ pub fn validate(datum: PositionDatum, p: Position, tx: Transaction) -> Bool {
             require(
               payout.pays_lovelace(tx.outputs, to, p.id, collateral_lovelace),
               @"claim: the collateral is paid to proceeds_to, tagged",
+            ),
+            // NP-13
+            require(
+              payout.no_withdrawal(
+                tx.withdrawals,
+                ids.stake_hash(template, p.policy, p.id),
+              ),
+              @"claim: no reward withdrawal beside a tagged payout",
             ),
             position.is_output(
               output,

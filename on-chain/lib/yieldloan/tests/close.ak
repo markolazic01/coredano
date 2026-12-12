@@ -208,3 +208,13 @@ test sm_x01_ec_13_close_ignores_paused_settings_passes() {
     },
   )
 }
+
+test sm_x03_ec_10_withdraw_and_close_without_deregistration_fails() fail {
+  close(
+    Transaction {
+      ..close_tx(),
+      certificates: [],
+      withdrawals: [Pair(Script(stake()), 5_000_000)],
+    },
+  )
+}
