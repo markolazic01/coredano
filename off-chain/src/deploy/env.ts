@@ -37,9 +37,18 @@ export interface Env {
 const readEnvFile = (path: string): Record<string, string> =>
   existsSync(path) ? parse(readFileSync(path)) : {};
 
-/** process.env wins over off-chain/.env, which wins over the root .env. */
-export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
-  const merged = { ...readEnvFile(resolve(ROOT_DIR, ".env")), ...readEnvFile(SECRETS_FILE) };
+/** The root .env overlaid with off-chain/.env (the deployer key wins there). */
+export const envFiles = (): Record<string, string> => ({
+  ...readEnvFile(resolve(ROOT_DIR, ".env")),
+  ...readEnvFile(SECRETS_FILE),
+});
+
+/** process.env wins over off-chain/.env, which wins over the root .env (`files`, injectable). */
+export function loadEnv(
+  source: Record<string, string | undefined> = process.env,
+  files: Record<string, string> = envFiles(),
+): Env {
+  const merged = files;
   const get = (key: string) => (source[key] ?? merged[key] ?? "").trim();
   const network = get("CARDANO_NETWORK") || "devnet";
   if (network !== "devnet" && network !== "preprod" && network !== "preview") {

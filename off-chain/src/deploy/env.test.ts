@@ -38,56 +38,77 @@ const projectIdOf = (p: unknown): unknown => {
 
 describe("loadEnv", () => {
   it("on preprod, a project id alone means Blockfrost's preprod API (as the backend reads it)", () => {
-    const env = loadEnv({
-      CARDANO_NETWORK: "preprod",
-      INDEXER_URL: "",
-      BLOCKFROST_PROJECT_ID: "preprodKEY",
-    });
+    const env = loadEnv(
+      {
+        CARDANO_NETWORK: "preprod",
+        INDEXER_URL: "",
+        BLOCKFROST_PROJECT_ID: "preprodKEY",
+      },
+      {},
+    );
     expect(env.indexerUrl).toBe(BLOCKFROST_PREPROD_URL);
   });
 
   it("on preview, a project id alone means Blockfrost's preview API", () => {
-    const env = loadEnv({ CARDANO_NETWORK: "preview", BLOCKFROST_PROJECT_ID: "previewKEY" });
+    const env = loadEnv({ CARDANO_NETWORK: "preview", BLOCKFROST_PROJECT_ID: "previewKEY" }, {});
     expect(env.indexerUrl).toBe(BLOCKFROST_PREVIEW_URL);
   });
 
   it("refuses an unknown network", () => {
-    expect(() => loadEnv({ CARDANO_NETWORK: "mainnet" })).toThrow(/devnet, preview or preprod/);
+    expect(() => loadEnv({ CARDANO_NETWORK: "mainnet" }, {})).toThrow(/devnet, preview or preprod/);
+  });
+
+  it("regression: the root .env never leaks into an explicit source (a preprod .env, devnet asked)", () => {
+    const files = { CARDANO_NETWORK: "preprod", BLOCKFROST_PROJECT_ID: "fileKEY" };
+    expect(loadEnv({}, files).network).toBe("preprod");
+    expect(loadEnv({ CARDANO_NETWORK: "devnet" }, files)).toMatchObject({
+      network: "devnet",
+      indexerUrl: "",
+    });
   });
 
   it("devnet never falls back to Blockfrost", () => {
-    expect(loadEnv({ BLOCKFROST_PROJECT_ID: "key" }).indexerUrl).toBe("");
+    expect(loadEnv({ BLOCKFROST_PROJECT_ID: "key" }, {}).indexerUrl).toBe("");
   });
 
   it("the price signer falls back to the deployer; price and admin keys parse", () => {
-    const env = loadEnv({
-      DEPLOYER_MNEMONIC: "a b c",
-      PRICE_FIXED_USD: "0.5",
-      PRICE_SOURCES: "binance, kraken",
-      ADMIN_MEMBERS: "aa,bb cc",
-      ADMIN_THRESHOLD: "2",
-    });
+    const env = loadEnv(
+      {
+        DEPLOYER_MNEMONIC: "a b c",
+        PRICE_FIXED_USD: "0.5",
+        PRICE_SOURCES: "binance, kraken",
+        ADMIN_MEMBERS: "aa,bb cc",
+        ADMIN_THRESHOLD: "2",
+      },
+      {},
+    );
     expect(env.priceSignerMnemonic).toEqual(["a", "b", "c"]);
     expect(env.priceFixedUsd).toBe(0.5);
     expect(env.priceSources).toEqual(["binance", "kraken"]);
     expect(env.adminMembers).toEqual(["aa", "bb", "cc"]);
     expect(env.adminThreshold).toBe(2);
-    const other = loadEnv({
-      DEPLOYER_MNEMONIC: "a",
-      PRICE_SIGNER_MNEMONIC: "x y",
-      PRICE_FIXED_USD: "-1",
-    });
+    const other = loadEnv(
+      {
+        DEPLOYER_MNEMONIC: "a",
+        PRICE_SIGNER_MNEMONIC: "x y",
+        PRICE_FIXED_USD: "-1",
+      },
+      {},
+    );
     expect(other.priceSignerMnemonic).toEqual(["x", "y"]);
     expect(other.priceFixedUsd).toBeNull();
     expect(other.priceSources).toEqual(["coingecko", "binance", "kraken"]);
   });
 
   it("keeps an explicit INDEXER_URL", () => {
-    const env = loadEnv({
-      CARDANO_NETWORK: "preprod",
-      INDEXER_URL: "https://example.org/api/v0",
-      BLOCKFROST_PROJECT_ID: "preprodKEY",
-    });
+    const env = loadEnv(
+      {
+        CARDANO_NETWORK: "preprod",
+        INDEXER_URL: "https://example.org/api/v0",
+        BLOCKFROST_PROJECT_ID: "preprodKEY",
+      },
+      {},
+    );
     expect(env.indexerUrl).toBe("https://example.org/api/v0");
   });
 });

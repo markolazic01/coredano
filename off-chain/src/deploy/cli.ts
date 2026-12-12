@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { nowOf } from "../yieldloan/chain.js";
 import { recordFromUsd } from "../yieldloan/updater.js";
 import type { Deployment, Network } from "../yieldloan/types.js";
-import { confirmed, deploy, deploymentPath, TUSDC } from "./deploy.js";
+import { confirmed, deploy, deploymentPath, describeError, TUSDC } from "./deploy.js";
 import { createProvider, loadEnv, walletFrom, type Env } from "./env.js";
 import { faucet } from "./faucet.js";
 import { keygen } from "./keygen.js";
@@ -96,7 +96,7 @@ async function main([command = "", ...args]: string[]): Promise<void> {
 
 if (process.argv[1]?.endsWith("cli.ts") === true) {
   main(process.argv.slice(2)).catch((error: unknown) => {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.stderr.write(`${describeError(error)}\n`);
     process.exitCode = 1;
   });
 }

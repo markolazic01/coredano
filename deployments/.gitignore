@@ -1,2 +1,4 @@
 # Devnet deployments are throwaway; preprod ones are committed.
 devnet.json
+# Side deployments on the same devnet (DEPLOYMENT_FILE), e.g. devnet-v1.json.
+devnet-*.json
