@@ -37,12 +37,10 @@ pub fn tag(id: PositionId) -> Datum {
 /// payouts, so a payout must not be a way to push foreign tokens onto its
 /// receiver.
 fn holds_only(value: Assets, asset: Asset) -> Bool {
-  list.all(
-    assets.flatten(value),
-    fn(entry) {
-      let (policy_id, asset_name, _) = entry
-      policy_id == assets.ada_policy_id || policy_id == asset.policy_id && asset_name == asset.asset_name
-    },
+  assets.without_lovelace(value) == assets.from_asset(
+    asset.policy_id,
+    asset.asset_name,
+    assets.quantity_of(value, asset.policy_id, asset.asset_name),
   )
 }
 
