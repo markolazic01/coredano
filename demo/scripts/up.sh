@@ -106,9 +106,8 @@ if [ "$DEPLOYED" = yes ]; then
   step "YieldLoan already deployed on this devnet ($DEMO_DEPLOYMENT): skipped"
 else
   step "Deploying YieldLoan v1 (admin, tUSDC, price record, Settings, loan script)"
+  # The deploy writes DEPLOYMENT_FILE (= DEMO_DEPLOYMENT), which the backend then reads.
   (eval "$(envfor deploy)"; just -f off-chain/Justfile deploy devnet)
-  # Until the SDK honours DEPLOYMENT_FILE (interface request), it writes deployments/devnet.json.
-  if [ ! -f "$DEMO_DEPLOYMENT" ] && [ -f deployments/devnet.json ]; then cp deployments/devnet.json "$DEMO_DEPLOYMENT"; fi
 fi
 
 step "Starting the backend on $DEMO_BACKEND_URL (indexer and API)"

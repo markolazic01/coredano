@@ -31,6 +31,22 @@ describe("loadConfig", () => {
     });
   });
 
+  it("DM-IR-1 passes: DEPLOYMENT_FILE picks another deployment file; blank means deployments/<network>.json", () => {
+    expect(loadConfig({ CARDANO_NETWORK: "preprod" }).deploymentFile).toBe(
+      "deployments/preprod.json",
+    );
+    expect(loadConfig({ DEPLOYMENT_FILE: "" }).deploymentFile).toBe("deployments/devnet.json");
+    expect(loadConfig({ DEPLOYMENT_FILE: "deployments/devnet-v1.json" }).deploymentFile).toBe(
+      "deployments/devnet-v1.json",
+    );
+  });
+
+  it("DM-IR-1 fails: a DEPLOYMENT_FILE that is not a .json file is refused by key", () => {
+    expect(() => loadConfig({ DEPLOYMENT_FILE: "deployments/devnet" })).toThrow(
+      "invalid environment: DEPLOYMENT_FILE",
+    );
+  });
+
   it("on preprod, a project id alone means Blockfrost's preprod API", () => {
     const config = loadConfig({ CARDANO_NETWORK: "preprod", BLOCKFROST_PROJECT_ID: "preprodKEY" });
     expect(config.indexerUrl).toBe("https://cardano-preprod.blockfrost.io/api/v0");

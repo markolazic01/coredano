@@ -37,7 +37,7 @@ const dataDir = resolve(BACKEND_DIR, config.dataDir);
 mkdirSync(dataDir, { recursive: true });
 
 const store = new Store(join(dataDir, `yieldloan-v1-${config.network}.sqlite`));
-const deploymentPath = join(REPO_ROOT, "deployments", `${config.network}.json`);
+const deploymentPath = resolve(REPO_ROOT, config.deploymentFile);
 // A malformed file at boot is still fatal; later edits are re-read on the fly (IDX-7).
 loadDeployment(deploymentPath);
 const deployment = deploymentSource(deploymentPath, (err) => {

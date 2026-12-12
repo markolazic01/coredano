@@ -24,6 +24,8 @@ const envSchema = z.object({
   ),
   FRONTEND_ORIGIN: z.preprocess(blankToUndefined, z.url().default("http://localhost:5173")),
   BACKEND_DATA_DIR: z.preprocess(blankToUndefined, z.string().default(".cache")),
+  // demo IR-1: another deployment file than deployments/<network>.json (a side deployment).
+  DEPLOYMENT_FILE: z.preprocess(blankToUndefined, z.string().endsWith(".json").optional()),
   POLL_INTERVAL_MS: z.preprocess(blankToUndefined, z.coerce.number().int().min(200).default(1000)),
   REWARDS_REFRESH_MS: z.preprocess(
     blankToUndefined,
@@ -109,6 +111,8 @@ export interface Config {
   port: number;
   frontendOrigin: string;
   dataDir: string;
+  /** The deployment file, absolute or relative to the repo root: DEPLOYMENT_FILE or deployments/<network>.json. */
+  deploymentFile: string;
   pollIntervalMs: number;
   /** How often stake accounts (rewards, pool, DRep, withdrawals) are re-read. */
   rewardsRefreshMs: number;
@@ -141,6 +145,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     port: e.BACKEND_PORT,
     frontendOrigin: e.FRONTEND_ORIGIN,
     dataDir: e.BACKEND_DATA_DIR,
+    deploymentFile: e.DEPLOYMENT_FILE ?? `deployments/${network}.json`,
     pollIntervalMs: e.POLL_INTERVAL_MS,
     rewardsRefreshMs: e.REWARDS_REFRESH_MS,
     stakingRefreshMs: e.STAKING_REFRESH_MS,

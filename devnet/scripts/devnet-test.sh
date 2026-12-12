@@ -36,6 +36,29 @@ fi
 
 DEVNET_PID=""
 
+# The tests run against the devnet and its components' suites.
+run_tests() {
+  INDEXER_URL="$API_URL" node integration.test.mjs
+  # Run any off-chain or fullstack component's suite against this devnet too.
+  # Its integration tests pick up INDEXER_URL and self-skip when no devnet is set.
+  for component in off-chain protocol; do
+    if [ -f "../$component/Justfile" ]; then
+      echo "Running $component integration tests against the devnet ..."
+      INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
+        just -f "../$component/Justfile" test
+    fi
+  done
+}
+
+# Attach mode: a devnet is already serving (a running demo, or `just dev`).
+# Starting a second one would run `yaci-devkit`, which kills the running one,
+# so test against it through its API and never start, stop or reset it.
+if curl -sf --max-time 5 "${API_URL}blocks/latest" >/dev/null 2>&1; then
+  echo "• A devnet is already running at $API_URL: testing against it (attach mode, never restarted)."
+  run_tests
+  exit 0
+fi
+
 # Is any of these PIDs (or `-PGID` process groups) still alive?
 any_alive() {
   for p in "$@"; do kill -0 "$p" 2>/dev/null && return 0; done
@@ -182,15 +205,5 @@ probe();
 " || { echo "✗ Devnet did not become ready."; exit 1; }
 
 # Devnet is up. Point the test at it explicitly (overrides ../.env) and run the
-# standalone smoke test.
-INDEXER_URL="$API_URL" node integration.test.mjs
-
-# Run any off-chain or fullstack component's suite against this devnet too. Its
-# integration tests pick up INDEXER_URL and self-skip when no devnet is set.
-for component in off-chain protocol; do
-  if [ -f "../$component/Justfile" ]; then
-    echo "Running $component integration tests against the devnet ..."
-    INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
-      just -f "../$component/Justfile" test
-  fi
-done
+# standalone smoke test, then the components' suites.
+run_tests
