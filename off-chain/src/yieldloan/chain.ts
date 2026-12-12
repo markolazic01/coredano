@@ -1,5 +1,7 @@
-// Chain reads the builders need: the network's slot clock, the Settings UTxO
-// and a position's UTxO. All through the injected fetcher.
+// Chain reads (INTERFACES.md section 3.3): Settings, the price record, a
+// position and its stake account, all through the injected fetcher. Settings
+// and the price record are found by their NFT, never by a stored reference:
+// propose and apply move them.
 import {
   customNetwork,
   YaciProvider,
@@ -8,31 +10,54 @@ import {
   type UTxO,
 } from "@meshsdk/core";
 
-import { bech32Address, parseDatum, YieldLoanError } from "./data.js";
-import { decodeSettingsDatum, type ProtocolSettings } from "./datum.js";
-import { decodePosition, quantityOf } from "./position.js";
-import type { Network, Position, UtxoRef, YieldLoanContext } from "./types.js";
-
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+import {
+  decodePositionDatum,
+  decodePriceRecord,
+  decodeProtocolSettings,
+  decodeSettingsDatum,
+} from "./codec.js";
+import { addressCredentials, parseDatum } from "./data.js";
+import { DataError, YieldLoanError } from "./errors.js";
+import { borrowerTokenName, lenderTokenName, positionIdOfName, stateTokenName } from "./ids.js";
+import { positionAddress, stakeScript } from "./scripts.js";
+import type {
+  Ctx,
+  Deployment,
+  Hex,
+  Network,
+  Position,
+  PriceRecord,
+  ProtocolSettings,
+  Unit,
+} from "./types.js";
 
 /**
  * A fetcher over any Blockfrost-compatible base URL with no key in it, such as the backend's
- * `/api/chain` proxy. YaciProvider states no network, so a builder for any network accepts it;
- * Mesh's BlockfrostProvider claims mainnet for a bare URL.
+ * `/api/chain` proxy. YaciProvider states no network, so a builder for any network accepts it.
  */
 export function chainFetcher(baseUrl: string): IFetcher {
   return new YaciProvider(`${baseUrl.replace(/\/+$/, "")}/`);
 }
 
+const record = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+
+async function genesis(fetcher: IFetcher): Promise<Record<string, unknown>> {
+  try {
+    return record(await fetcher.get("genesis"));
+  } catch (cause) {
+    throw new YieldLoanError("chain", "the chain's genesis is unreachable", { cause });
+  }
+}
+
 /** A devnet restarts with a new genesis, so its clock is read from the chain. */
 async function devnetConfig(fetcher: IFetcher): Promise<NetworkInput> {
-  const genesis = record(await fetcher.get("genesis"));
-  const systemStart = Number(genesis.system_start);
-  const slotLength = Number(genesis.slot_length);
-  const epochLength = Number(genesis.epoch_length);
+  const g = await genesis(fetcher);
+  const systemStart = Number(g.system_start);
+  const slotLength = Number(g.slot_length);
+  const epochLength = Number(g.epoch_length);
   if (![systemStart, slotLength, epochLength].every((n) => Number.isFinite(n) && n > 0)) {
-    throw new YieldLoanError("the devnet's genesis has no slot clock");
+    throw new YieldLoanError("chain", "the devnet's genesis has no slot clock");
   }
   return customNetwork({
     name: "devnet",
@@ -42,113 +67,232 @@ async function devnetConfig(fetcher: IFetcher): Promise<NetworkInput> {
   });
 }
 
-/** Preprod: k = 2160, f = 0.05, one-second slots, so 3k/f slots is 36 hours. */
-export const PREPROD_HORIZON_MS = 129_600_000;
+/** 3k/f slots of one second: preprod k = 2160, preview k = 432, f = 0.05. */
+export const HORIZON_MS: Record<Exclude<Network, "devnet">, number> = {
+  preprod: 129_600_000,
+  preview: 25_920_000,
+};
 
-/**
- * How far past the tip a node can turn a slot into POSIX time (3k/f slots).
- * A validity bound beyond it fails with PastHorizon; short devnet epochs make it small.
- */
 async function devnetHorizonMs(fetcher: IFetcher): Promise<number> {
-  const genesis = record(await fetcher.get("genesis"));
-  const k = Number(genesis.security_param);
-  const f = Number(genesis.active_slots_coefficient);
-  const slotLength = Number(genesis.slot_length);
+  const g = await genesis(fetcher);
+  const k = Number(g.security_param);
+  const f = Number(g.active_slots_coefficient);
+  const slotLength = Number(g.slot_length);
   if (![k, f, slotLength].every((n) => Number.isFinite(n) && n > 0)) {
-    throw new YieldLoanError("the devnet's genesis has no security parameter");
+    throw new YieldLoanError("chain", "the devnet's genesis has no security parameter");
   }
   return Math.floor(((3 * k) / f) * slotLength * 1000);
 }
 
-export async function horizonOf(ctx: YieldLoanContext): Promise<number> {
+/** How far past the tip a node can turn a slot into POSIX time (3k/f slots). */
+export async function horizonOf(ctx: Ctx): Promise<number> {
   if (ctx.horizonMs !== undefined) return ctx.horizonMs;
-  return ctx.network === "preprod" ? PREPROD_HORIZON_MS : devnetHorizonMs(ctx.fetcher);
+  return ctx.network === "devnet" ? devnetHorizonMs(ctx.fetcher) : HORIZON_MS[ctx.network];
 }
 
-/** The network a builder needs: preprod by name, a devnet with its clock read from the chain. */
+/** The network a builder needs: public ones by name, a devnet with its clock read from the chain. */
 export async function networkFor(network: Network, fetcher: IFetcher): Promise<NetworkInput> {
-  return network === "preprod" ? "preprod" : devnetConfig(fetcher);
+  return network === "devnet" ? devnetConfig(fetcher) : network;
 }
 
-export async function networkOf(ctx: YieldLoanContext): Promise<NetworkInput> {
+export async function networkOf(ctx: Ctx): Promise<NetworkInput> {
   return ctx.networkConfig ?? networkFor(ctx.network, ctx.fetcher);
 }
 
-const sameRef = (a: UtxoRef, b: UtxoRef): boolean =>
-  a.txHash === b.txHash && a.outputIndex === b.outputIndex;
+export const nowOf = (ctx: Ctx): number => (ctx.now ?? Date.now)();
 
-/**
- * An output as the chain recorded it, spent or not: a Blockfrost-style
- * `txs/{hash}/utxos` also returns spent outputs. Use `liveUtxo` for one a
- * transaction can still spend.
- */
-export async function fetchUtxo(fetcher: IFetcher, ref: UtxoRef): Promise<UTxO> {
-  const found = (await fetcher.fetchUTxOs(ref.txHash, ref.outputIndex)).find(
-    (u) => u.input.outputIndex === ref.outputIndex,
-  );
-  if (found === undefined) {
-    throw new YieldLoanError(`UTxO ${ref.txHash}#${String(ref.outputIndex)} is unknown`);
-  }
-  return found;
+/** The quantity of `unit` in a UTxO. */
+export function quantityOf(utxo: UTxO, unit: Unit): bigint {
+  return utxo.output.amount
+    .filter((a) => a.unit === unit)
+    .reduce((sum, a) => sum + BigInt(a.quantity), 0n);
 }
 
-/** The unspent UTxOs at `address` that hold `unit`. */
-const unspentWith = (fetcher: IFetcher, address: string, unit: string): Promise<UTxO[]> =>
-  fetcher.fetchAddressUTxOs(address, unit);
+/** The units under `policyId` a UTxO holds, with their quantities. */
+function tokensUnder(utxo: UTxO, policyId: Hex): { name: Hex; quantity: bigint }[] {
+  return utxo.output.amount
+    .filter((a) => a.unit !== "lovelace" && a.unit.startsWith(policyId))
+    .map((a) => ({ name: a.unit.slice(policyId.length), quantity: BigInt(a.quantity) }));
+}
 
-/**
- * The Settings UTxO, found by its NFT, never by a pinned reference: every
- * propose or apply moves it (spec/yieldloan.md, Settings value). It stays at
- * the Settings script's own address, whose hash is the NFT's policy.
- */
-export async function readSettings(
-  ctx: YieldLoanContext,
-): Promise<{ utxo: UTxO; settings: ProtocolSettings }> {
-  const { policyId, tokenName } = ctx.deployment.settings;
-  const unit = policyId + tokenName;
-  const address = bech32Address({ type: "script", hash: policyId }, null);
-  const holders = (await unspentWith(ctx.fetcher, address, unit)).filter(
-    (u) => quantityOf(u, unit) === 1n,
-  );
+async function chainCall<T>(what: string, call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (cause) {
+    if (cause instanceof YieldLoanError) throw cause;
+    throw new YieldLoanError("chain", `the chain did not answer: ${what}`, { cause });
+  }
+}
+
+/** The one unspent UTxO holding an NFT at an address; `not-deployed` without one. */
+async function holderOf(ctx: Ctx, address: string, unit: Unit, what: string): Promise<UTxO> {
+  const found = await chainCall(what, () => ctx.fetcher.fetchAddressUTxOs(address, unit));
+  const holders = found.filter((u) => quantityOf(u, unit) === 1n);
   const [utxo] = holders;
   if (utxo === undefined || holders.length > 1) {
-    throw new YieldLoanError(
-      holders.length > 1
-        ? "several UTxOs hold the Settings NFT"
-        : "no unspent UTxO holds the Settings NFT (or the chain indexer is unreachable)",
-    );
+    throw new YieldLoanError("not-deployed", `no single unspent UTxO holds the ${what} NFT`);
   }
-  const cbor = utxo.output.plutusData;
-  if (cbor === undefined) throw new YieldLoanError("the Settings UTxO has no inline datum");
-  return { utxo, settings: decodeSettingsDatum(parseDatum(cbor)) };
+  return utxo;
 }
 
-const goneMessage: Record<Position["kind"], string> = {
-  offer: "is no longer open: it was accepted or cancelled",
-  active: "is already closed: it was repaid or claimed",
-};
+function inlineDatum(utxo: UTxO): ReturnType<typeof parseDatum> {
+  const cbor = utxo.output.plutusData;
+  if (cbor === undefined) throw new DataError("no inline datum");
+  return parseDatum(cbor);
+}
+
+/** The Settings value of a UTxO holding the Settings NFT; null for anything else. */
+export function decodeSettings(utxo: UTxO, deployment: Deployment): ProtocolSettings | null {
+  const unit = deployment.settings.policyId + deployment.settings.tokenName;
+  if (quantityOf(utxo, unit) !== 1n) return null;
+  try {
+    return decodeProtocolSettings(
+      decodeSettingsDatum(inlineDatum(utxo)).current,
+      deployment.network,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** The current price of a UTxO holding the price NFT; null for anything else. */
+export function decodePrice(utxo: UTxO, deployment: Deployment): PriceRecord | null {
+  const unit = deployment.price.policyId + deployment.price.tokenName;
+  if (quantityOf(utxo, unit) !== 1n) return null;
+  try {
+    return decodePriceRecord(decodeSettingsDatum(inlineDatum(utxo)).current);
+  } catch {
+    return null;
+  }
+}
+
+/** Settings, by its NFT; `not-deployed` when there is none or it does not decode. */
+export async function readSettings(ctx: Ctx): Promise<{ settings: ProtocolSettings; utxo: UTxO }> {
+  const { address, policyId, tokenName } = ctx.deployment.settings;
+  const utxo = await holderOf(ctx, address, policyId + tokenName, "Settings");
+  const settings = decodeSettings(utxo, ctx.deployment);
+  if (settings === null)
+    throw new YieldLoanError("not-deployed", "the Settings datum is malformed");
+  return { settings, utxo };
+}
+
+/** The price record, by its NFT, with the pending proposal if any. */
+export async function readPrice(ctx: Ctx): Promise<{
+  price: PriceRecord;
+  utxo: UTxO;
+  next: PriceRecord | null;
+  nextApply: number | null;
+}> {
+  const { address, policyId, tokenName } = ctx.deployment.price;
+  const utxo = await holderOf(ctx, address, policyId + tokenName, "price");
+  try {
+    const datum = decodeSettingsDatum(inlineDatum(utxo));
+    return {
+      price: decodePriceRecord(datum.current),
+      utxo,
+      next: datum.next === null ? null : decodePriceRecord(datum.next),
+      nextApply: datum.nextApply,
+    };
+  } catch (cause) {
+    throw new YieldLoanError("not-deployed", "the price record's datum is malformed", { cause });
+  }
+}
 
 /**
- * The position's UTxO as the chain holds it now, re-decoded so a stale view is
- * caught. A position never moves within its address, so if its UTxO is no
- * longer unspent there, the position was taken or closed.
+ * A position from a UTxO, or null for anything that is not an authentic position: exactly one
+ * token of the loan policy, a state token, at the address its state requires, with an inline
+ * datum that decodes.
  */
-export async function readPosition<K extends Position["kind"]>(
-  ctx: YieldLoanContext,
-  position: Position,
-  kind: K,
-): Promise<{ utxo: UTxO; position: Extract<Position, { kind: K }> }> {
-  const recorded = await fetchUtxo(ctx.fetcher, position.utxo);
-  const unit = ctx.deployment.yieldloan.scriptHash + position.name;
-  const utxo = (await unspentWith(ctx.fetcher, recorded.output.address, unit)).find((u) =>
-    sameRef(u.input, position.utxo),
+export function decodePosition(utxo: UTxO, deployment: Deployment): Position | null {
+  const policy = deployment.loan.policyId;
+  const tokens = tokensUnder(utxo, policy);
+  const [state] = tokens;
+  if (tokens.length !== 1 || state?.quantity !== 1n) return null;
+  const id = positionIdOfName(state.name);
+  if (id === null || !state.name.startsWith("00")) return null;
+  let datum;
+  try {
+    const { payment } = addressCredentials(utxo.output.address);
+    if (payment.type !== "script" || payment.hash !== deployment.loan.scriptHash) return null;
+    datum = decodePositionDatum(inlineDatum(utxo), deployment.network);
+  } catch {
+    return null;
+  }
+  if (utxo.output.address !== positionAddress(deployment, id, datum.state)) return null;
+  const lovelace = quantityOf(utxo, "lovelace");
+  const principalHeld = quantityOf(
+    utxo,
+    datum.terms.principal.policyId + datum.terms.principal.assetName,
   );
-  if (utxo === undefined) {
-    throw new YieldLoanError(`${position.name} ${goneMessage[position.kind]}`, "gone");
+  // Ended(Collateral) does not record the collateral: its reserve is not known from the UTxO.
+  const reserveLovelace =
+    datum.state === "active"
+      ? lovelace - datum.collateralLovelace
+      : datum.state === "ended" && datum.holds === "collateral"
+        ? 0n
+        : lovelace;
+  const stake = stakeScript(deployment, id);
+  return {
+    id,
+    utxo: { ...utxo.input },
+    address: utxo.output.address,
+    datum,
+    lovelace,
+    principalHeld,
+    reserveLovelace,
+    units: {
+      state: policy + stateTokenName(id),
+      lender: policy + lenderTokenName(id),
+      borrower: datum.state === "active" ? policy + borrowerTokenName(id, datum.cycle) : null,
+    },
+    stake: { scriptHash: stake.hash, rewardAddress: stake.rewardAddress },
+  };
+}
+
+/** The live position UTxO holding the state token, re-read from the chain; null once closed. */
+export async function readPositionUtxo(
+  ctx: Ctx,
+  id: Hex,
+): Promise<{ position: Position; utxo: UTxO } | null> {
+  const unit = ctx.deployment.loan.policyId + stateTokenName(id);
+  const addresses = [
+    positionAddress(ctx.deployment, id, "offer"),
+    positionAddress(ctx.deployment, id, "active"),
+  ];
+  for (const address of addresses) {
+    const found = await chainCall("position", () => ctx.fetcher.fetchAddressUTxOs(address, unit));
+    for (const utxo of found) {
+      const position = decodePosition(utxo, ctx.deployment);
+      if (position?.id === id) return { position, utxo };
+    }
   }
-  const current = decodePosition(utxo, ctx.deployment);
-  if (current?.kind !== kind || current.name !== position.name) {
-    throw new YieldLoanError(`${position.name} is not an ${kind} position`);
+  return null;
+}
+
+export async function readPosition(ctx: Ctx, id: Hex): Promise<Position | null> {
+  return (await readPositionUtxo(ctx, id))?.position ?? null;
+}
+
+/** The position's stake account; an account the indexer does not know is unregistered. */
+export async function readStakeAccount(
+  ctx: Ctx,
+  id: Hex,
+): Promise<{
+  registered: boolean;
+  withdrawable: bigint;
+  pool: string | null;
+  drep: string | null;
+}> {
+  const { rewardAddress } = stakeScript(ctx.deployment, id);
+  try {
+    const info = await ctx.fetcher.fetchAccountInfo(rewardAddress);
+    return {
+      registered: info.active,
+      withdrawable: BigInt(info.rewards || "0"),
+      pool: info.poolId ?? null,
+      drep: info.drep ?? null,
+    };
+  } catch {
+    return { registered: false, withdrawable: 0n, pool: null, drep: null };
   }
-  return { utxo, position: current as Extract<Position, { kind: K }> };
 }
