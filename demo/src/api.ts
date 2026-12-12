@@ -219,12 +219,15 @@ export function api(baseUrl: string, fetchFn: Fetch = (u) => fetch(u)): Api {
     return body;
   }
 
+  /** The backend's largest page (backend/src/routes/positions.ts); a bigger one is a 400. */
+  const PAGE = "100";
+
   /** Pages through `GET /api/positions` until `next` is null. */
   async function positions(state?: PositionState): Promise<PositionView[]> {
     const out: PositionView[] = [];
     let cursor: string | null = null;
     for (let page = 0; page < 100; page++) {
-      const q = new URLSearchParams({ limit: "200" });
+      const q = new URLSearchParams({ limit: PAGE });
       if (state !== undefined) q.set("state", state);
       if (cursor !== null) q.set("cursor", cursor);
       const body = await get(`/positions?${q.toString()}`);

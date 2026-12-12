@@ -851,7 +851,7 @@ function TransferForm({
       <p className="well well--warn small">
         Sending to a wrong address is permanent.
         {custom &&
-          " This position has a custom payout address: it keeps getting paid until the new holder changes it."}
+          " This position has a custom payout address: it keeps paying the old address until the new holder changes it."}
       </p>
       <p className="small muted">
         Selling on a marketplace is on the roadmap. For now, send the token to

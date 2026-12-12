@@ -3,7 +3,7 @@
 import type { MeshWallet, YaciProvider } from "@meshsdk/core";
 
 import type { PositionView } from "./api.js";
-import { signSubmit, signerWords, openWallet, walletInput } from "./chain.js";
+import { ensureCollateral, signSubmit, signerWords, openWallet, walletInput } from "./chain.js";
 import type { Deployment } from "./deployments.js";
 import type { PriceRecord } from "./price.js";
 import { loanTerms, OFFER_LIFETIME_MS, type Scenario, type StepKind } from "./scenarios.js";
@@ -111,6 +111,7 @@ export async function publishPrice(
 ): Promise<string> {
   const admin = await openWallet(signerWords().join(" "), d.provider);
   const actor: Actor = { label: "admin", wallet: admin, address: await admin.getChangeAddress() };
+  await ensureCollateral(d.provider, actor.address);
   const signers = d.deployment.admin.members.slice(0, d.deployment.admin.threshold);
   const ctx = ctxOf(d);
   const full = { ...d, actors: new Map(), pool: "" } satisfies Deps;

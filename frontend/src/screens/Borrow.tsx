@@ -549,6 +549,7 @@ function BookTable({
             return (
               <tr
                 key={o.id}
+                data-position-id={o.id}
                 className={`row${fillable || own || unknown ? "" : " row--muted"}${r.fill.kind === "pending" ? " shimmer" : ""}`}
               >
                 <td data-label="You get">

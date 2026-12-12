@@ -474,7 +474,7 @@ export function describeTx(
           { label: "Token", value: shortAddress(action.unit) },
         ],
         warning: custom
-          ? "This position has a custom payout address. It keeps getting paid until the new holder changes it."
+          ? "This position has a custom payout address. It keeps paying the old address until the new holder changes it."
           : null,
       };
     }

@@ -45,8 +45,8 @@ void describe("REST client", () => {
     const client = api(
       "http://b/",
       answer({
-        "/positions?limit=200&state=active": [200, { positions: [a], next: "c1", syncing: false }],
-        "/positions?limit=200&state=active&cursor=c1": [200, { positions: [b], next: null }],
+        "/positions?limit=100&state=active": [200, { positions: [a], next: "c1", syncing: false }],
+        "/positions?limit=100&state=active&cursor=c1": [200, { positions: [b], next: null }],
       }),
     );
     assert.deepEqual(

@@ -117,6 +117,29 @@ export async function topup(adminUrl: string, address: string, ada: bigint): Pro
   if (!res.ok) throw new Error(`top-up of ${address} answered ${String(res.status)}`);
 }
 
+/**
+ * The price signer is the deployer, whose ADA sits in one large UTxO, so it has no 5 to 100 ADA
+ * collateral. Tops it up with 20 ADA on the devnet and waits for it (DM-CHN-05).
+ */
+export async function ensureCollateral(
+  provider: Pick<YaciProvider, "fetchAddressUTxOs" | "addressTopup">,
+  address: string,
+  timeoutMs = 60_000,
+  everyMs = 2_000,
+): Promise<void> {
+  if (pickCollateral(await provider.fetchAddressUTxOs(address)) !== null) return;
+  await provider.addressTopup(address, "20");
+  const got = await until(
+    () => provider.fetchAddressUTxOs(address),
+    (u) => pickCollateral(u) !== null,
+    timeoutMs,
+    everyMs,
+  );
+  if (pickCollateral(got) === null) {
+    throw new Error(`${address} has no collateral UTxO even after a devnet top-up`);
+  }
+}
+
 /** Polls until `ok` holds or the deadline passes; returns the last value. */
 export async function until<T>(
   read: () => Promise<T>,

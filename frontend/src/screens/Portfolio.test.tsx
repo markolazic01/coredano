@@ -65,6 +65,22 @@ describe("Portfolio", () => {
     expect(cards(await section("Settled"))).toHaveLength(2);
   });
 
+  it("IR-2: every card carries data-position-id, the id its own link opens", async () => {
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    const all = cards(await section("Borrowing"));
+    for (const card of all) {
+      const id = card.getAttribute("data-position-id");
+      expect(id).toMatch(/\S/);
+      const links = within(card)
+        .getAllByRole("link")
+        .map((a) => a.getAttribute("href"));
+      expect(links).toContain(`/positions/${id ?? ""}`);
+    }
+    // and no two cards of one side share an id
+    const ids = all.map((c) => c.getAttribute("data-position-id"));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it("needs action: the borrower's open window and the lender's claim", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
     const s = await section("Needs action");
