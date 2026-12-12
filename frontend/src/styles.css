@@ -1072,14 +1072,103 @@ legend {
   gap: var(--sp-2);
 }
 
-/* Test funds (components/Faucet.tsx): a quiet header chip, two rows, inline nudges. */
+/* Theme toggle (components/ThemeToggle.tsx): an icon in the header; on phones, in the wallet menu. */
+.theme-toggle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.theme-menu-item {
+  display: none;
+}
+
+/* Test funds (components/Faucet.tsx), the approved frame "Test funds · chip, sheet, nudges". */
+.faucet-drop {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .faucet-chip {
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow:
+    var(--sh-1),
+    inset 0 0 0 1px var(--line);
   color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+  transition: box-shadow var(--dur-2) var(--ease);
+}
+.faucet-chip .faucet-drop {
+  color: var(--accent);
 }
 .faucet-chip:hover {
-  border-color: var(--accent);
+  box-shadow:
+    var(--sh-2),
+    inset 0 0 0 1px var(--control-line);
+}
+.faucet-chip[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.faucet-chip:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+/* The popover: 8px under the header, right-aligned with the wallet pill, no scrim. */
+.faucet-pop {
+  position: fixed;
+  z-index: 40;
+  top: 88px;
+  right: max(var(--sp-6), calc((100vw - var(--content-max)) / 2 + var(--sp-6)));
+  width: 360px;
+  max-width: calc(100vw - 2 * var(--sp-4));
+  padding: 20px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--sh-3);
+  transform-origin: top right;
+  animation: faucet-pop-in 200ms var(--ease) both;
+}
+.faucet-pop:focus {
+  outline: none;
+}
+@keyframes faucet-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+.faucet-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.faucet-pop-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.faucet-sub {
+  margin: 10px 0 var(--sp-1);
+  color: var(--muted);
+  font-size: 13px;
 }
 .faucet-rows {
   list-style: none;
@@ -1088,22 +1177,122 @@ legend {
 }
 .faucet-row {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: var(--sp-1) var(--sp-3);
-  padding: var(--sp-3) 0;
-  border-bottom: 1px solid var(--line);
+  grid-template-columns: 36px 1fr auto;
+  align-items: start;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
 }
-.faucet-row:last-child {
-  border-bottom: 0;
+.faucet-row::before {
+  content: attr(data-tile);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.faucet-row--ada::before {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.faucet-asset {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.faucet-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+.faucet-amount {
+  color: var(--muted);
+  font-size: 13px;
 }
 .faucet-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.faucet-line--ok {
+  color: var(--success);
+}
+.faucet-line--ok a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.faucet-line--err {
+  color: var(--danger);
+}
+.faucet-row--external .faucet-btn--wide,
+.faucet-row--external .faucet-line {
   grid-column: 1 / -1;
 }
 .faucet-btn {
-  min-height: 36px;
-  padding: 0 var(--sp-3);
+  height: 36px;
+  min-width: 72px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow:
+    var(--sh-1),
+    inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    box-shadow var(--dur-2) var(--ease),
+    transform var(--dur-1) var(--ease);
 }
+.faucet-btn:hover:not(:disabled) {
+  box-shadow:
+    var(--sh-2),
+    inset 0 0 0 1px var(--control-line);
+}
+.faucet-btn:active:not(:disabled) {
+  transform: scale(var(--press-scale, 0.97));
+}
+.faucet-btn:disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--decor);
+  cursor: default;
+}
+.faucet-btn:focus-visible,
+.faucet-nudge-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.faucet-btn--wide {
+  width: 100%;
+}
+.faucet-spin {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: faucet-spin 700ms linear infinite;
+}
+@keyframes faucet-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Nudges: a soft accent pill beside the reason. */
 .faucet-nudge {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1111,7 +1300,57 @@ legend {
   gap: var(--sp-2);
   margin-left: var(--sp-2);
 }
-/* The header has no room for a third chip on a phone: test funds move into the wallet menu. */
+.faucet-nudge .faucet-line {
+  margin-top: 0;
+}
+.faucet-nudge-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.faucet-nudge-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 12%, var(--accent-soft));
+}
+.faucet-nudge-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+/* Lend: the nudge sits right-aligned under the amount's error line. */
+.lend-form > .faucet-nudge {
+  justify-content: flex-end;
+  margin: calc(-1 * var(--sp-2)) 0 0;
+}
+.faucet-short {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faucet-pop,
+  .faucet-spin {
+    animation: none;
+  }
+  .faucet-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* The header has no room for a third chip on a phone: test funds and the theme move into the
+   wallet menu. */
 .faucet-menu-item {
   display: none;
 }
@@ -1119,7 +1358,13 @@ legend {
   .header-right > .faucet-chip {
     display: none;
   }
+  .header-right > .theme-toggle {
+    display: none;
+  }
   .faucet-menu-item {
+    display: inline-flex;
+  }
+  .theme-menu-item {
     display: inline-flex;
   }
 }

@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router";
 import { HowItWorks } from "../components/HowItWorks";
 import { FaucetChip } from "../components/Faucet";
 import { Logo, LogoMark } from "../components/Logo";
+import { ThemeToggle } from "../components/ThemeToggle";
 import { WalletButton } from "../components/WalletButton";
 import { Banners } from "./Banners";
 import { networkLabel } from "../lib/env";
@@ -82,6 +83,7 @@ export function Layout() {
             <span className="net-chip" title="The network YieldLoan runs on">
               {networkLabel(env.network)}
             </span>
+            <ThemeToggle />
             <FaucetChip />
             <WalletButton />
           </div>

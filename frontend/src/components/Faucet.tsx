@@ -1,14 +1,16 @@
-// Test funds, drawn from useFaucet. Presentational and style-neutral: the redesign restyles the
-// class names (faucet-*) without touching the logic.
-import { useState } from "react";
+// Test funds, drawn from useFaucet: the header chip and its popover, the same sheet from the
+// wallet menu (phones), and the inline nudges. The approved frame "Test funds · chip, sheet,
+// nudges"; all logic stays in useFaucet and lib/faucet.ts.
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { useDeps } from "../app/deps";
 import { useFaucet, type Faucet } from "../app/useFaucet";
+import { useNow } from "../app/useNow";
 import type { FaucetAsset } from "../lib/api/schemas";
+import { networkLabel } from "../lib/env";
 import { friendlyError } from "../lib/errors";
 import type { FaucetRow } from "../lib/faucet";
 import { waitLabel } from "../lib/faucet";
 import { formatWhole } from "../lib/format";
-import { useNow } from "../app/useNow";
 import { Sheet } from "./Sheet";
 import { explorerUrl } from "./TxSheet";
 
@@ -16,27 +18,49 @@ const label = (asset: FaucetAsset, ticker: string) =>
   asset === "usdc" ? ticker : "tADA";
 const decimalsOf = (f: Faucet, asset: FaucetAsset) =>
   asset === "usdc" ? (f.status?.usdc.decimals ?? 6) : 6;
+const SUB = "Free tokens for testing. No real value.";
 
-/** The header chip: quiet, only where test funds exist; opens the sheet. */
+/** The drop: 18px in the chip, 16px in a nudge. */
+function Drop({ size }: { size: 16 | 18 }) {
+  return (
+    <svg
+      className="faucet-drop"
+      viewBox="0 0 32 32"
+      width={size}
+      height={size}
+      aria-hidden="true"
+    >
+      <path d="M16 4c5 6 8 10.5 8 14a8 8 0 0 1-16 0c0-3.5 3-8 8-14z" />
+      <path d="M12 19c1.3-1.6 2.6-1.6 4-.6s2.7 1 4-.6" />
+    </svg>
+  );
+}
+
+/** The header chip: only where test funds exist; opens the popover under the header. */
 export function FaucetChip() {
   const faucet = useFaucet();
   const [open, setOpen] = useState(false);
+  const chip = useRef<HTMLButtonElement>(null);
   if (!faucet.shown) return null;
   return (
     <>
       <button
+        ref={chip}
         type="button"
-        className="chip faucet-chip"
+        className="faucet-chip"
         aria-haspopup="dialog"
+        aria-expanded={open}
         onClick={() => {
-          setOpen(true);
+          setOpen((o) => !o);
         }}
       >
+        <Drop size={18} />
         Test funds
       </button>
       {open && (
-        <FaucetSheet
+        <FaucetPopover
           faucet={faucet}
+          chip={chip}
           onClose={() => {
             setOpen(false);
           }}
@@ -46,7 +70,7 @@ export function FaucetChip() {
   );
 }
 
-/** The same sheet from the wallet menu, for phones (the header chip is hidden there). */
+/** The same rows from the wallet menu, for phones (the header chip is hidden there). */
 export function FaucetMenuItem() {
   const faucet = useFaucet();
   const [open, setOpen] = useState(false);
@@ -75,7 +99,7 @@ export function FaucetMenuItem() {
   );
 }
 
-/** Two rows, tUSDC and tADA, each with its one action and a one-line state. */
+/** A sheet over a scrim (phones, from the wallet menu). */
 export function FaucetSheet({
   faucet,
   onClose,
@@ -84,20 +108,81 @@ export function FaucetSheet({
   onClose: () => void;
 }) {
   return (
-    <Sheet title="Test funds" onClose={onClose} variant="dialog">
-      <ul className="faucet-rows">
-        {(["usdc", "ada"] as const).map((asset) => (
-          <li key={asset} className="faucet-row">
-            <FaucetRowView faucet={faucet} asset={asset} />
-          </li>
-        ))}
-      </ul>
-      {faucet.copied && (
-        <p className="small muted" role="status">
-          Address copied. Paste it in the faucet.
-        </p>
-      )}
+    <Sheet title="Test funds" onClose={onClose} variant="dialog" subtitle={SUB}>
+      <FaucetRows faucet={faucet} />
     </Sheet>
+  );
+}
+
+/**
+ * The popover under the header, right-aligned with the wallet, no scrim. Esc, a click outside
+ * or the chip close it; Esc returns focus to the chip.
+ */
+function FaucetPopover({
+  faucet,
+  chip,
+  onClose,
+}: {
+  faucet: Faucet;
+  chip: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+}) {
+  const { env } = useDeps();
+  const id = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    ref.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      close.current();
+      chip.current?.focus();
+    };
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (ref.current?.contains(t) || chip.current?.contains(t)) return;
+      close.current();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [chip]);
+  return (
+    <div
+      ref={ref}
+      className="faucet-pop"
+      role="dialog"
+      aria-labelledby={`${id}-t`}
+      aria-describedby={`${id}-s`}
+      tabIndex={-1}
+    >
+      <div className="faucet-pop-head">
+        <h2 id={`${id}-t`}>Test funds</h2>
+        <span className="net-chip">{networkLabel(env.network)}</span>
+      </div>
+      <p id={`${id}-s`} className="faucet-sub">
+        {SUB}
+      </p>
+      <FaucetRows faucet={faucet} />
+    </div>
+  );
+}
+
+/** Two rows, tUSDC and tADA, each with its one action and a one-line state. */
+function FaucetRows({ faucet }: { faucet: Faucet }) {
+  return (
+    <ul className="faucet-rows">
+      {(["usdc", "ada"] as const).map((asset) => (
+        <FaucetRowView key={asset} faucet={faucet} asset={asset} />
+      ))}
+    </ul>
   );
 }
 
@@ -112,15 +197,28 @@ function FaucetRowView({
   const ticker = label(asset, faucet.status?.usdc.ticker ?? "tUSDC");
   const amount =
     "amount" in row ? formatWhole(row.amount, decimalsOf(faucet, asset)) : null;
+  const external = row.kind === "external";
   return (
-    <>
+    <li
+      className={`faucet-row faucet-row--${asset}${external ? " faucet-row--external" : ""}`}
+      data-tile={asset === "usdc" ? "USDC" : "ADA"}
+    >
       <span className="faucet-asset">
-        <span className="strong">{ticker}</span>
-        {amount !== null && <span className="num"> · {amount}</span>}
+        <span className="faucet-name">{ticker}</span>
+        <span className="faucet-amount num">
+          {amount !== null
+            ? `${amount} per request`
+            : "From the Cardano faucet"}
+        </span>
+        {!external && <FaucetLine faucet={faucet} row={row} />}
       </span>
-      <FaucetAction faucet={faucet} asset={asset} row={row} text="Get" />
-      <FaucetLine faucet={faucet} row={row} />
-    </>
+      <FaucetAction faucet={faucet} asset={asset} row={row} place="sheet" />
+      {external && faucet.copied && (
+        <span className="faucet-line faucet-line--ok" role="status">
+          Address copied ✓
+        </span>
+      )}
+    </li>
   );
 }
 
@@ -128,64 +226,88 @@ function FaucetAction({
   faucet,
   asset,
   row,
-  text,
+  place,
 }: {
   faucet: Faucet;
   asset: FaucetAsset;
   row: FaucetRow;
-  text: string;
+  place: "sheet" | "nudge";
 }) {
+  const sheet = place === "sheet";
+  const cls = sheet ? "faucet-btn" : "faucet-nudge-btn";
+  const ticker = label(asset, faucet.status?.usdc.ticker ?? "tUSDC");
   switch (row.kind) {
     case "get":
     case "error":
-    case "sending":
+    case "sending": {
+      const text = sheet
+        ? row.kind === "error"
+          ? "Retry"
+          : "Get"
+        : `Get ${formatWhole(row.amount, decimalsOf(faucet, asset))} test ${ticker}`;
       return (
         <button
           type="button"
-          className="btn btn-secondary faucet-btn"
+          className={cls}
           disabled={row.kind === "sending"}
           onClick={() => {
             faucet.claim(asset);
           }}
         >
-          {row.kind === "sending" ? "Sending…" : text}
+          {!sheet && <Drop size={16} />}
+          {text}
         </button>
       );
+    }
     case "external":
       return (
         <button
           type="button"
-          className="btn btn-secondary faucet-btn"
+          className={sheet ? "faucet-btn faucet-btn--wide" : cls}
           title="Copies your address and opens the Cardano testnet faucet"
           onClick={() => {
             faucet.openExternal(row.url);
           }}
         >
-          {text === "Get" ? "Faucet ↗" : `${text} ↗`}
+          {!sheet && <Drop size={16} />}
+          {sheet ? "Copy address & open faucet ↗" : "Get test ADA ↗"}
         </button>
       );
     case "sent":
     case "cooling":
+      // The sheet keeps the button, disabled, so the row does not jump; a nudge has done its job.
+      return sheet ? (
+        <button type="button" className={cls} disabled>
+          Get
+        </button>
+      ) : null;
     case "unavailable":
       return null;
   }
 }
 
-/** The one-line state under a row: sent, cooling down, an error. */
+/** The one-line state under a row: sending, sent, cooling down, an error. */
 function FaucetLine({ faucet, row }: { faucet: Faucet; row: FaucetRow }) {
   const { env } = useDeps();
   const now = useNow(30_000);
   switch (row.kind) {
+    case "sending":
+      return (
+        <span className="faucet-line" role="status">
+          <span className="faucet-spin" aria-hidden="true" />
+          Sending to your wallet…
+        </span>
+      );
     case "sent": {
       const url = explorerUrl(env.network, row.txHash);
       return (
-        <span className="small faucet-line" role="status">
+        <span className="faucet-line faucet-line--ok" role="status">
           Sent ✓
           {url && (
             <>
-              {" "}
+              {" · "}
               <a href={url} target="_blank" rel="noreferrer">
-                View
+                View tx ↗
               </a>
             </>
           )}
@@ -194,46 +316,40 @@ function FaucetLine({ faucet, row }: { faucet: Faucet; row: FaucetRow }) {
     }
     case "cooling":
       return (
-        <span className="small muted faucet-line">
+        <span className="faucet-line">
           Cooling down · {waitLabel(row.until - now)}
         </span>
       );
     case "error":
       return (
-        <span className="small field-error faucet-line" role="alert">
+        <span className="faucet-line faucet-line--err" role="alert">
           {friendlyError(row.error).message}
         </span>
       );
     case "unavailable":
       return (
-        <span className="small muted faucet-line">
+        <span className="faucet-line">
           {faucet.status?.enabled === false ? "Not set up" : "Empty for now"}
         </span>
       );
     case "get":
-    case "sending":
     case "external":
       return null;
   }
 }
 
 /**
- * An inline action where funds are missing (Lend: not enough tUSDC; Borrow: not enough ADA for
- * the collateral). Renders nothing where there is no faucet.
+ * An inline soft pill where funds are missing (Lend: not enough tUSDC; Borrow: not enough ADA
+ * for the collateral). Renders nothing where there is no faucet.
  */
 export function FaucetNudge({ asset }: { asset: FaucetAsset }) {
   const faucet = useFaucet();
   if (!faucet.shown) return null;
   const row = faucet.row(asset);
   if (row.kind === "unavailable") return null;
-  const ticker = label(asset, faucet.status?.usdc.ticker ?? "tUSDC");
-  const text =
-    row.kind === "external"
-      ? "Get test ADA"
-      : `Get ${formatWhole(row.amount, decimalsOf(faucet, asset))} test ${ticker}`;
   return (
     <span className="faucet-nudge">
-      <FaucetAction faucet={faucet} asset={asset} row={row} text={text} />
+      <FaucetAction faucet={faucet} asset={asset} row={row} place="nudge" />
       <FaucetLine faucet={faucet} row={row} />
     </span>
   );

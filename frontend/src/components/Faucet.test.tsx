@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DepsProvider } from "../app/deps";
@@ -53,7 +53,7 @@ const openSheet = async () => {
 const rowOf = (sheet: HTMLElement, ticker: string) => {
   const row = within(sheet)
     .getAllByRole("listitem")
-    .find((li) => li.textContent.startsWith(ticker));
+    .find((li) => li.querySelector(".faucet-name")?.textContent === ticker);
   if (!row) throw new Error(`no ${ticker} row`);
   return row;
 };
@@ -66,8 +66,38 @@ describe("FaucetChip and FaucetSheet", () => {
   it("passes: a quiet chip on the devnet opens two rows with their amounts", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
     const sheet = await openSheet();
-    expect(rowOf(sheet, "tUSDC")).toHaveTextContent("tUSDC · 500");
-    expect(rowOf(sheet, "tADA")).toHaveTextContent("tADA · 1,000");
+    expect(sheet).toHaveTextContent("Free tokens for testing. No real value.");
+    expect(within(sheet).getByText("Devnet")).toBeInTheDocument();
+    expect(rowOf(sheet, "tUSDC")).toHaveTextContent("tUSDC500 per request");
+    expect(rowOf(sheet, "tADA")).toHaveTextContent("tADA1,000 per request");
+    expect(rowOf(sheet, "tUSDC")).toHaveAttribute("data-tile", "USDC");
+  });
+
+  it("the chip shows it is open; Esc closes the popover and returns focus to the chip", async () => {
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    await openSheet();
+    const chip = screen.getByRole("button", { name: "Test funds" });
+    expect(chip).toHaveAttribute("aria-expanded", "true");
+    await userEvent.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("dialog", { name: "Test funds" }),
+    ).not.toBeInTheDocument();
+    expect(chip).toHaveAttribute("aria-expanded", "false");
+    expect(chip).toHaveFocus();
+  });
+
+  it("a click outside closes the popover; the chip toggles it", async () => {
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    await openSheet();
+    await userEvent.click(document.body);
+    expect(
+      screen.queryByRole("dialog", { name: "Test funds" }),
+    ).not.toBeInTheDocument();
+    await openSheet();
+    await userEvent.click(screen.getByRole("button", { name: "Test funds" }));
+    expect(
+      screen.queryByRole("dialog", { name: "Test funds" }),
+    ).not.toBeInTheDocument();
   });
 
   it("fails: no chip without a wallet, or where the backend has no faucet (mainnet)", async () => {
@@ -107,10 +137,26 @@ describe("FaucetChip and FaucetSheet", () => {
     const row = rowOf(await openSheet(), "tUSDC");
     await userEvent.click(within(row).getByRole("button", { name: "Get" }));
     expect(await within(row).findByText(/Sent ✓/)).toBeInTheDocument();
-    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Get" })).toBeDisabled();
   });
 
-  it("an error stays on its row and Get stays", async () => {
+  it("while sending, the button waits and the line says so", async () => {
+    server.use(
+      http.post(`${TEST_API}/api/faucet`, async () => {
+        await delay("infinite");
+        return HttpResponse.json({});
+      }),
+    );
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    const row = rowOf(await openSheet(), "tUSDC");
+    await userEvent.click(within(row).getByRole("button", { name: "Get" }));
+    expect(
+      await within(row).findByText("Sending to your wallet…"),
+    ).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Get" })).toBeDisabled();
+  });
+
+  it("an error stays on its row and Get becomes Retry", async () => {
     server.use(
       http.post(`${TEST_API}/api/faucet`, () =>
         HttpResponse.json(
@@ -130,15 +176,15 @@ describe("FaucetChip and FaucetSheet", () => {
     expect(await within(row).findByRole("alert")).toHaveTextContent(
       "the faucet has run out of funds",
     );
-    expect(within(row).getByRole("button", { name: "Get" })).toBeEnabled();
+    expect(within(row).getByRole("button", { name: "Retry" })).toBeEnabled();
   });
 
-  it("cooling down shows the time left, without a button", async () => {
+  it("cooling down shows the time left, its button disabled", async () => {
     statusIs(faucetStatusFixture(NOW + 5 * 3_600_000 + 12 * 60_000, null));
     renderApp("/portfolio", { wallet: fakeWallet() });
     const row = rowOf(await openSheet(), "tUSDC");
     expect(row).toHaveTextContent("Cooling down · 5h 12m");
-    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Get" })).toBeDisabled();
   });
 
   it("preprod tADA: one click copies the address and opens the official faucet", async () => {
@@ -148,14 +194,20 @@ describe("FaucetChip and FaucetSheet", () => {
     const write = vi.spyOn(navigator.clipboard, "writeText");
     renderApp("/portfolio", { wallet: fakeWallet() });
     const row = rowOf(await openSheet(), "tADA");
-    await user.click(within(row).getByRole("button", { name: "Faucet ↗" }));
+    await user.click(
+      within(row).getByRole("button", {
+        name: "Copy address & open faucet ↗",
+      }),
+    );
     expect(open).toHaveBeenCalledWith(
       FAUCET_URL,
       "_blank",
       "noopener,noreferrer",
     );
     expect(write).toHaveBeenCalledWith(MOCK_ADDRESS);
-    expect(await screen.findByText(/Address copied/)).toBeInTheDocument();
+    expect(
+      await within(row).findByText("Address copied ✓"),
+    ).toBeInTheDocument();
   });
 
   it("an empty faucet row says so", async () => {

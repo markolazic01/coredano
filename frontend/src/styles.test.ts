@@ -94,3 +94,33 @@ describe("test funds fit a phone header", () => {
     );
   });
 });
+
+describe("the theme toggle fits a phone header", () => {
+  it("the wallet menu entry is hidden on wide screens, the header icon on phones", () => {
+    const styles = read("src/styles.css");
+    expect(rule(styles, ".theme-menu-item")).toMatch(/display:\s*none/);
+    const phone = block(
+      styles.slice(styles.indexOf("/* The header has no room")),
+      "@media (max-width: 640px)",
+    );
+    expect(rule(phone, "  .header-right > .theme-toggle")).toMatch(
+      /display:\s*none/,
+    );
+    expect(rule(phone, "  .theme-menu-item")).toMatch(/display:\s*inline-flex/);
+  });
+});
+
+describe("test funds respect reduced motion", () => {
+  it("the popover and the spinner do not animate", () => {
+    const styles = read("src/styles.css");
+    const css = styles.slice(
+      styles.indexOf("/* Test funds (components/Faucet.tsx)"),
+    );
+    expect(
+      rule(
+        block(css, "@media (prefers-reduced-motion: reduce)"),
+        "  .faucet-pop,\n  .faucet-spin",
+      ),
+    ).toMatch(/animation:\s*none/);
+  });
+});

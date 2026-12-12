@@ -6,6 +6,7 @@ import { networkLabel } from "../lib/env";
 import { formatWhole, shortAddress } from "../lib/format";
 import { ErrorMessage } from "./ErrorMessage";
 import { FaucetMenuItem } from "./Faucet";
+import { ThemeToggle } from "./ThemeToggle";
 import { Sheet } from "./Sheet";
 
 /** Header wallet control: Connect, or the balances chip with a small menu (WAL-5). */
@@ -125,6 +126,7 @@ function WalletMenu({
         {copied ? "Address copied" : "Copy address"}
       </button>
       <FaucetMenuItem />
+      <ThemeToggle menu />
       <button
         type="button"
         className="btn btn-quiet"

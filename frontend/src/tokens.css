@@ -1,7 +1,7 @@
 /* YieldLoan design tokens: porcelain, ultramarine, vermilion (the approved redesign,
    docs/v1/design/README.md; values from its yl.css and the Design kit tokens.css).
-   Light is the signature; dark follows the system, and data-theme="light|dark" on <html>
-   overrides it. Contrast = WCAG 2.x, computed (src/tokens.test.ts checks the text pairs). */
+   Light for everyone by default (the OS setting is ignored); data-theme="dark" on <html>, set
+   by the header's theme toggle and index.html before first paint, switches to dark. Contrast = WCAG 2.x, computed (src/tokens.test.ts checks the text pairs). */
 /* Fonts are self-hosted through @fontsource (main.tsx): no third-party request. */
 
 :root {
@@ -193,46 +193,6 @@
   --sh-accent-hover:
     inset 0 1px 0 rgb(255 255 255 / 30%), 0 14px 30px -12px #000a;
   --sh-ink: inset 0 1px 0 rgb(0 0 0 / 10%), 0 10px 22px -12px #0008;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #101525;
-    --bg-glow: #161d33;
-    --bg-deep: #101525;
-    --surface: #1a2135;
-    --surface-2: #252f47;
-    --line: #374360;
-    --control-line: #8290b0;
-    --ink: #f5f7ff;
-    --muted: #bbc6e1;
-    --decor: #92a2c6;
-    --accent: #98b1ff;
-    --accent-hover: #b6c8ff;
-    --on-accent: #0e1731;
-    --accent-soft: #253767;
-    --accent-edge: #0b0f1c;
-    --vermilion: #ff7547;
-    --err: #ff8f6b;
-    --success: #81dfb7;
-    --success-soft: #123e35;
-    --warning: #ffd289;
-    --warning-soft: #4a331a;
-    --danger: #ffa799;
-    --danger-soft: #512525;
-    --chart-line: #7390ff;
-    --chart-area: rgb(115 144 255 / 12%);
-    --ribbon-light: #e6ecff;
-    --scrim: rgb(3 5 15 / 60%);
-    --sh-1: inset 0 1px 0 #ffffff12, 0 3px 14px #0003;
-    --sh-2: inset 0 1px 0 #ffffff16, 0 12px 30px #0004;
-    --sh-3: inset 0 1px 0 #ffffff18, 0 24px 60px #0006;
-    --sh-accent: inset 0 1px 0 rgb(255 255 255 / 30%), 0 10px 24px -12px #0008;
-    --sh-accent-hover:
-      inset 0 1px 0 rgb(255 255 255 / 30%), 0 14px 30px -12px #000a;
-    --sh-ink: inset 0 1px 0 rgb(0 0 0 / 10%), 0 10px 22px -12px #0008;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
