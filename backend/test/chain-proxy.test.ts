@@ -37,6 +37,17 @@ describe("/api/chain proxy", () => {
     ]);
   });
 
+  it("forwards a position's stake account and its rewards (SDK readStakeAccount)", async () => {
+    const { calls, forward } = recorder(200, "[]");
+    const { app } = makeApp({ chainForward: forward });
+    const stake = "stake_test17r9mmc50gsqcqrvtsv4gvcrr7c3ffcvv7y245ss7u4mjnpqd68uh9";
+    for (const path of [`/accounts/${stake}`, `/accounts/${stake}/rewards?order=desc`]) {
+      expect((await app.request(`/api/chain${path}`)).status).toBe(200);
+    }
+    expect(calls).toHaveLength(2);
+    expect((await app.request(`/api/chain/accounts/${stake}/history`)).status).toBe(404);
+  });
+
   it("forwards the script reads Mesh makes when an output has only reference_script_hash", async () => {
     const { calls, forward } = recorder();
     const { app } = makeApp({ chainForward: forward });

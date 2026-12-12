@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Store } from "../src/store.js";
-import { offer } from "./fakes.js";
+import { offerDatum, position } from "./fakes.js";
 import { makeApp } from "./helpers.js";
 
 const OFFERS = 1000;
@@ -11,8 +11,10 @@ describe("GET /api/offers performance (QUALITY.md, Performance)", () => {
     const store = new Store();
     store.transaction(() => {
       for (let i = 0; i < OFFERS; i++) {
-        const name = i.toString(16).padStart(64, "0");
-        store.upsertLive(offer(name, { txHash: name, outputIndex: 0 }));
+        const pid = i.toString(16).padStart(56, "0");
+        const txHash = i.toString(16).padStart(64, "0");
+        const p = position(pid, offerDatum(), { txHash, outputIndex: 0 });
+        store.upsertLive(p, { txHash, slot: i, time: i });
       }
     });
     const { app } = makeApp({ store });

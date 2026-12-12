@@ -6,65 +6,125 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { scriptAddress, stakeAddress, type Credential } from "../src/cardano/address.js";
+import { scriptAddress, type Credential } from "../src/cardano/address.js";
 import { createBlockfrostChain, type Fetch } from "../src/chain/blockfrost.js";
 import { ChainError } from "../src/chain/types.js";
 import { deploymentSource } from "../src/deployment.js";
 import { RETRY_MS, every, nextDelay } from "../src/jobs.js";
 import { createLogger } from "../src/logger.js";
-import { refreshLenderRewards, refreshStakingYield } from "../src/market/staking.js";
+import { refreshStakingYield } from "../src/market/staking.js";
 import { faucetError, submitError } from "../src/routes/relay.js";
 import { loadSdk } from "../src/sdk.js";
-import { Store } from "../src/store.js";
-import { FakeChain, SCRIPT_HASH, deployment, h, offer } from "./fakes.js";
+import { SCHEMA_VERSION, Store } from "../src/store.js";
+import {
+  FakeChain,
+  LOAN as SCRIPT_HASH,
+  deployment,
+  h,
+  id,
+  offerDatum,
+  position,
+} from "./fakes.js";
 import { makeApp } from "./helpers.js";
 
 const logger = createLogger("silent");
 const ref = (byte: string) => ({ txHash: h(byte, 32), outputIndex: 0 });
 
 describe("store bookkeeping", () => {
+  const pid = id("a1");
+  const pos = () => position(pid, offerDatum(), ref("01"));
+  const at = (slot: number) => ({ txHash: h("01", 32), slot, time: slot * 1000 });
+
   it("rebuilds a file written by an older schema", () => {
     const dir = mkdtempSync(join(tmpdir(), "yl-db-"));
     const path = join(dir, "old.sqlite");
     const old = new Store(path);
-    old.upsertLive(offer(h("01", 32), ref("01")));
-    old.setMeta("schema_version", "1");
+    old.upsertLive(pos(), at(1));
+    old.setMeta("schema_version", "2");
     old.close();
     const reopened = new Store(path);
-    expect(reopened.getPosition(h("01", 32))).toBeNull();
-    expect(reopened.meta("schema_version")).toBe("2");
+    expect(reopened.getPosition(pid)).toBeNull();
+    expect(reopened.meta("schema_version")).toBe(SCHEMA_VERSION);
+    reopened.close();
+  });
+
+  it("keeps the rows of the current schema across a reopen", () => {
+    const dir = mkdtempSync(join(tmpdir(), "yl-db-"));
+    const path = join(dir, "v1.sqlite");
+    const first = new Store(path);
+    first.upsertLive(pos(), at(1));
+    first.close();
+    const reopened = new Store(path);
+    expect(reopened.getPosition(pid)?.position).toEqual(pos());
     reopened.close();
   });
 
   it("clears chain data when bound to another deployment, not on first bind or the same one", () => {
     const store = new Store();
     expect(store.bindDeployment("a")).toBe(false);
-    store.upsertLive(offer(h("01", 32), ref("01")));
-    store.putRewards(h("12", 28), [{ epoch: 1, lovelace: 1n }]);
+    store.upsertLive(pos(), at(1));
+    store.putStakeRewards(h("12", 28), [{ epoch: 1, lovelace: 1n }]);
     expect(store.bindDeployment("a")).toBe(false);
-    expect(store.getPosition(h("01", 32))).not.toBeNull();
+    expect(store.getPosition(pid)).not.toBeNull();
     expect(store.bindDeployment("b")).toBe(true);
-    expect(store.getPosition(h("01", 32))).toBeNull();
-    expect(store.rewardsFor(h("12", 28))).toEqual([]);
+    expect(store.getPosition(pid)).toBeNull();
+    expect(store.stakeRewards(h("12", 28))).toEqual([]);
   });
 
   it("refuses an event without a real transaction hash (IDX-3)", () => {
     const store = new Store();
     expect(() => {
-      store.addEvent(h("01", 32), "cancelled", { txHash: "", slot: 1, time: 1 });
+      store.addEvent(pid, "closed", { txHash: "", slot: 1, time: 1 }, 0, {});
     }).toThrow(/not a tx hash/);
   });
 
-  it("keeps scanned lender stakes through a rollback, and forgets them on a chain reset", () => {
+  it("keeps scanned loan stakes through a rollback, and forgets them on a chain reset", () => {
     const store = new Store();
-    const stake: Credential = { type: "key", hash: h("5a", 28) };
-    store.addLenderStakes([stake]);
+    const stake: Credential = { type: "script", hash: h("5a", 28) };
+    store.addLoanStakes([stake]);
     store.setMeta("stake_cursor", h("aa", 32));
     store.rollbackAfter(-1);
-    expect(store.lenderStakes()).toEqual([stake]);
+    expect(store.loanStakes()).toEqual([stake]);
     expect(store.meta("stake_cursor")).toBeNull();
     store.resetChainData();
-    expect(store.lenderStakes()).toEqual([]);
+    expect(store.loanStakes()).toEqual([]);
+  });
+
+  it("serves the offers book from memory until the next write, then re-reads it", () => {
+    const store = new Store();
+    store.upsertLive(pos(), at(1));
+    const first = store.offers();
+    expect(store.offers()).toBe(first);
+    expect(store.viewData(first)).toBe(store.viewData(first));
+    const other = position(id("b2"), offerDatum(), ref("02"));
+    store.upsertLive(other, at(2));
+    expect(store.offers().map((r) => r.id)).toEqual([pid, id("b2")]);
+    store.addEvent(pid, "created", at(1), 0, {});
+    expect(store.viewData(store.offers()).events.get(pid)).toHaveLength(1);
+    store.closePosition(pid, at(3));
+    expect(store.offers().map((r) => r.id)).toEqual([id("b2")]);
+  });
+
+  it("keeps the parsed position while its stored JSON is unchanged, re-parses a new one", () => {
+    const store = new Store();
+    store.upsertLive(pos(), at(1));
+    const a = store.getPosition(pid)?.position;
+    expect(store.getPosition(pid)?.position).toBe(a);
+    store.upsertLive(position(pid, offerDatum({ rewardsTo: h("31", 28) }), ref("03")), at(4));
+    expect(store.getPosition(pid)?.position.datum.terms.rewardsTo).toBe(h("31", 28));
+  });
+
+  it("joins a nested transaction to the outer one, and rolls both back on a throw", () => {
+    const store = new Store();
+    expect(() =>
+      store.transaction(() => {
+        store.transaction(() => {
+          store.upsertLive(pos(), at(1));
+        });
+        throw new Error("abort");
+      }),
+    ).toThrow("abort");
+    expect(store.getPosition(pid)).toBeNull();
   });
 });
 
@@ -77,7 +137,7 @@ describe("deploymentSource (IDX-7)", () => {
     expect(read()).toBeNull();
     writeFileSync(path, JSON.stringify(deployment));
     expect(read()).toEqual(deployment);
-    const redeployed = { ...deployment, deployedAt: "2026-12-12T09:00:00Z" };
+    const redeployed = { ...deployment, deployedAt: "2026-12-14T09:00:00Z" };
     writeFileSync(path, JSON.stringify(redeployed));
     utimesSync(path, new Date(), new Date(Date.now() + 5000));
     expect(read()?.deployedAt).toBe(redeployed.deployedAt);
@@ -168,24 +228,12 @@ describe("jobs retry schedule (JOB-1)", () => {
     expect(runs).toBe(3);
   });
 
-  it("reports an empty staking history, and one lender's failure without skipping the rest", async () => {
+  it("reports an empty staking history as empty, a filled one as ok", async () => {
     const chain = new FakeChain();
     const store = new Store();
     expect(await refreshStakingYield(chain, store)).toBe("empty");
     chain.epochs = [{ epoch: 1, rewards: 1n, activeStake: 10n }];
     expect(await refreshStakingYield(chain, store)).toBe("ok");
-
-    store.addLenderStakes([
-      { type: "key", hash: h("01", 28) },
-      { type: "key", hash: h("02", 28) },
-    ]);
-    const failing = stakeAddress({ type: "key", hash: h("01", 28) });
-    chain.accountRewards = (addr) =>
-      addr === failing
-        ? Promise.reject(new Error("first lender fails"))
-        : Promise.resolve([{ epoch: 1, lovelace: 7n }]);
-    await expect(refreshLenderRewards(chain, store)).rejects.toThrow(/first lender fails/);
-    expect(store.rewardsFor(h("02", 28))).toEqual([{ epoch: 1, lovelace: 7n }]);
   });
 });
 
@@ -283,7 +331,7 @@ describe("stake scan on an indexer asked by address (IDX-1)", () => {
 
   it("reads a transaction's outputs in the Mesh UTxO shape", async () => {
     const reader = createBlockfrostChain({ baseUrl: BASE, fetch: fetchFrom([]) });
-    expect(await reader.txOutputs(h("e3", 32))).toEqual([
+    expect((await reader.txUtxos(h("e3", 32))).outputs).toEqual([
       {
         input: { txHash: h("e3", 32), outputIndex: 0 },
         output: { address: scriptAddress(SCRIPT_HASH, stakeA), amount: [] },

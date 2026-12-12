@@ -11,37 +11,80 @@ const hex = (bytes?: number) =>
     );
 
 const utxoRef = z.object({ txHash: hex(32), outputIndex: z.number().int().min(0) });
+/** Integers that can exceed 2^53 are decimal strings (INTERFACES.md section 2). */
+const bigString = z.string().regex(/^\d+$/);
+const fraction = z.object({ num: bigString, den: bigString });
 
-/** INTERFACES.md section 2. */
+/** INTERFACES.md section 2: `deployments/<network>.json`. */
 export const deploymentSchema = z.object({
-  network: z.enum(["devnet", "preprod"]),
+  version: z.literal(1),
+  network: z.enum(["devnet", "preview", "preprod"]),
   deployedAt: z.string(),
-  yieldloan: z.object({
+  dayMs: z.number().int().positive(),
+  loan: z.object({
     scriptHash: hex(28),
-    address: z.string(),
+    policyId: hex(28),
+    address: z.string().min(1),
     referenceScript: utxoRef,
   }),
-  settings: z.object({ policyId: hex(28), tokenName: hex(), utxo: utxoRef }),
+  stake: z.object({ template: z.object({ prefix: hex(), middle: hex(), suffix: hex() }) }),
+  settings: z.object({
+    scriptHash: hex(28),
+    address: z.string().min(1),
+    policyId: hex(28),
+    tokenName: hex(),
+  }),
+  price: z.object({
+    scriptHash: hex(28),
+    address: z.string().min(1),
+    policyId: hex(28),
+    tokenName: hex(),
+    applyDelayMs: z.number().int().min(0),
+  }),
+  admin: z.object({
+    scriptHash: hex(28),
+    rewardAddress: z.string().min(1),
+    members: z.array(hex(28)),
+    threshold: z.number().int().min(1),
+    referenceScript: utxoRef,
+  }),
   principal: z.object({
     policyId: hex(28),
     assetName: hex(),
     ticker: z.string(),
     decimals: z.number().int().min(0).max(18),
   }),
+  treasury: z.string().min(1),
   params: z.object({
+    minPrincipal: bigString,
     minDurationMs: z.number().int(),
     maxDurationMs: z.number().int(),
-    repayWindowMs: z.number().int(),
-    graceMs: z.number().int(),
     feeFixedPpm: z.number().int(),
     feePerYearPpm: z.number().int(),
-    minPrincipal: z.number().int(),
-    /** Widest accept validity range: an offer can be filled while now + maxValidityMs <= expiresAt. */
-    maxValidityMs: z.number().int().positive().optional(),
+    repayWindowMs: z.number().int(),
+    graceMs: z.number().int(),
+    maxValidityMs: z.number().int().positive(),
+    minRatioBps: z.number().int(),
+    maxRatioBps: z.number().int(),
+    maxPriceAgeMs: z.number().int().positive(),
+    minPrice: fraction,
+    maxPrice: fraction,
+    noticeMs: z.number().int().min(0),
+    treasuryShareBps: z.number().int().min(0).max(10_000),
   }),
 });
 
 export type Deployment = z.infer<typeof deploymentSchema>;
+
+/** The unit of the position's state token: loan policy + `00` + id (INTERFACES.md 1.3). */
+export const stateUnit = (d: Deployment, id: string) => `${d.loan.policyId}00${id}`;
+export const lenderUnit = (d: Deployment, id: string) => `${d.loan.policyId}01${id}`;
+export const settingsUnit = (d: Deployment) => d.settings.policyId + d.settings.tokenName;
+export const priceUnit = (d: Deployment) => d.price.policyId + d.price.tokenName;
+export const principalUnit = (d: Deployment) => d.principal.policyId + d.principal.assetName;
+
+/** The data a deployment's index belongs to: a redeploy starts the index over (IDX-6, IDX-7). */
+export const deploymentIdentity = (d: Deployment) => `${d.loan.scriptHash}@${d.deployedAt}`;
 
 /** The deployment may not exist yet (rule 4: degrade gracefully). Malformed files are an error. */
 export function loadDeployment(path: string): Deployment | null {

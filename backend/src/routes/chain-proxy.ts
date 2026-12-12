@@ -30,7 +30,8 @@ const ALLOWED: { method: "GET" | "POST"; path: RegExp }[] = [
   { method: "GET", path: /^\/blocks\/latest$/ },
   { method: "GET", path: new RegExp(`^/txs/${hex(32)}(/utxos)?$`) },
   { method: "GET", path: new RegExp(`^/addresses/${bech32}/utxos(/${unit})?$`) },
-  { method: "GET", path: new RegExp(`^/accounts/${bech32}$`) },
+  // v1: a position's stake account and its rewards (INTERFACES.md 4.2).
+  { method: "GET", path: new RegExp(`^/accounts/${bech32}(/rewards)?$`) },
   // Mesh resolves a reference script this way when the output has no inline script_ref (Blockfrost).
   { method: "GET", path: new RegExp(`^/scripts/${hex(28)}(/cbor|/json)?$`) },
   { method: "POST", path: /^\/utils\/txs\/evaluate(\/utxos)?$/ },
