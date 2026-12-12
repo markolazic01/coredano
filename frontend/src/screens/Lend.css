@@ -1,0 +1,243 @@
+/* Lend (the approved redesign, frames "Lend" and "Lend amount error"): the editor card and the
+   live summary card. Ported from the design's Lend artboard; tokens only (tokens.css). The
+   shared pieces (amount field, segmented, label/value rows, buttons) are styled in design.css. */
+
+.lend-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.lend-head h1 {
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.lend-head p {
+  margin: 0;
+}
+
+.lend-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-5);
+}
+
+/* ---------- The editor ---------- */
+.lend-form {
+  flex: 999 1 600px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.lend-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lend-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.lend-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Keep lending: the date (or, on a devnet, the count of days). */
+.lend-until {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.lend-until-input,
+.lend-address,
+.lend-select {
+  height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  transition:
+    border-color var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease);
+}
+.lend-until-input[type="number"] {
+  width: 96px;
+}
+.lend-until-input:focus-visible,
+.lend-address:focus-visible,
+.lend-select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 5px var(--accent);
+  border-radius: var(--r-control);
+}
+.lend-until-input[aria-invalid="true"],
+.lend-address--err {
+  border-color: var(--vermilion);
+}
+
+/* Advanced · payouts: a disclosure under a hairline, two choices side by side. */
+.lend-advanced {
+  border-top: 1px solid var(--line);
+  padding-top: var(--sp-4);
+}
+.lend-advanced > summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  list-style: none;
+}
+.lend-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.lend-advanced > summary::after {
+  content: "+";
+  margin-left: 8px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.lend-advanced[open] > summary::after {
+  content: "–";
+}
+.lend-payouts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+  margin-top: var(--sp-3);
+}
+.lend-payout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.lend-payout-label {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.lend-select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.lend-address {
+  width: 100%;
+  min-width: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+}
+
+/* ---------- The summary ---------- */
+.lend-summary {
+  flex: 1 1 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow: hidden;
+  position: sticky;
+  top: var(--sp-5);
+}
+.lend-ribbon {
+  margin: calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)) 4px;
+  height: 88px;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--accent-soft), transparent);
+}
+.lend-earn {
+  display: flex;
+  flex-direction: column;
+}
+.lend-yield {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+.lend-yield .yl-fig {
+  color: var(--ink);
+}
+.lend-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* The (i) at the end of a summary row opens leftward, inside the card. */
+.lend-summary .yl-kv .tip-pop {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+/* ---------- Your offers ---------- */
+.lend-offers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin-top: var(--sp-6);
+}
+.lend-offers h2 {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.lend-offer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.lend-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 14px 20px;
+}
+.lend-offer-terms {
+  color: var(--muted);
+}
+.lend-offer-open {
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .lend-head h1 {
+    font-size: 28px;
+    line-height: 34px;
+  }
+  .lend-summary {
+    position: static;
+  }
+  .lend-payouts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

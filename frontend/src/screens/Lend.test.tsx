@@ -1,5 +1,6 @@
-// Lend (spec/v1.md 7; UC1, UC5, UC6): selectors with a live risk line from the
-// back-test, the end-of-term choice, and the Advanced section.
+// Lend (spec/v1.md 7; UC1, UC5, UC6; the approved redesign, frames "Lend" and "Lend amount
+// error"): the amount field, selectors with a live risk line from the back-test, the
+// end-of-term choice, Advanced payouts, and the summary card whose one button says why not.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -21,11 +22,22 @@ setupMockServer();
 const DAY = 86_400_000;
 const readout = () => screen.getByRole("region", { name: "Your offer" });
 const risk = () => screen.getByTestId("risk-line");
-const postButton = () =>
-  within(readout()).getByRole("button", {
-    name: /^(Post offer|Connect wallet)/,
-  });
+/** The summary's one solid button: "Post offer", "Connect wallet", or why it cannot post. */
+const postButton = () => within(readout()).getByTestId("post-offer");
 const msg = () => within(readout()).getByRole("status");
+const amountField = () => screen.getByRole("textbox", { name: "Amount" });
+/** Opens Advanced · payouts and sets one payout to a fixed address; returns its input. */
+async function fixedPayout(which: "Rewards go to" | "Repayment goes to") {
+  const adv = screen.getByText(/^Advanced/);
+  if (!adv.closest("details")?.open) await userEvent.click(adv);
+  await userEvent.selectOptions(
+    screen.getByRole("combobox", { name: which }),
+    "A fixed address",
+  );
+  return screen.getByRole("textbox", {
+    name: which === "Rewards go to" ? "Send rewards to" : "Send repayments to",
+  });
+}
 /** Long addresses are pasted, not typed key by key: typing ~110 keys outgrows the 5 s test
  * timeout on a loaded machine with coverage on. */
 const paste = async (field: HTMLElement, text: string) => {
@@ -50,7 +62,7 @@ describe("Lend: the readout", () => {
     expect(
       within(readout()).getByRole("button", { name: "About the yield" }),
     ).toHaveAccessibleDescription(
-      "In ADA, only while lent. 90% of staking rewards to you, 10% to the protocol.",
+      "In ADA, only while lent. An estimate from today’s staking rate, never guaranteed.",
     );
     expect(screen.getByTestId("lock")).toHaveTextContent("~2,419 ADA");
     expect(
@@ -58,8 +70,33 @@ describe("Lend: the readout", () => {
     ).toHaveAccessibleDescription(
       "At 1 ADA = 0.62 tUSDC, set when they borrow.",
     );
-    expect(readout()).toHaveTextContent("Your share90% of rewards");
+    const share = screen.getByTestId("share");
+    expect(within(share).getByRole("definition")).toHaveTextContent(
+      /^90% of rewards$/,
+    );
+    expect(
+      within(share).getByRole("button", { name: "About Your share" }),
+    ).toHaveAccessibleDescription(
+      "10% of rewards goes to the protocol. Borrowers pay nothing.",
+    );
     expect(readout()).toHaveTextContent("Term90 days");
+    expect(postButton()).toHaveTextContent(/^Connect wallet$/);
+  });
+
+  it("the heading says what the lender gets, with the protocol's share from the config", async () => {
+    renderApp("/lend");
+    await ready();
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Lend tUSDC, earn ADA rewards",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The borrower’s locked ADA keeps staking. You get 90% of its rewards.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("the risk line follows the selectors (back-test table)", async () => {
@@ -71,6 +108,10 @@ describe("Lend: the readout", () => {
     expect(tip()).toHaveAccessibleDescription(
       /^Covered unless ADA falls more than 66\.7% in the term\. Back-test since Apr 2018: [\d.]+% defaulted, worst fall [\d.]+%\.$/,
     );
+    // The one helper line in the summary says the same, without the (i).
+    expect(readout()).toHaveTextContent(
+      "Covered unless ADA falls more than 66.7% in the term.",
+    );
     await userEvent.click(screen.getByRole("radio", { name: "250%" }));
     await userEvent.click(screen.getByRole("radio", { name: "180 days" }));
     expect(within(risk()).getByRole("definition")).toHaveTextContent(
@@ -79,7 +120,13 @@ describe("Lend: the readout", () => {
     expect(tip()).toHaveAccessibleDescription(
       /^Covered unless ADA falls more than 60% in the term/,
     );
-    expect(screen.getByTestId("yield")).toHaveTextContent(/^~5\.3%\/yr/);
+    // The figures ease to their new values (220ms), then hold them.
+    await waitFor(() => {
+      expect(screen.getByTestId("yield")).toHaveTextContent(/^~5\.3%\/yr$/);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("lock")).toHaveTextContent("~2,016 ADA");
+    });
   });
 
   it("without a back-test row, says the yield alone", async () => {
@@ -95,6 +142,7 @@ describe("Lend: the readout", () => {
     );
     expect(within(risk()).queryByRole("button")).toBeNull();
     expect(screen.getByTestId("yield")).toHaveTextContent(/^~6\.3%\/yr/);
+    expect(readout()).not.toHaveTextContent(/Covered unless/);
   });
 });
 
@@ -135,15 +183,26 @@ describe("Lend: the end of the term (UC1, UC5, UC6)", () => {
     expect(screen.getByTestId("end-hint")).toHaveTextContent(
       "Repayments go back on offer until the date you pick.",
     );
-    expect(await within(readout()).findByRole("status")).toHaveTextContent(
+    // No date yet: the button asks for one, and nothing is wrong yet.
+    const form = screen.getByRole("form", { name: "New offer" });
+    expect(postButton()).toBeDisabled();
+    expect(postButton()).toHaveTextContent(/^Pick a date$/);
+    expect(within(form).queryByRole("status")).toBeNull();
+    // Too early: the reason sits under the date; the button says it short.
+    const date = screen.getByLabelText("Keep lending until");
+    await userEvent.type(date, "2027-01-15");
+    expect(await within(form).findByRole("status")).toHaveTextContent(
       /Keep lending needs a date after 11 Mar 2027/,
     );
-    expect(postButton()).toBeDisabled();
-    const date = screen.getByLabelText("Keep lending until");
+    expect(date).toHaveAttribute("aria-invalid", "true");
+    expect(postButton()).toHaveTextContent(/^Pick a later date$/);
+    await userEvent.clear(date);
     await userEvent.type(date, "2027-06-30");
     await waitFor(() => {
       expect(postButton()).toBeEnabled();
     });
+    expect(postButton()).toHaveTextContent(/^Post offer$/);
+    expect(within(form).queryByRole("status")).toBeNull();
 
     expect(screen.getByTestId("end-hint")).toHaveTextContent(
       "Repayments go back on offer until 30 Jun 2027.",
@@ -155,33 +214,63 @@ describe("Lend: Advanced (SM-C03)", () => {
   it("a payout address must be a test-network wallet address, never the contract", async () => {
     renderApp("/lend", { wallet: richWallet(100, 2000) });
     await ready();
-    await userEvent.click(screen.getByText("Advanced"));
-    const rewards = screen.getByLabelText("Send rewards to");
+    const rewards = await fixedPayout("Rewards go to");
     await userEvent.type(rewards, "addr1mainnet");
-    expect(msg()).toHaveTextContent(
-      "Send rewards to: Enter a test-network address (addr_test1…).",
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^Enter a test-network address \(addr_test1…\)\.$/,
     );
     expect(rewards).toHaveAttribute("aria-invalid", "true");
+    expect(rewards).toHaveAccessibleDescription(
+      "Enter a test-network address (addr_test1…).",
+    );
     expect(postButton()).toBeDisabled();
+    expect(postButton()).toHaveTextContent(/^Check the payout address$/);
     // the quote keeps the typed amount while another field blocks posting
-    expect(postButton()).toHaveTextContent("Post offer · 500 tUSDC");
     expect(screen.getByTestId("lock")).toHaveTextContent("~2,419 ADA");
     await userEvent.clear(rewards);
-    await paste(screen.getByLabelText("Send repayments to"), MOCK_LOAN_ADDRESS);
-    expect(msg()).toHaveTextContent(/That is the YieldLoan contract/);
-    await userEvent.clear(screen.getByLabelText("Send repayments to"));
-    await paste(screen.getByLabelText("Send repayments to"), MOCK_PAYOUT);
+    const repay = await fixedPayout("Repayment goes to");
+    await paste(repay, MOCK_LOAN_ADDRESS);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /That is the YieldLoan contract/,
+    );
+    await userEvent.clear(repay);
+    await paste(repay, MOCK_PAYOUT);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(postButton()).toBeEnabled();
+  });
+
+  it("back to the token holder: a typed address no longer counts", async () => {
+    renderApp("/lend", { wallet: richWallet(100, 2000) });
+    await ready();
+    const rewards = await fixedPayout("Rewards go to");
+    await userEvent.type(rewards, "addr1mainnet");
+    expect(postButton()).toBeDisabled();
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Rewards go to" }),
+      "Whoever holds the lender token",
+    );
+    expect(
+      screen.queryByRole("textbox", { name: "Send rewards to" }),
+    ).toBeNull();
     expect(postButton()).toBeEnabled();
   });
 
   it("Advanced holds only the two payout fields: no stake pool picker (owner decision)", async () => {
     renderApp("/lend");
     await ready();
-    await userEvent.click(screen.getByText("Advanced"));
-    expect(screen.queryByRole("combobox")).toBeNull();
+    await userEvent.click(screen.getByText("Advanced · payouts"));
+    const choices = screen.getAllByRole("combobox");
+    expect(choices.map((c) => c.getAttribute("id"))).toEqual([
+      "rewards-to-mode",
+      "proceeds-to-mode",
+    ]);
+    for (const c of choices)
+      expect(
+        within(c)
+          .getAllByRole("option")
+          .map((o) => o.textContent),
+      ).toEqual(["Whoever holds the lender token", "A fixed address"]);
     expect(screen.queryByText(/stake pool/i)).toBeNull();
-    expect(screen.getByLabelText("Send rewards to")).toBeInTheDocument();
-    expect(screen.getByLabelText("Send repayments to")).toBeInTheDocument();
   });
 });
 
@@ -199,23 +288,60 @@ describe("Lend: the form states", () => {
   it("below the minimum, above the balance, not a number", async () => {
     renderApp("/lend", { wallet: richWallet(100, 2000) });
     await ready();
-    const amount = screen.getByLabelText("1 · Amount");
+    const amount = amountField();
+    await waitFor(() => {
+      expect(
+        screen.getByText("Wallet 2,000 tUSDC · min 1"),
+      ).toBeInTheDocument();
+    });
     await userEvent.clear(amount);
     await userEvent.type(amount, "0.5");
-    expect(msg()).toHaveTextContent("The smallest offer is 1 tUSDC.");
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Minimum is 1 tUSDC$/);
+    expect(postButton()).toHaveTextContent(/^Enter at least 1 tUSDC$/);
+    expect(postButton()).toBeDisabled();
     await userEvent.clear(amount);
     await userEvent.type(amount, "2500");
-    await waitFor(() => {
-      expect(msg()).toHaveTextContent(
-        "You have 2,000 tUSDC. Lower the amount or get test funds.",
-      );
-    });
+    // The design's error state: one line under the field, the button says why.
+    expect(amount).toHaveValue("2,500");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^More than your wallet \(2,000 tUSDC\)$/,
+    );
     expect(amount).toHaveAttribute("aria-invalid", "true");
+    expect(postButton()).toHaveTextContent(/^Not enough tUSDC$/);
+    expect(postButton()).toBeDisabled();
     await userEvent.clear(amount);
     await userEvent.type(amount, "abc");
-    expect(msg()).toHaveTextContent("Enter an amount, like 500.");
-    await userEvent.click(screen.getByRole("button", { name: "Max 2,000" }));
-    expect(amount).toHaveValue("2000");
+    expect(amount).toHaveValue("");
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Enter an amount$/);
+    expect(postButton()).toHaveTextContent(/^Enter an amount$/);
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Max, 2,000(\.0+)? tUSDC$/ }),
+    );
+    expect(amount).toHaveValue("2,000");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(postButton()).toHaveTextContent(/^Post offer$/);
+    expect(postButton()).toBeEnabled();
+  });
+
+  it("the amount keeps separators and at most 6 decimals", async () => {
+    renderApp("/lend", { wallet: richWallet(100, 5_000_000) });
+    await ready();
+    const amount = amountField();
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "1234567.1234567");
+    expect(amount).toHaveValue("1,234,567.123456");
+    await waitFor(() => {
+      expect(screen.getByTestId("lock")).toHaveTextContent(
+        /^Borrower locks.*~5,9\d\d,\d{3} ADA$/,
+      );
+    });
+  });
+
+  it("without a wallet: the minimum as the hint, no Max chip", async () => {
+    renderApp("/lend");
+    await ready();
+    expect(screen.getByText("Min 1 tUSDC")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Max/ })).toBeNull();
   });
 
   it("paused: says so and cannot post (EC-13)", async () => {
@@ -233,6 +359,7 @@ describe("Lend: the form states", () => {
       "New loans are paused. Existing loans are not affected.",
     );
     expect(postButton()).toBeDisabled();
+    expect(postButton()).toHaveTextContent(/^New loans are paused$/);
   });
 
   it("no published price: the lock is set when a borrower takes it", async () => {
@@ -290,8 +417,7 @@ describe("Lend: UC1 post an offer", () => {
     await userEvent.click(screen.getByRole("radio", { name: "180 days" }));
     await userEvent.click(screen.getByRole("radio", { name: "400%" }));
     await userEvent.click(screen.getByRole("radio", { name: "Auto-renew" }));
-    await userEvent.click(screen.getByText("Advanced"));
-    await paste(screen.getByLabelText("Send rewards to"), MOCK_PAYOUT);
+    await paste(await fixedPayout("Rewards go to"), MOCK_PAYOUT);
     await waitFor(() => {
       expect(postButton()).toBeEnabled();
     });
@@ -331,7 +457,7 @@ describe("Lend: UC1 post an offer", () => {
       expect(within(mine).getAllByRole("listitem")).toHaveLength(3);
     });
     expect(mine).toHaveTextContent(
-      /1,500 tUSDC\s*90 days\s*300%\s*Waiting for a borrower/,
+      /1,500 tUSDC\s*90 days · 300%\s*Waiting for a borrower/,
     );
     expect(mine).toHaveTextContent("Expired");
     expect(mine).toHaveTextContent("Repaid and reposted");

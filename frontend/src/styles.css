@@ -476,96 +476,13 @@ details > summary {
   font-size: 30px;
 }
 
-/* Lend */
-.lend-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--sp-5);
-  align-items: start;
-}
-.form-card {
-  padding: 28px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-5);
-}
+/* Lend (the redesign's rules are in screens/Lend.css) */
 .field {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
   font-size: var(--fs-label);
 }
-.field-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.hint-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  align-items: center;
-}
-.custom-term {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-.readout {
-  padding: 28px;
-  box-shadow: var(--sh-2);
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  position: sticky;
-  top: var(--sp-5);
-}
-.readout p {
-  margin: 0;
-}
-.apr-row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.apr {
-  font-size: 64px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  animation: roll var(--dur-roll) var(--ease-out) both;
-}
-.apr-unit {
-  font-size: var(--fs-h2);
-}
-.apr-row .pill {
-  margin-left: auto;
-}
-.offer-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-}
-.offer-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  padding: 14px 20px;
-}
-.confirm-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: var(--fs-label);
-}
-
 /* Portfolio */
 .card-grid {
   display: grid;
