@@ -10,8 +10,11 @@ import {
   type Block,
   type ChainReader,
   type ChainUtxo,
+  type DelegationChange,
   type EpochReward,
   type EpochStake,
+  type PoolInfo,
+  type StakeAccount,
   type TxPoint,
   type UtxoRef,
 } from "./types.js";
@@ -58,18 +61,23 @@ const txSchema = z.object({
   /** Yaci Store leaves it out; the block then has it. */
   block_time: z.number().optional(),
 });
+const amountSchema = z.array(z.object({ unit: z.string(), quantity: z.string() }));
+const txIoSchema = z.object({
+  tx_hash: z.string().optional(),
+  output_index: z.number().int(),
+  address: z.string().optional(),
+  amount: amountSchema.optional(),
+  data_hash: z.string().nullish(),
+  inline_datum: z.string().nullish(),
+  reference_script_hash: z.string().nullish(),
+  /** Blockfrost flags; Yaci Store lists only spent inputs. */
+  collateral: z.boolean().optional(),
+  reference: z.boolean().optional(),
+  consumed_by_tx: z.string().nullish(),
+});
 const txUtxosSchema = z.object({
-  inputs: z.array(z.object({ tx_hash: z.string(), output_index: z.number().int() })),
-  outputs: z.array(
-    z.object({
-      output_index: z.number().int(),
-      address: z.string().optional(),
-      amount: z.array(z.object({ unit: z.string(), quantity: z.string() })).optional(),
-      data_hash: z.string().nullish(),
-      inline_datum: z.string().nullish(),
-      consumed_by_tx: z.string().nullish(),
-    }),
-  ),
+  inputs: z.array(txIoSchema),
+  outputs: z.array(txIoSchema),
 });
 const addressTxsSchema = z.array(z.object({ tx_hash: z.string() }));
 const poolIdsSchema = z.array(z.string());
@@ -79,6 +87,46 @@ const poolHistorySchema = z.array(
 // Blockfrost sends amounts as strings, Yaci Store as JSON numbers.
 const lovelaceSchema = z.union([z.string().regex(/^\d+$/), z.number().int().nonnegative()]);
 const accountRewardsSchema = z.array(z.object({ epoch: z.number().int(), amount: lovelaceSchema }));
+const holdersSchema = z.array(z.object({ address: z.string(), quantity: lovelaceSchema }));
+const accountSchema = z.object({
+  /** Blockfrost only: whether the stake credential is registered. */
+  active: z.boolean().optional(),
+  pool_id: z.string().nullish(),
+  /** Blockfrost only: drep_always_abstain, drep_always_no_confidence or drep1... */
+  drep_id: z.string().nullish(),
+  withdrawable_amount: lovelaceSchema,
+});
+const withdrawalsSchema = z.array(z.object({ tx_hash: z.string(), amount: lovelaceSchema }));
+const poolDelegationsSchema = z.array(z.object({ tx_hash: z.string(), pool_id: z.string() }));
+/** Yaci Store `/governance/delegation-votes/address/{stake}`. */
+const voteDelegationsSchema = z.array(
+  z.object({
+    tx_hash: z.string(),
+    drep_type: z.string(),
+    drep_id: z.string().nullish(),
+    drep_hash: z.string().nullish(),
+  }),
+);
+const poolsExtendedSchema = z.array(
+  z.object({
+    pool_id: z.string(),
+    hex: z.string(),
+    metadata: z.object({ ticker: z.string().nullish() }).nullish(),
+  }),
+);
+/** Yaci Store `/pools/registrations`. */
+const poolRegistrationsSchema = z.array(
+  z.object({ pool_id: z.string(), pool_id_bech32: z.string().nullish() }),
+);
+
+/** Blockfrost's and Yaci's DRep spellings, as StakeSummary.drep (INTERFACES.md 4.1). */
+export function drepOf(raw: string | null | undefined): string | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const upper = raw.toUpperCase();
+  if (upper === "DREP_ALWAYS_ABSTAIN" || upper === "ABSTAIN") return "abstain";
+  if (upper === "DREP_ALWAYS_NO_CONFIDENCE" || upper === "NO_CONFIDENCE") return "no-confidence";
+  return raw;
+}
 
 const toBlock = (b: z.infer<typeof blockSchema>): Block => ({
   height: b.height,
@@ -93,6 +141,19 @@ function toChainUtxo(u: z.infer<typeof utxoSchema>): ChainUtxo {
   if (u.inline_datum) output.plutusData = u.inline_datum;
   if (u.reference_script_hash) output.scriptHash = u.reference_script_hash;
   return { input: { txHash: u.tx_hash, outputIndex: u.output_index }, output };
+}
+
+function ioToUtxo(txHash: string, o: z.infer<typeof txIoSchema>): ChainUtxo | null {
+  if (o.address === undefined || o.amount === undefined) return null;
+  return toChainUtxo({
+    tx_hash: o.tx_hash ?? txHash,
+    output_index: o.output_index,
+    address: o.address,
+    amount: o.amount,
+    data_hash: o.data_hash,
+    inline_datum: o.inline_datum,
+    reference_script_hash: o.reference_script_hash,
+  });
 }
 
 /** A `ChainReader` over the Blockfrost REST API (Yaci DevKit serves a compatible subset). */
@@ -180,6 +241,21 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
     });
   }
 
+  async function voteChanges(rewardAddress: string): Promise<DelegationChange[]> {
+    const rows = await pages(
+      `/governance/delegation-votes/address/${rewardAddress}?order=asc`,
+      voteDelegationsSchema,
+    );
+    return rows.flatMap((r): DelegationChange[] => {
+      const target = drepOf(
+        ["ABSTAIN", "NO_CONFIDENCE"].includes(r.drep_type)
+          ? r.drep_type
+          : (r.drep_id ?? r.drep_hash),
+      );
+      return target === null ? [] : [{ txHash: r.tx_hash, target }];
+    });
+  }
+
   return {
     async tip() {
       return toBlock(await must("/blocks/latest", blockSchema));
@@ -205,22 +281,73 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
 
     txPoint,
 
-    async txOutputs(txHash) {
+    async txUtxos(txHash) {
       const utxos = await must(`/txs/${txHash}/utxos`, txUtxosSchema);
-      return utxos.outputs.flatMap((o) =>
-        o.address === undefined || o.amount === undefined
-          ? []
-          : [
-              toChainUtxo({
-                tx_hash: txHash,
-                output_index: o.output_index,
-                address: o.address,
-                amount: o.amount,
-                data_hash: o.data_hash,
-                inline_datum: o.inline_datum,
-              }),
-            ],
+      const spent = utxos.inputs.filter((i) => i.collateral !== true && i.reference !== true);
+      return {
+        inputs: spent.flatMap((i) => ioToUtxo(txHash, i) ?? []),
+        outputs: utxos.outputs.flatMap((o) => ioToUtxo(txHash, o) ?? []),
+      };
+    },
+
+    async utxosWith(address, unit) {
+      return (await pages(`/addresses/${address}/utxos/${unit}`, z.array(utxoSchema))).map(
+        toChainUtxo,
       );
+    },
+
+    async holdersOf(unit) {
+      // No page parameter: Yaci Store counts these pages from 0, Blockfrost from 1. An NFT has
+      // one holder, so the first page is all there is.
+      const rows = (await get(`/assets/${unit}/addresses?count=100`, holdersSchema)) ?? [];
+      return rows.map((r) => ({ address: r.address, quantity: BigInt(r.quantity) }));
+    },
+
+    async stakeAccount(rewardAddress) {
+      const account = await get(`/accounts/${rewardAddress}`, accountSchema);
+      if (account === null) return null;
+      const result: StakeAccount = {
+        registered: account.active ?? null,
+        pool: account.pool_id ?? null,
+        drep: drepOf(account.drep_id),
+        withdrawable: BigInt(account.withdrawable_amount),
+      };
+      // Yaci Store's account has no DRep: its vote delegation history has the latest one.
+      if (account.drep_id === undefined) {
+        result.drep = (await voteChanges(rewardAddress)).at(-1)?.target ?? null;
+      }
+      return result;
+    },
+
+    async accountWithdrawals(rewardAddress) {
+      const rows = await pages(`/accounts/${rewardAddress}/withdrawals`, withdrawalsSchema);
+      return rows.map((r) => ({ txHash: r.tx_hash, lovelace: BigInt(r.amount) }));
+    },
+
+    async accountPoolChanges(rewardAddress) {
+      const rows = await pages(`/accounts/${rewardAddress}/delegations`, poolDelegationsSchema);
+      return rows.map((r): DelegationChange => ({ txHash: r.tx_hash, target: r.pool_id }));
+    },
+
+    accountVoteChanges: voteChanges,
+
+    async pools() {
+      const extended = await get(`/pools/extended?count=100`, poolsExtendedSchema);
+      if (extended !== null) {
+        return extended.map((p): PoolInfo => ({
+          id: p.pool_id,
+          hex: p.hex,
+          ticker: p.metadata?.ticker ?? null,
+        }));
+      }
+      // Yaci Store has no extended pool list; its registrations carry both spellings.
+      const regs = await pages("/pools/registrations", poolRegistrationsSchema);
+      const seen = new Map<string, PoolInfo>();
+      for (const r of regs) {
+        if (r.pool_id_bech32)
+          seen.set(r.pool_id, { id: r.pool_id_bech32, hex: r.pool_id, ticker: null });
+      }
+      return [...seen.values()];
     },
 
     async scriptStakes(scriptHash, after) {

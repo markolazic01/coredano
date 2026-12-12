@@ -1,6 +1,6 @@
 // Responses in the Blockfrost v0 shape, as served by Blockfrost and Yaci DevKit's `/api/v1/`.
 import { scriptCredential, stakeAddress } from "../../src/cardano/address.js";
-import { SCRIPT_HASH, h } from "../fakes.js";
+import { LOAN as SCRIPT_HASH, h } from "../fakes.js";
 
 const SCRIPT = scriptCredential(SCRIPT_HASH);
 export const STAKE = stakeAddress({ type: "key", hash: h("12", 28) });
