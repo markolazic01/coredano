@@ -73,7 +73,7 @@ Merge, in this order, the stream branches: v1/onchain-stake, v1/onchain-loan, v1
 1. Rebuild the blueprint; replace every stub with the real blueprint and SDK; fix seams so components talk through the frozen interfaces (update docs/v1/INTERFACES.md where a stream's interface request was accepted).
 2. Root \`just build\`, \`just check\` and \`just test\` green (the devnet integration test uses the running devnet through its API; never restart it).
 3. Deploy the new scripts to the running devnet into a separate deployments file (e.g. deployments/devnet-v1.json), start the new backend and frontend on ports 5310 and 5311 from this worktree, seed with NEW wallets, and run the e2e specs for UC1–UC9 against them. Stop the processes you started when done.
-4. Commit on v1/integration.
+4. Commit on v1/integration. CHECKPOINTS: after every commit run \`git push origin v1/integration\` (this is allowed and required) and append one line to docs/v1/HANDOFF.md under 'Status log' saying what was done and what is next, so another agent can resume from origin if this run stops.
 Stream reports:${reports}` + NOTE + ' Also list every failing check or test you could not fix, with the error.', { label: 'integrate', phase: 'Integrate', effort: 'high' })
 
 // ---------- 3. Verify (audit + fix loop) ----------
@@ -93,7 +93,7 @@ const minors = audits.flatMap(a => a.findings).filter(f => f.severity === 'Minor
 log(`audit: ${open.length} critical/major, ${minors.length} minor`)
 if (open.length + minors.length > 0) {
   await agent(RULES + LEAN + `
-TASK: fix round. Worktree ${WT}/v1-integration, branch v1/integration. Fix every Critical and Major finding below, and Minor ones when cheap, each with a test that fails before the fix and passes after, updating spec/v1.md and docs/v1/* where the finding is a spec gap. Keep root \`just check\` and \`just test\` green and re-run the e2e specs on ports 5310/5311 (stop what you start). Commit on v1/integration.
+TASK: fix round. Worktree ${WT}/v1-integration, branch v1/integration. Fix every Critical and Major finding below, and Minor ones when cheap, each with a test that fails before the fix and passes after, updating spec/v1.md and docs/v1/* where the finding is a spec gap. Keep root \`just check\` and \`just test\` green and re-run the e2e specs on ports 5310/5311 (stop what you start). Commit on v1/integration. CHECKPOINTS: after every commit run \`git push origin v1/integration\` (this is allowed and required) and append one line to docs/v1/HANDOFF.md under 'Status log' saying what was done and what is next, so another agent can resume from origin if this run stops.
 FINDINGS:
 ${JSON.stringify(open.concat(minors), null, 1)}` + NOTE, { label: 'fix', phase: 'Verify', effort: 'high' })
   if (open.length > 0) {
@@ -103,7 +103,7 @@ ${JSON.stringify(open, null, 1)}`, { label: 'recheck', phase: 'Verify', schema: 
     open = (recheck && recheck.findings || []).filter(f => f.severity !== 'Minor')
     if (open.length > 0) {
       await agent(RULES + LEAN + `
-TASK: final fix round on v1/integration (worktree ${WT}/v1-integration) for these still-open findings, same rules as before (test that fails before, passes after; checks green; commit).
+TASK: final fix round on v1/integration (worktree ${WT}/v1-integration) for these still-open findings, same rules as before (test that fails before, passes after; checks green; commit). CHECKPOINTS: after every commit run \`git push origin v1/integration\` (this is allowed and required) and append one line to docs/v1/HANDOFF.md under 'Status log' saying what was done and what is next, so another agent can resume from origin if this run stops.
 ${JSON.stringify(open, null, 1)}` + NOTE, { label: 'fix-2', phase: 'Verify', effort: 'high' })
     }
   }
@@ -112,7 +112,7 @@ ${JSON.stringify(open, null, 1)}` + NOTE, { label: 'fix-2', phase: 'Verify', eff
 // ---------- 4. Land ----------
 phase('Land')
 const land = await agent(RULES + `
-TASK: land v1 (step 4). This task is explicitly allowed to push to origin/master.
+TASK: land v1 (step 4). This task is explicitly allowed to push to origin/master. CHECKPOINTS: after every commit run \`git push origin v1/integration\` (this is allowed and required) and append one line to docs/v1/HANDOFF.md under 'Status log' saying what was done and what is next, so another agent can resume from origin if this run stops.
 In ${WT}/v1-integration:
 1. \`git fetch origin\`; merge origin/master into v1/integration (a teammate may have pushed). Resolve conflicts by the spec; if a conflict touches the teammate's on-chain fixes, keep the intent of both and add a test.
 2. Root \`just build\`, \`just check\`, \`just test\` must be green; re-run the e2e specs on ports 5310/5311 once more (stop what you start).
