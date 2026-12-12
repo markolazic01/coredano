@@ -235,6 +235,12 @@ export async function confirmSheetFails(
   // A refusal the app knows before signing shows next to a disabled sign button.
   if (await sign.isEnabled()) await sign.click();
   await expect(sheet.getByText(error).first()).toBeVisible({ timeout: 120_000 });
+  // Close it, so the next step starts from the page and not under the sheet's scrim.
+  await sheet
+    .getByRole("button", { name: /^Close/ })
+    .first()
+    .click();
+  await expect(sheet).toBeHidden();
 }
 
 /**

@@ -47,8 +47,9 @@ test("UC5 SM-R04 @price: repaid before U, reposted at cycle 1, retaken at the ne
 
   await waitPhase(loan.id, ["repay-window", "grace"], 4 * MINUTE);
   expect(
-    await act(borrower, loan.id, "Borrower side", ACTIONS.repay, { done: DONE.reposted }),
-  ).toMatch(DONE.reposted);
+    // The borrower is told the ADA is back; "Repaid and reposted" is the lender's view (spec 4.1).
+    await act(borrower, loan.id, "Borrower side", ACTIONS.repay, { done: DONE.repay }),
+  ).toMatch(DONE.repay);
   const reposted = await waitFor(
     loan.id,
     (v) => v?.state === "offer" && v.cycle === 1,

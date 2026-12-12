@@ -24,6 +24,8 @@ export default defineConfig({
     {
       name: "price",
       grep: /@price/,
+      // Both tests move the one price record (re-price, then stale): one at a time.
+      workers: 1,
       ...(process.env.E2E_FULL ? {} : { grepInvert: /@full/ }),
       dependencies: ["flows"],
     },
