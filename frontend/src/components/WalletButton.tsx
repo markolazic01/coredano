@@ -37,11 +37,15 @@ export function WalletButton() {
         className="btn btn-secondary wallet-chip"
         aria-haspopup="true"
         aria-expanded={menu}
-        aria-label={`Wallet ${wallet.name}${issue ? `, needs attention: ${issue}` : ""}`}
         onClick={() => {
           setMenu((m) => !m);
         }}
       >
+        {/* The visible balances stay part of the name (axe: label-content-name-mismatch). */}
+        <span className="sr-only">
+          Wallet {wallet.name}
+          {issue ? `, needs attention: ${issue}` : ""}:{" "}
+        </span>
         <span
           className={`dot${issue ? " dot--warn" : ""}`}
           aria-hidden="true"

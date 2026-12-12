@@ -1,42 +1,42 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useDeps } from "../app/deps";
+import { usePref } from "../app/prefs";
 import { useTx } from "../app/tx";
 import { useApi } from "../app/useApi";
-import { useConfig, useStakingApy } from "../app/useMarket";
+import { useConfig } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
 import { FaucetButton } from "../components/WalletButton";
 import {
   Load,
   Pill,
+  RiskBadge,
+  Segmented,
   Skeleton,
   Switch,
-  WithPrice,
   type PillTone,
 } from "../components/ui";
-import type { OfferView, PricedConfig } from "../lib/api/schemas";
+import type { AppConfig, OfferRow, PriceView } from "../lib/api/schemas";
 import {
-  formatDate,
+  formatIn,
   formatLeft,
-  formatUnits,
+  formatWhen,
   formatWhole,
   parseUnits,
 } from "../lib/format";
-import { collateralUsd, extraRepayPct, rewardsGivenUp } from "../lib/loan";
+import { ratioText, riskLine } from "../lib/loan";
 import {
   adaCeil,
   buildBook,
   SORT_LABELS,
   type BookRow,
+  type EndFilter,
   type Fillability,
   type SortKey,
 } from "../lib/offerBook";
-import { usePref } from "../app/prefs";
-import { repayWindowFor } from "../lib/tx/summary";
-import { termLabel, termPresets, termWords } from "../lib/terms";
+import { windowAtTake } from "../lib/tx/summary";
+import { compressedDays, END_TEXT, termChip, termWords } from "../lib/terms";
 
-/** Settings without `maxValidityMs`: the SDK's default accept range. */
-const DEFAULT_VALIDITY_MS = 900_000;
 const HOUR = 3_600_000;
 
 export default function Borrow() {
@@ -45,15 +45,13 @@ export default function Borrow() {
     <>
       <PromiseBlock />
       <Load value={config} skeleton={<Skeleton lines={8} height={28} />}>
-        {(c) => (
-          <WithPrice config={c}>{(p) => <BorrowBody config={p} />}</WithPrice>
-        )}
+        {(c) => <BorrowBody config={c} />}
       </Load>
     </>
   );
 }
 
-/** Section 4.1: the promise; after the first visit only the headline stays. */
+/** Spec 1, for borrowers; after the first visit only the headline stays. */
 function PromiseBlock() {
   const [seen] = useState(() => localStorage.getItem("yieldloan.seen") === "1");
   useEffect(() => {
@@ -63,11 +61,13 @@ function PromiseBlock() {
     <section className={`promise${seen ? " promise--short" : ""}`}>
       <div>
         <h1 className="display hero">
-          Borrow dollars.
+          Cash for your ADA.
           <br />
-          Keep your ADA staked.
+          Keep it staked.
         </h1>
-        <p className="lede">No liquidations. Ever.</p>
+        <p className="lede">
+          No interest. No liquidation. Your ADA keeps voting for you.
+        </p>
       </div>
       {!seen && (
         <ol className="strip" aria-label="How a loan works">
@@ -86,32 +86,53 @@ function PromiseBlock() {
   );
 }
 
-function StatLine({ config }: { config: PricedConfig }) {
+function StatLine({
+  config,
+  price,
+}: {
+  config: AppConfig;
+  price: PriceView | null;
+}) {
   const stats = useApi((a) => a.stats(), "stats", { pollMs: 20_000 });
-  if (stats.state !== "ready") return <p className="stat-line muted">&nbsp;</p>;
-  const s = stats.data;
+  const { now } = useDeps();
+  const s = stats.state === "ready" ? stats.data : null;
   return (
     <p className="stat-line muted num">
-      {formatWhole(s.offeredPrincipal, config.principal.decimals)}{" "}
-      {config.principal.ticker} on offer · {s.uniqueLenders} lender
-      {s.uniqueLenders === 1 ? "" : "s"} · {s.defaultedLoans} default
-      {s.defaultedLoans === 1 ? "" : "s"} · ADA ${config.adaUsd.toFixed(2)}
+      {s && (
+        <>
+          {formatWhole(s.offeredPrincipal, config.principal.decimals)}{" "}
+          {config.principal.ticker} on offer · {s.activeLoans} active loan
+          {s.activeLoans === 1 ? "" : "s"} · {s.defaultedLoans} default
+          {s.defaultedLoans === 1 ? "" : "s"} ·{" "}
+        </>
+      )}
+      {price ? (
+        <span title="The price is published on-chain by the protocol and read only when an offer is taken.">
+          1 ADA = {price.adaPrice.toFixed(2)} {config.principal.ticker},
+          published by the protocol {formatLeft(now(), price.asOf)} ago
+        </span>
+      ) : (
+        "No published price yet"
+      )}
     </p>
   );
 }
 
-type TermChoice = number | "any";
+const END_FILTERS: { value: EndFilter; label: string }[] = [
+  { value: "any", label: "Any ending" },
+  { value: "payBack", label: END_TEXT.payBack },
+  { value: "keepLending", label: END_TEXT.keepLending },
+  { value: "renewable", label: END_TEXT.renewable },
+];
 
-function BorrowBody({ config }: { config: PricedConfig }) {
-  const { env, now } = useDeps();
+function BorrowBody({ config }: { config: AppConfig }) {
+  const { now } = useDeps();
   const { wallet, funds, machine, open } = useWallet();
   const { start, pending } = useTx();
-  const [demo, setDemo] = useState(false);
-  const presets = termPresets(env.network, config.params, demo);
   const [askText, setAskText] = useState("500");
-  const [term, setTerm] = useState<TermChoice>(
-    presets.find((p) => p.id === "3m")?.ms ?? "any",
-  );
+  const [termDays, setTermDays] = useState<number | "any">("any");
+  const [ratio, setRatio] = useState<number | "any">("any");
+  const [end, setEnd] = useState<EndFilter>("any");
   const [sort, setSort] = useState<SortKey>("best");
   const [only, setOnly] = usePref("yieldloan.onlyFillable", false);
   const offers = useApi((a) => a.offers(), "offers", { pollMs: 20_000 });
@@ -121,10 +142,11 @@ function BorrowBody({ config }: { config: PricedConfig }) {
     askText.trim() !== "" && ask === null ? "Enter an amount, like 500." : null;
   const fundsReady = funds?.state === "ready" ? funds.data : null;
   const issue = machine.kind === "connected" ? machine.issue : null;
+  const price = offers.state === "ready" ? offers.data.price : null;
 
   return (
     <>
-      <StatLine config={config} />
+      <StatLine config={config} price={price} />
       <section className="card ask-bar" aria-label="What you want">
         <label htmlFor="ask" className="ask-label">
           I want
@@ -144,29 +166,18 @@ function BorrowBody({ config }: { config: PricedConfig }) {
           <span className="strong">{ticker}</span>
         </span>
         <span className="ask-label">for</span>
-        <div role="radiogroup" aria-label="Term" className="segmented">
-          {[
-            ...presets.map((p) => ({ v: p.ms, l: p.label })),
-            { v: "any" as TermChoice, l: "Any" },
-          ].map((o) => (
-            <button
-              key={String(o.v)}
-              type="button"
-              role="radio"
-              aria-checked={term === o.v}
-              onClick={() => {
-                setTerm(o.v);
-              }}
-            >
-              {o.l}
-            </button>
-          ))}
-        </div>
-        {env.network === "devnet" && (
-          <Switch checked={demo} onChange={setDemo}>
-            Demo terms
-          </Switch>
-        )}
+        <Segmented<number | "any">
+          label="Term"
+          options={[
+            ...config.presets.termDays.map((d) => ({
+              value: d,
+              label: termChip(d * config.dayMs, config.dayMs),
+            })),
+            { value: "any", label: "Any" },
+          ]}
+          value={termDays}
+          onChange={setTermDays}
+        />
         <span className="ask-have muted num">
           {fundsReady ? (
             <>
@@ -185,6 +196,11 @@ function BorrowBody({ config }: { config: PricedConfig }) {
             {askError}
           </p>
         )}
+        {compressedDays(config.dayMs) && (
+          <p className="small muted ask-foot">
+            1 day = 1 minute on the devnet.
+          </p>
+        )}
       </section>
       {fundsReady &&
         (fundsReady.spendableLovelace === 0n || !fundsReady.hasCollateral) && (
@@ -201,13 +217,13 @@ function BorrowBody({ config }: { config: PricedConfig }) {
         value={offers}
         skeleton={<Skeleton lines={6} height={36} label="Loading offers" />}
       >
-        {({ offers: list }) => {
+        {({ offers: list, price: p }) => {
           const book = buildBook(
             list,
             {
               now: now(),
-              maxValidityMs: config.params.maxValidityMs ?? DEFAULT_VALIDITY_MS,
-              paused: config.paused === true,
+              paused: config.settings.paused,
+              priceFresh: p?.fresh === true,
               wallet:
                 wallet && fundsReady
                   ? {
@@ -220,7 +236,12 @@ function BorrowBody({ config }: { config: PricedConfig }) {
               pending,
             },
             {
-              ask: { principal: ask, termMs: term === "any" ? null : term },
+              filter: {
+                ask,
+                termDays: termDays === "any" ? null : termDays,
+                ratioBps: ratio === "any" ? null : ratio,
+                end,
+              },
               sort,
               onlyFillable: only,
             },
@@ -233,17 +254,22 @@ function BorrowBody({ config }: { config: PricedConfig }) {
               </section>
             );
           }
-          const cta = (o: OfferView) => {
-            start({ kind: "acceptOffer", offer: o });
+          const take = (o: OfferRow) => {
+            start({ kind: "take", offer: o, drep: null });
           };
           return (
             <>
+              {p !== null && !p.fresh && (
+                <p className="card notice" role="status">
+                  The price is being updated. Try again in a minute.
+                </p>
+              )}
               {book.best ? (
                 <BestCard
                   row={book.best}
                   config={config}
                   now={now()}
-                  onBorrow={cta}
+                  onBorrow={take}
                 />
               ) : !wallet && book.rows[0] ? (
                 <BestCard
@@ -258,6 +284,41 @@ function BorrowBody({ config }: { config: PricedConfig }) {
                 <div className="book-head">
                   <h2 className="display">All offers</h2>
                   <div className="book-tools">
+                    <label className="sort">
+                      Collateral{" "}
+                      <select
+                        value={String(ratio)}
+                        onChange={(e) => {
+                          setRatio(
+                            e.target.value === "any"
+                              ? "any"
+                              : Number(e.target.value),
+                          );
+                        }}
+                      >
+                        <option value="any">Any</option>
+                        {config.presets.ratioBps.map((r) => (
+                          <option key={r} value={r}>
+                            {ratioText(r)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="sort">
+                      Ends{" "}
+                      <select
+                        value={end}
+                        onChange={(e) => {
+                          setEnd(e.target.value as EndFilter);
+                        }}
+                      >
+                        {END_FILTERS.map((f) => (
+                          <option key={f.value} value={f.value}>
+                            {f.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     <label className="sort">
                       Sort{" "}
                       <select
@@ -278,14 +339,16 @@ function BorrowBody({ config }: { config: PricedConfig }) {
                       onChange={setOnly}
                       disabled={wallet === null}
                     >
-                      Only offers I can fill
+                      Only offers I can take
                     </Switch>
                   </div>
                 </div>
                 {book.rows.length === 0 ? (
                   <div className="empty">
                     <p>
-                      No offers you can fill.
+                      {only && wallet !== null
+                        ? "No offers you can take."
+                        : "No offers match these filters."}
                       {book.closestShortLovelace !== null &&
                         ` Closest needs ${adaCeil(book.closestShortLovelace).toLocaleString("en-US")} more ADA.`}
                     </p>
@@ -294,6 +357,9 @@ function BorrowBody({ config }: { config: PricedConfig }) {
                       className="btn btn-secondary"
                       onClick={() => {
                         setOnly(false);
+                        setTermDays("any");
+                        setRatio("any");
+                        setEnd("any");
                       }}
                     >
                       Show all
@@ -302,41 +368,24 @@ function BorrowBody({ config }: { config: PricedConfig }) {
                 ) : (
                   <BookTable
                     rows={book.rows}
-                    sort={sort}
                     config={config}
                     now={now()}
-                    onOpen={cta}
-                    onCancel={(o) => {
-                      start({ kind: "cancelOffer", offer: o });
-                    }}
-                    ownAddress={wallet?.address ?? null}
+                    onTake={take}
                   />
                 )}
                 {wallet === null && (
                   <div className="book-foot">
-                    <span>Connect to check which offers you can fill.</span>
+                    <span>Connect to check which offers you can take.</span>
                     <button type="button" className="btn-link" onClick={open}>
                       Connect wallet
                     </button>
                   </div>
                 )}
-                {only &&
-                  wallet !== null &&
-                  book.hidden > 0 &&
-                  book.rows.length > 0 && (
-                    <div className="book-foot">
-                      <span>{book.hidden} hidden: you can't fill them yet</span>
-                      <button
-                        type="button"
-                        className="btn-link"
-                        onClick={() => {
-                          setOnly(false);
-                        }}
-                      >
-                        Show
-                      </button>
-                    </div>
-                  )}
+                {book.hidden > 0 && book.rows.length > 0 && (
+                  <div className="book-foot">
+                    <span>{book.hidden} hidden by the filters</span>
+                  </div>
+                )}
               </section>
             </>
           );
@@ -344,6 +393,26 @@ function BorrowBody({ config }: { config: PricedConfig }) {
       </Load>
     </>
   );
+}
+
+/** The end-of-term badge (spec 7: "Renewable / Keep lending"). */
+export function EndBadge({
+  end,
+  dayMs,
+}: {
+  end: OfferRow["terms"]["end"];
+  dayMs: number;
+}) {
+  if (end.kind === "keepLending")
+    return (
+      <span
+        className="badge"
+        title={`The lender reposts after each repayment until ${formatWhen(end.until, dayMs)}`}
+      >
+        Keep lending
+      </span>
+    );
+  return <span className="badge">{END_TEXT[end.kind]}</span>;
 }
 
 function BestCard({
@@ -354,37 +423,35 @@ function BestCard({
   connect = false,
 }: {
   row: BookRow;
-  config: PricedConfig;
+  config: AppConfig;
   now: number;
-  onBorrow: (o: OfferView) => void;
+  onBorrow: (o: OfferRow) => void;
   connect?: boolean;
 }) {
   const o = row.offer;
-  const { decimals } = config.principal;
-  const w = repayWindowFor(now, o.durationMs, config.params);
-  const staking = useStakingApy();
-  const givenUp = rewardsGivenUp(
-    o.collateralLovelace,
-    staking.apy,
-    o.durationMs,
-  );
-  const get = formatWhole(o.principalAmount, decimals);
+  const { decimals, ticker } = config.principal;
+  const get = `${formatWhole(o.terms.principalAmount, decimals)} ${ticker}`;
+  const w = windowAtTake(now, o.terms.termMs, config.settings);
+  const lock = o.quote
+    ? `${formatWhole(o.quote.collateralLovelace, 6)} ADA`
+    : "ADA";
   return (
     <section className="best rise" aria-label="Best for you">
       <div className="best-text">
         <span className="eyebrow">BEST FOR YOU</span>
         <span className="display num best-title">
-          {get} {config.principal.ticker} for {termWords(o.durationMs)}
+          {get} for {termWords(o.terms.termMs, config.dayMs)}
         </span>
         <span className="num best-sub">
-          Lock {formatWhole(o.collateralLovelace, 6)} ADA · repay{" "}
-          {formatUnits(o.repayAmount, decimals)} {config.principal.ticker} by{" "}
-          {formatDate(w.to)} · no liquidation
+          Lock {lock} ·{" "}
+          {o.terms.end.kind === "renewable"
+            ? `renews every ${termWords(o.terms.termMs, config.dayMs)} until notice`
+            : `repay ${get} by ${formatWhen(w.due, config.dayMs)}`}{" "}
+          · no interest · no liquidation
         </span>
         <span className="num best-sub">
-          Over {termWords(o.durationMs)} your ADA's staking rewards (~
-          {staking.apy.toFixed(2)}%/yr ≈ {formatWhole(givenUp, 6)} ADA) go to
-          the lender.
+          Your ADA stays staked and keeps your vote; its rewards go to the
+          lender.
         </span>
       </div>
       <button
@@ -394,15 +461,13 @@ function BestCard({
           onBorrow(o);
         }}
       >
-        {connect
-          ? "Connect wallet"
-          : `Borrow ${get} ${config.principal.ticker}`}
+        {connect ? "Connect wallet" : `Borrow ${get}`}
       </button>
     </section>
   );
 }
 
-/** The reason pill's words and tone (UX_SPEC.md section 5, Reason pill). */
+/** The reason pill's words and tone. */
 export function reasonPill(f: Fillability): {
   text: string;
   tone: PillTone;
@@ -410,21 +475,25 @@ export function reasonPill(f: Fillability): {
 } {
   switch (f.kind) {
     case "fillable":
-      return { text: "You can fill this", tone: "ok" };
+      return { text: "You can take this", tone: "ok" };
     case "no-wallet":
       return { text: "Connect to check", tone: "neutral" };
     case "wrong-network":
       return { text: "Wrong network", tone: "warn" };
     case "paused":
       return { text: "Loans paused", tone: "neutral" };
-    case "expired":
-      return { text: "Expired", tone: "neutral" };
+    case "price-stale":
+      return {
+        text: "Price updating",
+        tone: "neutral",
+        tip: "The price is being updated. Try again in a minute.",
+      };
     case "expiring":
-      return { text: "Expiring, too late to fill", tone: "neutral" };
+      return { text: "Expiring, too late to take", tone: "neutral" };
     case "own":
       return { text: "Your offer", tone: "neutral" };
     case "pending":
-      return { text: "Being filled…", tone: "neutral" };
+      return { text: "Being taken…", tone: "neutral" };
     case "need-ada": {
       const ada = (l: bigint) => formatWhole(l, 6);
       return {
@@ -444,44 +513,25 @@ export function reasonPill(f: Fillability): {
 
 function BookTable({
   rows,
-  sort,
   config,
   now,
-  onOpen,
-  onCancel,
-  ownAddress,
+  onTake,
 }: {
   rows: BookRow[];
-  sort: SortKey;
-  config: PricedConfig;
+  config: AppConfig;
   now: number;
-  onOpen: (o: OfferView) => void;
-  onCancel: (o: OfferView) => void;
-  ownAddress: string | null;
+  onTake: (o: OfferRow) => void;
 }) {
   const { decimals, ticker } = config.principal;
-  const ariaSort = (col: "get" | "term") =>
-    sort === "biggest" && col === "get"
-      ? "descending"
-      : col === "term" && (sort === "shortest" || sort === "longest")
-        ? sort === "shortest"
-          ? "ascending"
-          : "descending"
-        : undefined;
   return (
     <div className="book-scroll">
       <table className="book-table">
         <thead>
           <tr>
-            <th scope="col" aria-sort={ariaSort("get")}>
-              You get
-            </th>
-            <th scope="col" aria-sort={ariaSort("term")}>
-              Term
-            </th>
+            <th scope="col">You get</th>
+            <th scope="col">Term</th>
             <th scope="col">You lock</th>
-            <th scope="col">Loan size</th>
-            <th scope="col">You repay</th>
+            <th scope="col">Risk</th>
             <th scope="col">Expires</th>
             <th scope="col" className="right">
               Status
@@ -491,67 +541,43 @@ function BookTable({
         <tbody>
           {rows.map((r) => {
             const o = r.offer;
-            const own = o.lender.address === ownAddress;
             const fillable = r.fill.kind === "fillable";
-            // No pill when it would say nothing new: a fillable row has its
-            // Borrow button, and without a wallet every row would read the
-            // same "Connect to check" (one line under the table says it).
             const unknown = r.fill.kind === "no-wallet";
+            const own = r.fill.kind === "own";
             const pill = reasonPill(r.fill);
-            const extra = extraRepayPct(o);
             const soon = o.expiresAt !== null && o.expiresAt - now < HOUR;
-            const size = o.loanSizePct;
             return (
               <tr
-                key={o.name}
+                key={o.id}
                 className={`row${fillable || own || unknown ? "" : " row--muted"}${r.fill.kind === "pending" ? " shimmer" : ""}`}
               >
                 <td data-label="You get">
                   <span className="display num cell-big">
-                    {formatWhole(o.principalAmount, decimals)}
+                    {formatWhole(o.terms.principalAmount, decimals)}
                   </span>{" "}
                   <span className="muted small">{ticker}</span>
                 </td>
                 <td data-label="Term">
-                  <span
-                    className="strong"
-                    title={`Repay ${formatDate(repayWindowFor(now, o.durationMs, config.params).from)} – ${formatDate(repayWindowFor(now, o.durationMs, config.params).to)}`}
-                  >
-                    {termLabel(o.durationMs)}
-                  </span>
-                  {r.differentTerm && (
-                    <span className="tag">Different term</span>
-                  )}
+                  <span className="strong">
+                    {termChip(o.terms.termMs, config.dayMs)}
+                  </span>{" "}
+                  <EndBadge end={o.terms.end} dayMs={config.dayMs} />
                 </td>
                 <td data-label="You lock" className="num">
-                  <span className="strong">
-                    {formatWhole(o.collateralLovelace, 6)} ADA
-                  </span>{" "}
-                  <span className="muted small usd">
-                    ≈ $
-                    {Math.round(
-                      collateralUsd(o.collateralLovelace, config.adaUsd),
-                    ).toLocaleString("en-US")}
-                  </span>
-                </td>
-                <td data-label="Loan size">
-                  {size === null ? (
-                    "—"
-                  ) : (
-                    <span className="size">
-                      <span className="num strong">{Math.round(size)}%</span>
-                      <span className="size-bar" aria-hidden="true">
-                        <span
-                          style={{ width: `${String(Math.min(100, size))}%` }}
-                        />
-                      </span>
+                  {o.quote ? (
+                    <span className="strong">
+                      {formatWhole(o.quote.collateralLovelace, 6)} ADA
                     </span>
-                  )}
+                  ) : (
+                    <span className="muted">at signing</span>
+                  )}{" "}
+                  <span className="badge">{ratioText(o.terms.ratioBps)}</span>
                 </td>
-                <td data-label="You repay" className="num">
-                  {extra > 0
-                    ? `+${extra.toFixed(1)}% = ${formatUnits(o.repayAmount, decimals)}`
-                    : formatWhole(o.repayAmount, decimals)}
+                <td data-label="Risk">
+                  <RiskBadge risk={o.risk} />
+                  {o.risk && (
+                    <span className="sr-only"> {riskLine(o.risk)}</span>
+                  )}
                 </td>
                 <td
                   data-label="Expires"
@@ -559,9 +585,7 @@ function BookTable({
                 >
                   {o.expiresAt === null
                     ? "—"
-                    : o.expiresAt <= now
-                      ? "Expired"
-                      : formatLeft(o.expiresAt, now)}
+                    : formatIn(o.expiresAt, now).replace("in ", "")}
                 </td>
                 <td className="right status-cell">
                   <span aria-live="polite">
@@ -575,28 +599,26 @@ function BookTable({
                     )}
                   </span>
                   {pill.tip && <span className="sr-only">{pill.tip}</span>}
-                  {own ? (
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={r.fill.kind === "pending"}
-                      onClick={() => {
-                        onCancel(o);
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  ) : (
+                  {fillable || unknown ? (
                     <button
                       type="button"
                       className={fillable ? "btn btn-primary" : "btn btn-quiet"}
-                      aria-label={`${fillable ? "Borrow" : "View"} ${formatWhole(o.principalAmount, decimals)} ${ticker} for ${termWords(o.durationMs)}`}
+                      aria-label={`${fillable ? "Borrow" : "View"} ${formatWhole(o.terms.principalAmount, decimals)} ${ticker} for ${termWords(o.terms.termMs, config.dayMs)}`}
                       onClick={() => {
-                        onOpen(o);
+                        onTake(o);
                       }}
                     >
                       {fillable ? "Borrow" : "View"}
                     </button>
+                  ) : (
+                    // Not takeable now: the position page says why and what else is possible.
+                    <Link
+                      className={own ? "btn btn-secondary" : "btn btn-quiet"}
+                      to={`/positions/${o.id}`}
+                      aria-label={`Open the ${formatWhole(o.terms.principalAmount, decimals)} ${ticker} offer for ${termWords(o.terms.termMs, config.dayMs)}`}
+                    >
+                      Open
+                    </Link>
                   )}
                 </td>
               </tr>

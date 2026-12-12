@@ -1,6 +1,6 @@
 import { useDeps } from "./deps";
 import { useApi } from "./useApi";
-import { useConfig } from "./useMarket";
+import { useConfig, usePrice } from "./useMarket";
 import { useWallet } from "./wallet";
 
 /** How far behind the chain tip the indexer may be before we say so. */
@@ -44,7 +44,13 @@ export function Banners() {
     keepStale: false,
   });
   const issue = machine.kind === "connected" ? machine.issue : null;
-  const net = env.network === "preprod" ? "Preprod" : "the devnet";
+  const net =
+    env.network === "devnet"
+      ? "the devnet"
+      : env.network === "preview"
+        ? "Preview"
+        : "Preprod";
+  const price = usePrice();
   const hs = healthState(health, now());
   return (
     <div className="banners">
@@ -71,9 +77,15 @@ export function Banners() {
           </button>
         </div>
       )}
-      {config.state === "ready" && config.data.paused === true && (
+      {config.state === "ready" && config.data.settings.paused && (
         <div className="banner" role="status">
-          New loans are paused. Existing loans are unaffected.
+          New loans are paused. Existing loans are not affected.
+        </div>
+      )}
+      {price.state === "ready" && !price.data.fresh && (
+        <div className="banner" role="status">
+          The price is being updated. New loans wait until it is fresh; existing
+          loans are not affected.
         </div>
       )}
       {hs === "unreachable" && (

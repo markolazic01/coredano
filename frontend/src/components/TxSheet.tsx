@@ -5,26 +5,26 @@ import { useTx } from "../app/tx";
 import { useApi } from "../app/useApi";
 import { useConfig } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
-import type { AppConfig, OfferView } from "../lib/api/schemas";
+import type { AppConfig, OfferRow } from "../lib/api/schemas";
 import type { Network } from "../lib/env";
 import { formatDate, formatWhole } from "../lib/format";
 import { repayIcs } from "../lib/ics";
-import { collateralUsd } from "../lib/loan";
-import type { FlowStep, Sheet as SheetState, Tracked } from "../lib/tx/machine";
 import {
-  protocolFee,
-  describeTx,
-  type TxAction,
-  type TxSummary,
-} from "../lib/tx/summary";
+  positionNameOf,
+  type FlowStep,
+  type Sheet as SheetState,
+  type Tracked,
+} from "../lib/tx/machine";
+import { describeTx, type TxAction, type TxSummary } from "../lib/tx/summary";
+import { DRepPicker } from "./DRepPicker";
 import { ErrorMessage } from "./ErrorMessage";
 import { Sheet } from "./Sheet";
 import { Skeleton } from "./ui";
 
 export function explorerUrl(network: Network, txHash: string): string | null {
-  return network === "preprod"
-    ? `https://preprod.cardanoscan.io/transaction/${txHash}`
-    : null;
+  return network === "devnet"
+    ? null
+    : `https://${network}.cardanoscan.io/transaction/${txHash}`;
 }
 
 /** The fill / repay / claim / cancel sheet and its stepper (UX_SPEC.md section 7). */
@@ -56,7 +56,7 @@ function OpenSheet({
     config.state === "ready"
       ? describeTx(sheet.action, config.data, {
           now: now(),
-          walletStake: wallet?.stakeAddress,
+          address: wallet?.address ?? null,
         })
       : null;
   return (
@@ -127,15 +127,15 @@ function SheetBody({
         <Ending
           tone="warn"
           text={
-            sheet.action.kind === "acceptOffer"
-              ? "Someone filled this offer first. Pick another."
-              : sheet.action.kind === "createOffer"
+            sheet.action.kind === "take"
+              ? "This offer was taken by someone else. Refresh and pick another."
+              : sheet.action.kind === "create"
                 ? "Your wallet's coins changed meanwhile. Try again."
-                : "This was already closed in another tab or wallet."
+                : "This position changed in another tab or wallet. Refresh to see it now."
           }
         >
           <button type="button" className="btn btn-primary" onClick={close}>
-            {sheet.action.kind === "acceptOffer" ? "Back to offers" : "Close"}
+            {sheet.action.kind === "take" ? "Back to offers" : "Close"}
           </button>
         </Ending>
       );
@@ -186,27 +186,30 @@ export function Stepper({
     "Confirming. Usually 20–60 s.",
   ];
   return (
-    <ol className="stepper" role="status" aria-live="polite">
-      {labels.map((label, i) => (
-        <li
-          key={label}
-          className={i < at ? "done" : i === at ? "current" : "todo"}
-          aria-current={i === at ? "step" : undefined}
-        >
-          <span
-            className={`step-mark${i === at && i === 1 ? " breathe" : ""}`}
-            aria-hidden="true"
+    // A live region around the list: an <ol> itself cannot take role="status" (axe: aria-allowed-role).
+    <div role="status" aria-live="polite">
+      <ol className="stepper">
+        {labels.map((label, i) => (
+          <li
+            key={label}
+            className={i < at ? "done" : i === at ? "current" : "todo"}
+            aria-current={i === at ? "step" : undefined}
           >
-            {i < at ? "✓" : ""}
-          </span>
-          {/* "…" only while a step runs: a finished or queued step is not in progress. */}
-          <span>
-            {i !== at && label.endsWith("…") ? label.slice(0, -1) : label}
-          </span>
-          {i === 3 && i === at && txHash && <TxHashLine txHash={txHash} />}
-        </li>
-      ))}
-    </ol>
+            <span
+              className={`step-mark${i === at && i === 1 ? " breathe" : ""}`}
+              aria-hidden="true"
+            >
+              {i < at ? "✓" : ""}
+            </span>
+            {/* "…" only while a step runs: a finished or queued step is not in progress. */}
+            <span>
+              {i !== at && label.endsWith("…") ? label.slice(0, -1) : label}
+            </span>
+            {i === 3 && i === at && txHash && <TxHashLine txHash={txHash} />}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -341,9 +344,13 @@ function Done({
       {summary.doneSub && <p className="muted">{summary.doneSub}</p>}
       <TxHashLine txHash={t.txHash} />
       <div className="row-actions">
-        {action.kind === "acceptOffer" || action.kind === "createOffer" ? (
-          <Link className="btn btn-primary" to="/portfolio" onClick={close}>
-            {action.kind === "acceptOffer" ? "See loan" : "See offer"}
+        {(action.kind === "take" || action.kind === "create") && t.name ? (
+          <Link
+            className="btn btn-primary"
+            to={`/positions/${t.name}`}
+            onClick={close}
+          >
+            {action.kind === "take" ? "See loan" : "See offer"}
           </Link>
         ) : (
           <button type="button" className="btn btn-primary" onClick={close}>
@@ -407,32 +414,38 @@ function Review({
   close: () => void;
 }) {
   const { wallet, funds, machine, open } = useWallet();
-  const { sign, pending } = useTx();
-  const offerName = action.kind === "acceptOffer" ? action.offer.name : null;
-  // Liveness: an offer that left the book while the sheet is open (UX_SPEC.md section 5).
-  const book = useApi((a) => a.offers(), offerName ? "offers" : null, {
+  const { sign, pending, update } = useTx();
+  // The DRep picker answers null while its typed id is not valid: block signing.
+  const [badDrep, setBadDrep] = useState(false);
+  const offerId = action.kind === "take" ? action.offer.id : null;
+  // Liveness: an offer that left the book while the sheet is open.
+  const book = useApi((a) => a.offers(), offerId ? "offers" : null, {
     pollMs: 20_000,
   });
   const gone =
-    offerName !== null &&
+    offerId !== null &&
     book.state === "ready" &&
-    !book.data.offers.some((o) => o.name === offerName);
+    !book.data.offers.some((o) => o.id === offerId);
   if (gone) {
     return (
-      <Ending tone="warn" text="Taken a moment ago.">
+      <Ending tone="warn" text="This offer was taken by someone else. Refresh.">
         <button type="button" className="btn btn-primary" onClick={close}>
           Back to offers
         </button>
       </Ending>
     );
   }
+  // The latest quote: the book re-reads the price, so what is signed matches what is shown.
+  const fresh =
+    action.kind === "take" && book.state === "ready"
+      ? (book.data.offers.find((o) => o.id === offerId) ?? null)
+      : null;
+  const stale =
+    action.kind === "take" &&
+    book.state === "ready" &&
+    (book.data.price?.fresh !== true || (fresh?.quote ?? null) === null);
   const issue = machine.kind === "connected" ? machine.issue : null;
-  const name =
-    action.kind === "createOffer"
-      ? null
-      : action.kind === "acceptOffer" || action.kind === "cancelOffer"
-        ? action.offer.name
-        : action.loan.name;
+  const name = positionNameOf(action);
   const busy = name !== null && pending.has(name);
   const blocked = !wallet
     ? null
@@ -444,19 +457,36 @@ function Review({
           ? "Your wallet switched account. Reconnect to use it."
           : busy
             ? "A transaction for this is still confirming."
-            : null;
+            : stale
+              ? "The price is being updated. Try again in a minute."
+              : badDrep
+                ? "Enter a DRep id (drep1…), or pick Abstain."
+                : null;
   return (
     <div className="review">
-      {action.kind === "acceptOffer" && (
-        <BeforeAfter offer={action.offer} config={config} funds={funds} />
+      {action.kind === "take" && (
+        <BeforeAfter
+          offer={fresh ?? action.offer}
+          config={config}
+          funds={funds}
+        />
       )}
       <ul className="sentences">
         {summary.sentences.map((s) => (
           <li key={s}>{s}</li>
         ))}
       </ul>
-      {action.kind === "acceptOffer" && config.adaUsd !== null && (
-        <WhatIf offer={action.offer} config={config} adaUsd={config.adaUsd} />
+      {action.kind === "take" && (
+        <details className="details" open={action.drep !== null}>
+          <summary>Your vote (optional)</summary>
+          <DRepPicker
+            value={action.drep ?? { kind: "abstain" }}
+            onChange={(drep) => {
+              setBadDrep(drep === null);
+              if (drep) update({ ...action, drep });
+            }}
+          />
+        </details>
       )}
       <details className="details">
         <summary>Details</summary>
@@ -469,6 +499,7 @@ function Review({
           ))}
         </dl>
       </details>
+      {summary.warning && <p className="well well--warn">{summary.warning}</p>}
       {blocked && <p className="well well--warn">{blocked}</p>}
       {wallet ? (
         <button
@@ -502,19 +533,14 @@ function BeforeAfter({
   config,
   funds,
 }: {
-  offer: OfferView;
+  offer: OfferRow;
   config: AppConfig;
   funds: ReturnType<typeof useWallet>["funds"];
 }) {
-  if (funds?.state !== "ready") return null;
-  const fee = protocolFee(
-    offer.principalAmount,
-    offer.durationMs,
-    config.params,
-  );
+  if (funds?.state !== "ready" || offer.quote === null) return null;
   const d = config.principal.decimals;
   const ada = funds.data.spendableLovelace;
-  const after = ada - offer.collateralLovelace;
+  const after = ada - offer.quote.collateralLovelace;
   return (
     <div className="before-after">
       <div className="well">
@@ -529,50 +555,9 @@ function BeforeAfter({
         <div className="display num">
           {formatWhole(funds.data.principal, d)}{" "}
           <span className="muted">→</span>{" "}
-          {formatWhole(funds.data.principal + offer.principalAmount - fee, d)}
+          {formatWhole(funds.data.principal + offer.terms.principalAmount, d)}
         </div>
       </div>
     </div>
-  );
-}
-
-function WhatIf({
-  offer,
-  config,
-  adaUsd,
-}: {
-  offer: OfferView;
-  config: AppConfig;
-  adaUsd: number;
-}) {
-  const [price, setPrice] = useState(adaUsd);
-  const worth = collateralUsd(offer.collateralLovelace, price);
-  const debt = Number(offer.repayAmount) / 10 ** config.principal.decimals;
-  const repayText = `${formatWhole(offer.repayAmount, config.principal.decimals)} ${config.principal.ticker}`;
-  const usd = `$${Math.round(worth).toLocaleString("en-US")}`;
-  return (
-    <details className="whatif">
-      <summary>What if ADA drops?</summary>
-      <label className="whatif-row">
-        <span>ADA price</span>
-        <span className="num strong">${price.toFixed(2)}</span>
-        <input
-          type="range"
-          min={Math.max(0.01, adaUsd * 0.1).toFixed(2)}
-          max={(adaUsd * 2).toFixed(2)}
-          step="0.01"
-          value={price}
-          aria-label="ADA price"
-          onChange={(e) => {
-            setPrice(Number(e.target.value));
-          }}
-        />
-      </label>
-      <p className={worth >= debt ? "" : "warn-text"} aria-live="polite">
-        {worth >= debt
-          ? `Repaying ${repayText} gets back ADA worth ${usd}.`
-          : `Your ADA (${usd}) is worth less than the debt. You could keep the ${config.principal.ticker} and let the lender claim. Nothing is ever sold.`}
-      </p>
-    </details>
   );
 }
