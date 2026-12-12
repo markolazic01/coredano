@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readEnv } from "./env";
+import { networkLabel, readEnv } from "./env";
 
 describe("readEnv", () => {
   it("defaults to preprod, the local backend and no mocks", () => {
@@ -31,6 +31,17 @@ describe("readEnv", () => {
   it("falls back when the backend URL is blank", () => {
     expect(readEnv({ VITE_BACKEND_URL: "  " }).backendUrl).toBe(
       "http://localhost:8787",
+    );
+  });
+});
+
+describe("networkLabel", () => {
+  it("names each network, so a preview build never reads Devnet", () => {
+    expect(networkLabel("devnet")).toBe("Devnet");
+    expect(networkLabel("preview")).toBe("Preview");
+    expect(networkLabel("preprod")).toBe("Preprod");
+    expect(networkLabel(readEnv({ VITE_NETWORK: "preview" }).network)).toBe(
+      "Preview",
     );
   });
 });

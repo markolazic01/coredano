@@ -60,8 +60,10 @@ import type {
 import {
   createProvider,
   loadEnv,
+  readTxOnce,
   ROOT_DIR,
   walletFrom,
+  withReadRetry,
   type ChainProvider,
   type Env,
 } from "./env.js";
@@ -95,6 +97,11 @@ export async function connectDeployer(env: Env = loadEnv()): Promise<Deployer> {
   return connectWallet(env, env.deployerMnemonic);
 }
 
+/** The chain provider for a wallet: a hosted testnet one retries reads of just-confirmed txs. */
+export const walletProvider = (env: Env): ChainProvider =>
+  // A hosted testnet provider may answer "not found" for a transaction it just confirmed.
+  env.network === "devnet" ? createProvider(env) : withReadRetry(createProvider(env));
+
 /**
  * A mnemonic wallet with a builder on the configured chain (the deployer, the faucet). Pass the
  * `provider` of another wallet to share it: a submit through it then clears both UTxO caches.
@@ -102,7 +109,7 @@ export async function connectDeployer(env: Env = loadEnv()): Promise<Deployer> {
 export async function connectWallet(
   env: Env,
   words: string[],
-  provider: ChainProvider = createProvider(env),
+  provider: ChainProvider = walletProvider(env),
 ): Promise<Deployer> {
   const wallet = await walletFrom(words, provider);
   const address = await wallet.getChangeAddress();
@@ -132,7 +139,7 @@ export async function confirmed(
   pollMs = 1_000,
 ): Promise<void> {
   for (let i = 0; i < tries; i++) {
-    const utxos = await provider.fetchUTxOs(txHash).catch(() => []);
+    const utxos = await readTxOnce(provider, txHash).catch(() => []);
     if (utxos.length > 0) return;
     await sleep(pollMs);
   }
