@@ -168,6 +168,33 @@ test prop_accept_changing_repay_amount_fails(
 
 // Invariant 6: every loan pays the fee, and the fee is the rounded-up formula.
 
+/// Fee vectors shared with the off-chain fee function
+/// (`off-chain/src/yieldloan/fee.test.ts`): 10,000.000000 units at 500 ppm
+/// fixed and 9,500 ppm a year. The expected values were computed outside
+/// Aiken, so both implementations are checked against the same numbers.
+test fee_vectors_shared_with_the_off_chain_code() {
+  let s = ProtocolSettings {
+    ..protocol_settings(),
+    fee_fixed_ppm: 500,
+    fee_per_year_ppm: 9_500,
+  }
+  let fee = fn(duration_ms: Int) {
+    settings.protocol_fee(
+      s,
+      LoanTerms { ..terms(), principal_amount: 10_000_000_000, duration_ms },
+    )
+  }
+  let day_ms = 86_400_000
+  and {
+    fee(600_000) == 5_001_808,
+    fee(30 * day_ms) == 12_808_220,
+    fee(60 * day_ms) == 20_616_439,
+    fee(90 * day_ms) == 28_424_658,
+    fee(180 * day_ms) == 51_849_316,
+    fee(365 * day_ms) == 100_000_000,
+  }
+}
+
 test prop_fee_is_the_formula_rounded_up(
   (p, t, fixed, per_year) via fuzz.tuple4(
     fuzz.int_between(1, 1_000_000_000_000),

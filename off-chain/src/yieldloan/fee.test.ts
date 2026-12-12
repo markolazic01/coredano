@@ -19,6 +19,21 @@ describe("protocolFee", () => {
     expect(fee).toBe(500_000n);
   });
 
+  // The same vectors as on-chain/lib/yieldloan/tests/properties.ak,
+  // fee_vectors_shared_with_the_off_chain_code: 10,000.000000 units at 500 ppm
+  // fixed and 9,500 ppm a year.
+  it.each([
+    ["10 minutes", 600_000, 5_001_808n],
+    ["30 days", 30 * 86_400_000, 12_808_220n],
+    ["60 days", 60 * 86_400_000, 20_616_439n],
+    ["90 days", 90 * 86_400_000, 28_424_658n],
+    ["180 days", 180 * 86_400_000, 51_849_316n],
+    ["365 days", 365 * 86_400_000, 100_000_000n],
+  ])("matches the on-chain vector for %s", (_term, durationMs, expected) => {
+    const rates = { feeFixedPpm: 500, feePerYearPpm: 9_500 };
+    expect(protocolFee(10_000_000_000n, durationMs, rates)).toBe(expected);
+  });
+
   it("adds both parts and rounds up", () => {
     expect(protocolFee(1n, 1, { feeFixedPpm: 1, feePerYearPpm: 1 })).toBe(1n);
     expect(protocolFee(1_000_000n, year, { feeFixedPpm: 1, feePerYearPpm: 2 })).toBe(3n);
