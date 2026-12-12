@@ -198,14 +198,18 @@ export async function build(
       ...(meta.extraInputs ?? []).map((utxo) => spend.pubKey({ utxo })),
       ...(meta.scripts === false ? [] : [collateral({ utxo: w.collateralUtxo })]),
     ];
-    const built = await builder.build(all, {
-      payer: { changeAddress: w.walletAddress, utxos: w.walletUtxos },
-      canSelect: (u) =>
-        !(
-          u.txHash === w.collateralUtxo.input.txHash &&
-          u.outputIndex === w.collateralUtxo.input.outputIndex
-        ),
-    });
+    const payer = { changeAddress: w.walletAddress, utxos: w.walletUtxos };
+    const isCollateral = (u: { txHash: string; outputIndex: number }) =>
+      u.txHash === w.collateralUtxo.input.txHash &&
+      u.outputIndex === w.collateralUtxo.input.outputIndex;
+    // Keep the collateral out of coin selection; a wallet whose only funds are that UTxO may
+    // spend it too (the ledger allows a collateral input to be a spent input as well).
+    const built = await builder
+      .build(all, { payer, canSelect: (u) => !isCollateral(u) })
+      .catch(async (error: unknown) => {
+        if (!(error instanceof TxBuildError) || error.code !== "INSUFFICIENT_FUNDS") throw error;
+        return builder.build(all, { payer });
+      });
     return {
       cbor: built.tx,
       positionId: meta.positionId,

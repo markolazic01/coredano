@@ -181,6 +181,9 @@ function utxoOf(built: BuiltTx, label: string): UTxO {
   };
 }
 
+/** The lovelace locked with the price record and Settings at launch. */
+export const INSTANCE_LOVELACE = 5_000_000n;
+
 const plutus = (cbor: Hex): PlutusScript => ({ code: cbor, version: "V3" });
 
 interface Admin {
@@ -206,6 +209,18 @@ function adminApproval(deployer: Deployer, admin: Admin): TxPart[] {
   ];
 }
 
+/** Whether a stake address is registered; an account the indexer does not know is not. */
+export async function isRegistered(
+  provider: Pick<ChainProvider, "fetchAccountInfo">,
+  rewardAddress: string,
+): Promise<boolean> {
+  try {
+    return (await provider.fetchAccountInfo(rewardAddress)).active;
+  } catch {
+    return false;
+  }
+}
+
 /** Step 1: the M-of-N admin, registered (its `publish` accepts registration) and published. */
 async function deployAdmin(
   deployer: Deployer,
@@ -219,12 +234,18 @@ async function deployAdmin(
   );
   const rewardAddress = rewardAddressOf(hash);
   const holder = deployer.builder.scriptAddress(referenceHolder(deployer.keyHash));
+  // The admin's hash depends only on its members and threshold: a redeploy reuses it.
+  const registered = await isRegistered(deployer.provider, rewardAddress);
   const built = await deployer.builder.build(
     [
-      certificate.stakeRegistration({
-        stake: rewardAddress,
-        witness: { plutus: plutus(cbor), redeemer: { data: builderData(UNIT_REDEEMER) } },
-      }),
+      ...(registered
+        ? []
+        : [
+            certificate.stakeRegistration({
+              stake: rewardAddress,
+              witness: { plutus: plutus(cbor), redeemer: { data: builderData(UNIT_REDEEMER) } },
+            }),
+          ]),
       output({ address: holder, value: {}, scriptRef: plutus(cbor), label: "reference" }),
     ],
     { payer: deployer.wallet },
@@ -272,7 +293,8 @@ async function launchInstance(
       }),
       output({
         address,
-        value: { [hash + tokenName]: 1n },
+        // Enough for a pending proposal's larger datum, so propose rarely needs a top-up.
+        value: { lovelace: INSTANCE_LOVELACE, [hash + tokenName]: 1n },
         datum: { type: "inline", data: builderData(encodeSettingsDatum(current)) },
         label: "instance",
       }),
