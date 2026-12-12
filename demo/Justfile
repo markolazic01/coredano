@@ -30,6 +30,10 @@ plan: _install
 seed: _install
     npx tsx src/seed.ts
 
+# One more 2-minute offer from Lender A, to take in the app and repay a minute later.
+quick-offer: _install
+    npx tsx src/seed.ts --quick-offer
+
 # Side profile: ask the price keeper for a new ADA price in USD (e.g. `just -f demo/Justfile price 0.52`).
 price usd: _install
     DEMO_PROFILE=side npx tsx src/price-keeper.ts set {{usd}}
@@ -56,5 +60,6 @@ check:
     npx tsc --noEmit
     npx tsx --test 'src/**/*.test.ts'
     npx tsx src/deployments.ts --check
+    npx tsx src/docs.ts --check
     @if command -v shellcheck >/dev/null 2>&1; then shellcheck -s sh scripts/*.sh; else echo "· shellcheck not installed, skipped"; fi
     npm audit --omit=dev --audit-level=high

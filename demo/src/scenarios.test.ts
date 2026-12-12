@@ -11,6 +11,7 @@ import {
   DEVNET_BOUNDS,
   loanTerms,
   MIN_COLLATERAL_LOVELACE,
+  QUICK_OFFER,
   scenario,
   scenarioProblems,
   SCENARIOS,
@@ -31,7 +32,7 @@ const offer = scenario("offer-pay-back");
 void describe("seeded scenarios", () => {
   void it("DM-SCN-01 passes: every scenario fits the devnet Settings and names real wallets", () => {
     const labels = new Set(demoWallets().map((w) => w.label));
-    for (const s of SCENARIOS) {
+    for (const s of [...SCENARIOS, QUICK_OFFER]) {
       assert.deepEqual(scenarioProblems(s, DEVNET_BOUNDS), [], s.id);
       for (const a of [...actorsOf(s), s.proceedsTo, s.rewardsTo]) {
         if (a !== null) assert.ok(labels.has(a), `${s.id}: ${a}`);

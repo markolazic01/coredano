@@ -311,6 +311,21 @@ export const SCENARIOS: readonly Scenario[] = [
   },
 ];
 
+/** Not seeded: `just -f demo/Justfile quick-offer` posts it on demand, so a presenter can take a
+ * loan in the app and repay it a minute later (the presets are 30 minutes and up). */
+export const QUICK_OFFER: Scenario = {
+  ...base,
+  id: "quick-offer",
+  story: "Quick offer: 50 tUSDC, 300%, 2 minutes (repay window opens about a minute after Take)",
+  lender: "Lender A",
+  amountUsdc: 50,
+  ratioBps: 30_000,
+  termMs: SHORT,
+  end: "payBack",
+  path: ["create"],
+  expect: { state: "offer", phases: ["waiting"], cycle: 0 },
+};
+
 export interface Bounds {
   minPrincipal: bigint;
   minDurationMs: number;

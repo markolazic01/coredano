@@ -4,6 +4,7 @@
 //
 //   npx tsx src/seed.ts            # uses demoConfig() (DEMO_* variables, config.ts)
 //   npx tsx src/seed.ts --dry-run  # prints config, wallets and scenarios; touches nothing
+//   npx tsx src/seed.ts --quick-offer  # one more 2-minute offer from Lender A, for a live repay
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -22,7 +23,7 @@ import { demoConfig, type DemoConfig } from "./config.js";
 import { readDeployment } from "./deployments.js";
 import { fundedAt, planWallet, TARGETS, topupAmount } from "./plan.js";
 import { FALLBACK_USD, priceAction, recordFor } from "./price.js";
-import { SCENARIOS, type Scenario } from "./scenarios.js";
+import { QUICK_OFFER, SCENARIOS, type Scenario } from "./scenarios.js";
 import { loadSdk } from "./sdk.js";
 import { findPosition, meetsExpectation, planRound, stepDone } from "./story.js";
 import { termWords } from "./clock.js";
@@ -168,6 +169,11 @@ async function main(): Promise<void> {
   if (health.network !== "devnet")
     throw new Error(`the backend runs on ${health.network}, not the devnet`);
   const deps: Deps = { sdk, provider, deployment, pool: await firstPool(c), actors };
+  if (process.argv.includes("--quick-offer")) {
+    const { positionId } = await performStep(deps, QUICK_OFFER, "create", QUICK_OFFER.lender, null);
+    log(`quick offer ${positionId}: ${QUICK_OFFER.story}`);
+    return;
+  }
 
   log("funding the demo wallets (done steps are skipped)");
   await fund(c, deps, wallets);
