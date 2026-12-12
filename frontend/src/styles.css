@@ -235,17 +235,100 @@ button:disabled {
   right: 0;
   top: calc(100% + 8px);
   z-index: 20;
-  min-width: 240px;
+  width: 280px;
   background: var(--surface);
-  border-radius: var(--r-control);
-  box-shadow: var(--sh-2);
-  padding: var(--sp-3);
+  border-radius: 16px;
+  box-shadow: var(--sh-3);
+  padding: 6px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  animation: yl-rise var(--dur-2) var(--ease) both;
 }
-.wallet-menu p {
-  margin: 0 0 var(--sp-2);
+/* One line: the name, then the short address (never wraps). */
+.wallet-menu-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 6px;
+  white-space: nowrap;
+}
+.wallet-menu-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wallet-menu-addr {
+  font-size: 12px;
+  color: var(--muted);
+}
+/* Balances as label/value rows, numbers right-aligned. */
+.wallet-menu-funds {
+  margin: 0 6px 6px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.wallet-menu-funds div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  height: 32px;
+  align-items: center;
+  padding: 0 6px;
+}
+.wallet-menu-funds dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.wallet-menu-funds dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: var(--num);
+}
+/* Options look like options: full-width rows with a hover fill (as the More menu). */
+.wallet-menu .wallet-menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  justify-content: flex-start;
+  cursor: pointer;
+}
+.wallet-menu .wallet-menu-item:hover {
+  background: var(--surface-2);
+}
+.wallet-menu .wallet-menu-item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.wallet-menu .wallet-menu-item--danger {
+  color: var(--danger);
+}
+.wallet-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wallet-menu {
+    animation: none;
+  }
 }
 .wallet-list {
   list-style: none;
@@ -1072,18 +1155,6 @@ legend {
   gap: var(--sp-2);
 }
 
-/* Theme toggle (components/ThemeToggle.tsx): an icon in the header; on phones, in the wallet menu. */
-.theme-toggle svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.theme-menu-item {
-  display: none;
-}
-
 /* Test funds (components/Faucet.tsx), the approved frame "Test funds · chip, sheet, nudges". */
 .faucet-drop {
   flex: none;
@@ -1349,22 +1420,118 @@ legend {
   }
 }
 
-/* The header has no room for a third chip on a phone: test funds and the theme move into the
-   wallet menu. */
-.faucet-menu-item {
-  display: none;
+/* ---------- Header, lighter (owner, 13 Dec) ----------
+   Three items: the network/test-funds chip and "more" are quiet (no fill, no shadow);
+   only the wallet keeps its pill. */
+.header-right .faucet-chip {
+  height: 36px;
+  padding: 0 12px 0 10px;
+  gap: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
 }
-@media (max-width: 640px) {
-  .header-right > .faucet-chip {
-    display: none;
-  }
-  .header-right > .theme-toggle {
-    display: none;
-  }
-  .faucet-menu-item {
-    display: inline-flex;
-  }
-  .theme-menu-item {
-    display: inline-flex;
+.header-right .faucet-chip:hover,
+.header-right .faucet-chip[aria-expanded="true"] {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+.net-chip--quiet {
+  background: transparent;
+  color: var(--muted);
+}
+.header-menu {
+  position: relative;
+}
+.header-right .header-more {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+.header-right .header-more svg {
+  fill: currentColor;
+}
+.header-right .header-more:hover,
+.header-right .header-more[aria-expanded="true"] {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.header-menu-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--sh-3);
+  animation: yl-rise var(--dur-2) var(--ease) both;
+}
+.header-menu-pop button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.header-menu-pop button:hover {
+  background: var(--surface-2);
+}
+.header-menu-pop button:focus-visible,
+.header-right .header-more:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.header-switch {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--line);
+  transition: background var(--dur-2) var(--ease);
+}
+.header-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--sh-1);
+  transition: transform var(--dur-2) var(--ease);
+}
+.header-switch.is-on {
+  background: var(--accent);
+}
+.header-switch.is-on::after {
+  transform: translateX(12px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .header-menu-pop,
+  .header-switch,
+  .header-switch::after {
+    animation: none;
+    transition: none;
   }
 }

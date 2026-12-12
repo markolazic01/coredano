@@ -85,28 +85,16 @@ describe("porcelain cards", () => {
   });
 });
 
-describe("test funds fit a phone header", () => {
-  it("the wallet menu entry is hidden on wide screens, the header chip on phones", () => {
+describe("a light header (owner, 13 Dec)", () => {
+  it("the network/test funds chip stays on phones; no separate theme icon", () => {
     const styles = read("src/styles.css");
-    expect(rule(styles, ".faucet-menu-item")).toMatch(/display:\s*none/);
-    expect(rule(styles, "  .header-right > .faucet-chip")).toMatch(
-      /display:\s*none/,
+    expect(styles).not.toMatch(
+      /\.header-right > \.faucet-chip\s*\{\s*display:\s*none/,
     );
-  });
-});
-
-describe("the theme toggle fits a phone header", () => {
-  it("the wallet menu entry is hidden on wide screens, the header icon on phones", () => {
-    const styles = read("src/styles.css");
-    expect(rule(styles, ".theme-menu-item")).toMatch(/display:\s*none/);
-    const phone = block(
-      styles.slice(styles.indexOf("/* The header has no room")),
-      "@media (max-width: 640px)",
+    expect(styles).not.toMatch(/\.theme-toggle/);
+    expect(rule(styles, ".header-right .header-more")).toMatch(
+      /background:\s*transparent/,
     );
-    expect(rule(phone, "  .header-right > .theme-toggle")).toMatch(
-      /display:\s*none/,
-    );
-    expect(rule(phone, "  .theme-menu-item")).toMatch(/display:\s*inline-flex/);
   });
 });
 

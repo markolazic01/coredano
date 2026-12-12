@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -80,9 +81,12 @@ describe("routes (UX_SPEC.md section 2)", () => {
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
   });
 
-  it("the How it works sheet opens from '?' with the steps", async () => {
+  it("the How it works sheet opens from the More menu with the steps", async () => {
     renderApp("/");
-    screen.getByRole("button", { name: "How it works" }).click();
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "How it works" }),
+    );
     const sheet = await screen.findByRole("dialog", { name: "How it works" });
     expect(
       within(sheet).getByRole("list", { name: "How a loan works" }),

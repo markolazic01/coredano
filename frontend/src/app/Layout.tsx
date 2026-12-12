@@ -3,11 +3,9 @@ import { NavLink, Outlet, useLocation } from "react-router";
 import { HowItWorks } from "../components/HowItWorks";
 import { FaucetChip } from "../components/Faucet";
 import { Logo, LogoMark } from "../components/Logo";
-import { ThemeToggle } from "../components/ThemeToggle";
+import { HeaderMenu } from "../components/HeaderMenu";
 import { WalletButton } from "../components/WalletButton";
 import { Banners } from "./Banners";
-import { networkLabel } from "../lib/env";
-import { useDeps } from "./deps";
 import { NAV } from "./routes";
 import { TxProvider } from "./tx";
 
@@ -42,7 +40,6 @@ function usePageEnter(index: number): string {
 }
 
 export function Layout() {
-  const { env } = useDeps();
   const [help, setHelp] = useState(false);
   const { pathname } = useLocation();
   const index = pageIndex(pathname);
@@ -70,21 +67,12 @@ export function Layout() {
             ))}
           </nav>
           <div className="header-right">
-            <button
-              type="button"
-              className="icon-btn icon-btn--round"
-              aria-label="How it works"
-              onClick={() => {
+            <FaucetChip />
+            <HeaderMenu
+              onHelp={() => {
                 setHelp(true);
               }}
-            >
-              ?
-            </button>
-            <span className="net-chip" title="The network YieldLoan runs on">
-              {networkLabel(env.network)}
-            </span>
-            <ThemeToggle />
-            <FaucetChip />
+            />
             <WalletButton />
           </div>
         </header>

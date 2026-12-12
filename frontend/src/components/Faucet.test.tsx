@@ -46,7 +46,7 @@ const statusIs = (body: object) => {
 
 const openSheet = async () => {
   await userEvent.click(
-    await screen.findByRole("button", { name: "Test funds" }),
+    await screen.findByRole("button", { name: "Test funds on Devnet" }),
   );
   return screen.findByRole("dialog", { name: "Test funds" });
 };
@@ -76,7 +76,7 @@ describe("FaucetChip and FaucetSheet", () => {
   it("the chip shows it is open; Esc closes the popover and returns focus to the chip", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
     await openSheet();
-    const chip = screen.getByRole("button", { name: "Test funds" });
+    const chip = screen.getByRole("button", { name: "Test funds on Devnet" });
     expect(chip).toHaveAttribute("aria-expanded", "true");
     await userEvent.keyboard("{Escape}");
     expect(
@@ -94,7 +94,9 @@ describe("FaucetChip and FaucetSheet", () => {
       screen.queryByRole("dialog", { name: "Test funds" }),
     ).not.toBeInTheDocument();
     await openSheet();
-    await userEvent.click(screen.getByRole("button", { name: "Test funds" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Test funds on Devnet" }),
+    );
     expect(
       screen.queryByRole("dialog", { name: "Test funds" }),
     ).not.toBeInTheDocument();
@@ -104,7 +106,7 @@ describe("FaucetChip and FaucetSheet", () => {
     renderApp("/portfolio");
     await screen.findAllByRole("button", { name: "Connect wallet" });
     expect(
-      screen.queryByRole("button", { name: "Test funds" }),
+      screen.queryByRole("button", { name: /^Test funds on/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -114,11 +116,11 @@ describe("FaucetChip and FaucetSheet", () => {
     await screen.findByRole("button", { name: /^Wallet Test wallet/ });
     await new Promise((r) => setTimeout(r, 50));
     expect(
-      screen.queryByRole("button", { name: "Test funds" }),
+      screen.queryByRole("button", { name: /^Test funds on/ }),
     ).not.toBeInTheDocument();
   });
 
-  it("the wallet menu opens the same sheet (phones hide the header chip)", async () => {
+  it("the wallet menu offers the same sheet", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
     await userEvent.click(
       await screen.findByRole("button", { name: /^Wallet Test wallet/ }),

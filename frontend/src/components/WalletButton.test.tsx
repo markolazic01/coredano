@@ -196,9 +196,17 @@ describe("wallet menu (WAL-5, WAL-6)", () => {
       await screen.findByRole("button", { name: /^Wallet Test wallet/ }),
     );
     await waitFor(() => {
-      expect(screen.getByRole("group", { name: "Wallet" })).toHaveTextContent(
-        "4,120 ADA · 250 tUSDC",
-      );
+      const menu = screen.getByRole("group", { name: "Wallet" });
+      // label/value rows, not one run-on line
+      const rows = within(menu)
+        .getAllByRole("definition")
+        .map((d) => d.textContent);
+      expect(rows).toEqual(["4,120", "250"]);
+      expect(
+        within(menu)
+          .getAllByRole("term")
+          .map((t) => t.textContent),
+      ).toEqual(["ADA", "tUSDC"]);
     });
   });
 });

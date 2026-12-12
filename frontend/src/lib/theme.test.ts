@@ -2,11 +2,11 @@
 // and the choice persists (owner decision, 13 Dec).
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupMockServer } from "../test/msw";
-import { fakeWallet, renderApp } from "../test/render";
+import { renderApp } from "../test/render";
 import { savedTheme, setTheme, THEME_KEY } from "./theme";
 
 setupMockServer();
@@ -72,39 +72,40 @@ describe("theme", () => {
     expect(savedTheme()).toBe("light");
   });
 
-  it("the header toggle switches to dark and back, and the choice persists", async () => {
+  it("the More menu switches to dark and back, and the choice persists", async () => {
     renderApp("/portfolio");
-    const toggle = await screen.findByRole("button", { name: "Dark theme" });
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await userEvent.click(toggle);
+    const open = async () => {
+      await userEvent.click(
+        await screen.findByRole("button", { name: "More" }),
+      );
+      return screen.getByRole("menuitemcheckbox", { name: "Dark mode" });
+    };
+    const item = await open();
+    expect(item).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(item);
     expect(root.dataset.theme).toBe("dark");
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(item).toHaveAttribute("aria-checked", "true");
     expect(localStorage.getItem(THEME_KEY)).toBe("dark");
     // a reload: the paint script reads the saved choice
     delete root.dataset.theme;
     runPaintScript();
     expect(root.dataset.theme).toBe("dark");
-    await userEvent.click(toggle);
+    await userEvent.click(item);
     expect(root.dataset.theme).toBe("light");
     expect(localStorage.getItem(THEME_KEY)).toBe("light");
   });
 
-  it("the wallet menu repeats the toggle for phones, in step with the header", async () => {
-    renderApp("/portfolio", { wallet: fakeWallet() });
-    await userEvent.click(
-      await screen.findByRole("button", { name: /^Wallet Test wallet/ }),
-    );
-    const menu = screen.getByRole("group", { name: "Wallet" });
-    await userEvent.click(
-      within(menu).getByRole("button", { name: "Dark theme" }),
-    );
-    expect(root.dataset.theme).toBe("dark");
+  it("needs no wallet: the More menu is there before connecting (phones too)", async () => {
+    renderApp("/portfolio");
+    await screen.findAllByRole("button", { name: "Connect wallet" });
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
     expect(
-      within(menu).getByRole("button", { name: "Light theme" }),
+      screen.getByRole("menuitemcheckbox", { name: "Dark mode" }),
     ).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
     expect(
-      screen.getByRole("button", { name: "Dark theme", pressed: true }),
-    ).toBeInTheDocument();
+      screen.queryByRole("menu", { name: "More" }),
+    ).not.toBeInTheDocument();
   });
 
   it("fails soft: blocked storage keeps the choice for the page only", () => {

@@ -37,25 +37,43 @@ function Drop({ size }: { size: 16 | 18 }) {
 }
 
 /** The header chip: only where test funds exist; opens the popover under the header. */
+/**
+ * The header's network chip. Off mainnet, with a wallet and a faucet, it is also the way to
+ * test funds (drop icon + network name); otherwise it only names the network (owner, 13 Dec:
+ * one quiet item instead of a network chip and a test funds chip).
+ */
 export function FaucetChip() {
   const faucet = useFaucet();
+  const { env } = useDeps();
   const [open, setOpen] = useState(false);
   const chip = useRef<HTMLButtonElement>(null);
-  if (!faucet.shown) return null;
+  const label = networkLabel(env.network);
+  if (!faucet.shown) {
+    return (
+      <span
+        className="net-chip net-chip--quiet"
+        title="The network YieldLoan runs on"
+      >
+        {label}
+      </span>
+    );
+  }
   return (
     <>
       <button
         ref={chip}
         type="button"
         className="faucet-chip"
+        aria-label={`Test funds on ${label}`}
+        title={`${label} · get test funds`}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
           setOpen((o) => !o);
         }}
       >
-        <Drop size={18} />
-        Test funds
+        <Drop size={16} />
+        {label}
       </button>
       {open && (
         <FaucetPopover
@@ -79,7 +97,7 @@ export function FaucetMenuItem() {
     <>
       <button
         type="button"
-        className="btn btn-quiet faucet-menu-item"
+        className="wallet-menu-item faucet-menu-item"
         aria-haspopup="dialog"
         onClick={() => {
           setOpen(true);

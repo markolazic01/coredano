@@ -6,7 +6,6 @@ import { networkLabel } from "../lib/env";
 import { formatWhole, shortAddress } from "../lib/format";
 import { ErrorMessage } from "./ErrorMessage";
 import { FaucetMenuItem } from "./Faucet";
-import { ThemeToggle } from "./ThemeToggle";
 import { Sheet } from "./Sheet";
 
 /** Header wallet control: Connect, or the balances chip with a small menu (WAL-5). */
@@ -73,7 +72,10 @@ export function WalletButton() {
         <WalletMenu
           balances={
             funds?.state === "ready"
-              ? `${formatWhole(funds.data.spendableLovelace, 6)} ADA · ${formatWhole(funds.data.principal, decimals)} ${ticker}`
+              ? [
+                  ["ADA", formatWhole(funds.data.spendableLovelace, 6)],
+                  [ticker, formatWhole(funds.data.principal, decimals)],
+                ]
               : null
           }
           close={() => {
@@ -90,8 +92,8 @@ function WalletMenu({
   balances,
 }: {
   close: () => void;
-  /** the chip drops tUSDC on narrow screens, so the menu repeats both */
-  balances: string | null;
+  /** the chip drops tUSDC on narrow screens, so the menu repeats both, as label/value rows */
+  balances: [string, string][] | null;
 }) {
   const { wallet, disconnect } = useWallet();
   const ref = useRef<HTMLDivElement>(null);
@@ -109,14 +111,25 @@ function WalletMenu({
   if (!wallet) return null;
   return (
     <div className="wallet-menu" ref={ref} role="group" aria-label="Wallet">
-      <p className="small muted">
-        {wallet.name} ·{" "}
-        <span className="mono">{shortAddress(wallet.address)}</span>
-      </p>
-      {balances && <p className="num strong">{balances}</p>}
+      <div className="wallet-menu-head">
+        <span className="wallet-menu-name">{wallet.name}</span>
+        <span className="mono wallet-menu-addr" title={wallet.address}>
+          {shortAddress(wallet.address)}
+        </span>
+      </div>
+      {balances && (
+        <dl className="wallet-menu-funds">
+          {balances.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <button
         type="button"
-        className="btn btn-quiet"
+        className="wallet-menu-item"
         onClick={() => {
           void navigator.clipboard.writeText(wallet.address).then(() => {
             setCopied(true);
@@ -126,10 +139,10 @@ function WalletMenu({
         {copied ? "Address copied" : "Copy address"}
       </button>
       <FaucetMenuItem />
-      <ThemeToggle menu />
+      <div className="wallet-menu-sep" role="separator" />
       <button
         type="button"
-        className="btn btn-quiet"
+        className="wallet-menu-item wallet-menu-item--danger"
         onClick={() => {
           disconnect();
           close();
