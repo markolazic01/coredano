@@ -204,7 +204,9 @@ describe("Portfolio", () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
     const lending = await screen.findByRole("list", { name: "Lending" });
     expect(
-      within(lending).getByRole("article", { name: "lender token, Repaid and reposted" }),
+      within(lending).getByRole("article", {
+        name: "lender token, Repaid and reposted",
+      }),
     ).toBeInTheDocument();
     expect(
       within(lending).getByRole("article", {
