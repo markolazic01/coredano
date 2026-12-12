@@ -60,4 +60,80 @@ describe("loadConfig", () => {
       loadConfig({ BLOCKFROST_PROJECT_ID: "preprodSECRET", BACKEND_PORT: "nope" }),
     ).toThrow(/^invalid environment: BACKEND_PORT$/);
   });
+
+  it("price updater: on by default on the devnet only, three sources, 5 min and 0.5% (INTERFACES.md 7)", () => {
+    expect(loadConfig({ CARDANO_NETWORK: "devnet" }).priceUpdater).toEqual({
+      enabled: true,
+      sources: ["coingecko", "binance", "kraken"],
+      refreshMs: 300_000,
+      moveBps: 50,
+      fixedUsd: null,
+      mnemonic: null,
+    });
+    expect(loadConfig({ CARDANO_NETWORK: "preview" }).priceUpdater.enabled).toBe(false);
+    expect(
+      loadConfig({ CARDANO_NETWORK: "preprod", PRICE_UPDATER: "on" }).priceUpdater.enabled,
+    ).toBe(true);
+    expect(loadConfig({ CARDANO_NETWORK: "devnet", PRICE_UPDATER: "0" }).priceUpdater.enabled).toBe(
+      false,
+    );
+  });
+
+  it("reads the price keys; the signer falls back to the deployer key", () => {
+    const c = loadConfig({
+      PRICE_SOURCES: " Binance, kraken ,",
+      PRICE_REFRESH_MS: "60000",
+      PRICE_MOVE_BPS: "25",
+      PRICE_FIXED_USD: "0.42",
+      DEPLOYER_MNEMONIC: "deployer words",
+    });
+    expect(c.priceUpdater).toMatchObject({
+      sources: ["binance", "kraken"],
+      refreshMs: 60_000,
+      moveBps: 25,
+      fixedUsd: 0.42,
+      mnemonic: "deployer words",
+    });
+    expect(
+      loadConfig({ DEPLOYER_MNEMONIC: "d", PRICE_SIGNER_MNEMONIC: "signer" }).priceUpdater.mnemonic,
+    ).toBe("signer");
+  });
+
+  it.each([
+    ["PRICE_SOURCES", "coingecko,okx"],
+    ["PRICE_SOURCES", ","],
+    ["PRICE_REFRESH_MS", "9999"],
+    ["PRICE_MOVE_BPS", "0"],
+    ["PRICE_FIXED_USD", "-1"],
+    ["PRICE_UPDATER", "maybe"],
+    ["KEEPER_MIN_LOVELACE", "-5"],
+    ["KEEPER_INTERVAL_MS", "10"],
+    ["STAKING_RATE_ESTIMATE_PCT", "101"],
+    ["CARDANO_NETWORK", "mainnet"],
+  ])("refuses %s=%s, naming the key only", (key, value) => {
+    expect(() => loadConfig({ [key]: value })).toThrow(new RegExp(`^invalid environment: ${key}$`));
+  });
+
+  it("keeper: off by default; reads its keys", () => {
+    expect(loadConfig({}).keeper).toEqual({
+      enabled: false,
+      intervalMs: 60_000,
+      minLovelace: 2_000_000n,
+      mnemonic: null,
+    });
+    expect(
+      loadConfig({
+        KEEPER_ENABLED: "true",
+        KEEPER_INTERVAL_MS: "5000",
+        KEEPER_MIN_LOVELACE: "1",
+        KEEPER_MNEMONIC: "keeper words",
+      }).keeper,
+    ).toEqual({ enabled: true, intervalMs: 5000, minLovelace: 1n, mnemonic: "keeper words" });
+  });
+
+  it("accepts preview, with Blockfrost's preview API for a project id alone", () => {
+    const c = loadConfig({ CARDANO_NETWORK: "preview", BLOCKFROST_PROJECT_ID: "previewKEY" });
+    expect(c.indexerUrl).toBe("https://cardano-preview.blockfrost.io/api/v0");
+    expect(loadConfig({ STAKING_RATE_ESTIMATE_PCT: "3.5" }).stakingRateEstimatePct).toBe(3.5);
+  });
 });
