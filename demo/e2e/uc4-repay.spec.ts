@@ -19,7 +19,7 @@ test("UC4 SM-R02 NP-03 SM-R06 SM-S04 SM-R07: repay inside the window, then the l
 
   // NP-03: before the window there is no way to repay, and the app says when it opens.
   await gotoPosition(borrower, loan.id);
-  await expect(borrower.getByText(ERRORS.tooEarly)).toBeVisible();
+  await expect(borrower.getByText(ERRORS.tooEarly).first()).toBeVisible();
   await expectNoAction(borrower, "Borrower side", ACTIONS.repay);
 
   await waitPhase(loan.id, ["repay-window", "grace"], 5 * MINUTE);
@@ -67,7 +67,10 @@ test("@full UC4 SM-R05: with 'send repayments to', the principal goes straight t
   expect(await chain.usdc("buyer")).toBe(before + 51_000_000n);
 });
 
-test("@full UC4 SM-R03 fails: only the borrower token holder can repay", async ({ lender, buyer }) => {
+test("@full UC4 SM-R03 fails: only the borrower token holder can repay", async ({
+  lender,
+  buyer,
+}) => {
   const chain = await chainFor("uc4");
   const loan = await chain.loan({ amountUsdc: 52, termMs: 2 * MINUTE });
   await waitPhase(loan.id, ["repay-window", "grace"], 4 * MINUTE);
