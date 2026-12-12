@@ -1,0 +1,669 @@
+// The position state machine as the app sees it (spec/v1.md 4.1 and 7;
+// STATE_MACHINES.md; INTERFACES.md 3.1, 3.2 and 5). Each rule has a case that
+// passes and a case that is refused.
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { view } from "../test/views";
+import {
+  MOCK_ADDRESS,
+  MOCK_NOW,
+  MOCK_PAYOUT,
+  SEEDS,
+} from "./api/mocks/fixtures";
+import { FIXTURE_KEYS, type FixtureKey } from "./api/mocks/ids";
+import type { EventView, PositionView } from "./api/schemas";
+import {
+  ACTION_LABEL,
+  actionsFor,
+  anyoneActions,
+  borrowerActions,
+  enabledIds,
+  lenderActions,
+  NEEDS_FORM,
+  nextPeriodEnd,
+  NOBODY,
+  noticeDue,
+  noticesOf,
+  phaseAt,
+  primaryAction,
+  statusOf,
+  SUBMIT_MARGIN_MS,
+  timelineOf,
+  viewerOf,
+  type Side,
+} from "./position";
+
+const DAY = 86_400_000;
+const NOW = MOCK_NOW;
+const ctx = { now: NOW, dayMs: DAY, address: null };
+const BOTH = { lender: true, borrower: true, oldBorrower: false };
+const sctx = {
+  now: NOW,
+  dayMs: DAY,
+  ticker: "tUSDC",
+  decimals: 6,
+  tok: (n: bigint) => `${String(n / 1_000_000n)} tUSDC`,
+  ada: (n: bigint) => `${String(n / 1_000_000n)} ADA`,
+};
+
+it("the fixture keys follow the seeds, one position per state", () => {
+  expect(SEEDS.map((s) => s.key)).toEqual([...FIXTURE_KEYS]);
+});
+
+describe("phaseAt (INTERFACES 3.1 phaseOf; spec 4.1)", () => {
+  const v = view("borrower-window");
+  const { repayFrom, due, claimFrom } = v as PositionView & {
+    repayFrom: number;
+    due: number;
+    claimFrom: number;
+  };
+  it("active: before-window → repay-window → grace → claimable, at the exact bounds", () => {
+    expect(phaseAt(v, repayFrom - 1)).toBe("before-window");
+    expect(phaseAt(v, repayFrom)).toBe("repay-window");
+    expect(phaseAt(v, due - 1)).toBe("repay-window");
+    expect(phaseAt(v, due)).toBe("grace");
+    expect(phaseAt(v, claimFrom - 1)).toBe("grace");
+    expect(phaseAt(v, claimFrom)).toBe("claimable");
+  });
+  it("offer: waiting until expiresAt, expired from it", () => {
+    const o = view("lender-waiting");
+    const exp = o.expiresAt ?? 0;
+    expect(phaseAt(o, exp - 1)).toBe("waiting");
+    expect(phaseAt(o, exp)).toBe("expired");
+  });
+  it("renewable without notice runs; ended and closed are terminal", () => {
+    expect(phaseAt(view("lender-running"), NOW + 1000 * DAY)).toBe("running");
+    expect(phaseAt(view("lender-proceeds"), 0)).toBe("ended");
+    expect(phaseAt(view("closed"), 0)).toBe("closed");
+  });
+  it("every phase is ordered in time for any active fixture (property)", () => {
+    const order = ["before-window", "repay-window", "grace", "claimable"];
+    fc.assert(
+      fc.property(
+        fc.integer({ min: -100 * DAY, max: 300 * DAY }),
+        fc.integer({ min: 0, max: 100 * DAY }),
+        (t, dt) => {
+          const a = order.indexOf(phaseAt(v, NOW + t));
+          const b = order.indexOf(phaseAt(v, NOW + t + dt));
+          expect(b).toBeGreaterThanOrEqual(a);
+        },
+      ),
+      { seed: 42 },
+    );
+  });
+});
+
+// The whole table: every fixture state, both sides, what is enabled.
+const TABLE: Record<FixtureKey, [string, string, string, string]> = {
+  "book-safe": ["waiting", "close,changePool,setPayouts,transfer", "", "take"],
+  "book-renewable": [
+    "waiting",
+    "close,changePool,setPayouts,transfer",
+    "",
+    "take",
+  ],
+  "book-keep": ["waiting", "close,changePool,setPayouts,transfer", "", "take"],
+  "book-small": ["waiting", "close,changePool,setPayouts,transfer", "", "take"],
+  "book-big": ["waiting", "close,changePool,setPayouts,transfer", "", "take"],
+  "lender-waiting": [
+    "waiting",
+    "close,changePool,setPayouts,transfer",
+    "",
+    "take",
+  ],
+  "lender-expired": ["expired", "close,changePool,setPayouts,transfer", "", ""],
+  "lender-reposted": [
+    "waiting",
+    "withdraw,close,changePool,setPayouts,transfer",
+    "",
+    "take",
+  ],
+  "lender-running": [
+    "running",
+    "withdraw,giveNotice,changePool,setPayouts,transfer",
+    "giveNotice,changeVote,transfer",
+    "",
+  ],
+  "lender-lent": [
+    "before-window",
+    "changePool,setPayouts,transfer",
+    "changeVote,transfer",
+    "withdraw",
+  ],
+  "lender-grace": [
+    "grace",
+    "changePool,setPayouts,transfer",
+    "repay,changeVote,transfer",
+    "",
+  ],
+  "lender-claimable": [
+    "claimable",
+    "withdraw,claim,changePool,setPayouts,transfer",
+    "changeVote,transfer",
+    "",
+  ],
+  "lender-proceeds": [
+    "ended",
+    "withdraw,close,changePool,setPayouts,transfer",
+    "",
+    "",
+  ],
+  "lender-collateral": [
+    "ended",
+    "withdraw,close,changePool,setPayouts,transfer",
+    "",
+    "",
+  ],
+  "lender-paid-out": ["ended", "close,changePool,setPayouts,transfer", "", ""],
+  "borrower-window": [
+    "repay-window",
+    "changePool,setPayouts,transfer",
+    "repay,changeVote,transfer",
+    "",
+  ],
+  "borrower-soon": [
+    "before-window",
+    "changePool,setPayouts,transfer",
+    "changeVote,transfer",
+    "",
+  ],
+  "borrower-lent": [
+    "before-window",
+    "changePool,setPayouts,transfer",
+    "changeVote,transfer",
+    "",
+  ],
+  "borrower-grace": [
+    "grace",
+    "changePool,setPayouts,transfer",
+    "repay,changeVote,transfer",
+    "",
+  ],
+  "borrower-claimable": [
+    "claimable",
+    "claim,changePool,setPayouts,transfer",
+    "changeVote,transfer",
+    "",
+  ],
+  "borrower-running": [
+    "running",
+    "giveNotice,changePool,setPayouts,transfer",
+    "giveNotice,changeVote,transfer",
+    "",
+  ],
+  "borrower-noticed": [
+    "before-window",
+    "changePool,setPayouts,transfer",
+    "changeVote,transfer",
+    "",
+  ],
+  "borrower-defaulted": [
+    "ended",
+    "close,changePool,setPayouts,transfer",
+    "",
+    "",
+  ],
+  closed: ["closed", "", "", ""],
+};
+
+describe("actions per state and side (spec 4.1 table; STATE_MACHINES 1.3)", () => {
+  it.each(FIXTURE_KEYS)("%s", (key) => {
+    const v = view(key);
+    const [phase, lender, borrower, anyone] = TABLE[key];
+    const a = actionsFor(v, BOTH, ctx);
+    expect(phaseAt(v, NOW)).toBe(phase);
+    expect(enabledIds(a.lender).join(",")).toBe(lender);
+    expect(enabledIds(a.borrower).join(",")).toBe(borrower);
+    expect(enabledIds(a.anyone).join(",")).toBe(anyone);
+  });
+
+  it("every disabled button says why", () => {
+    for (const key of FIXTURE_KEYS) {
+      const a = actionsFor(view(key), BOTH, ctx);
+      for (const b of [...a.lender, ...a.borrower, ...a.anyone])
+        expect(
+          b.enabled ? b.reason === null : (b.reason ?? "").length > 5,
+        ).toBe(true);
+    }
+  });
+
+  it("a passer-by sees no side buttons, only what anyone may do", () => {
+    const a = actionsFor(view("lender-lent"), NOBODY, ctx);
+    expect(a.lender).toEqual([]);
+    expect(a.borrower).toEqual([]);
+  });
+});
+
+describe("Repay (SM-R; spec 4.1 window [due − 7d, due + 3d))", () => {
+  const v = view("borrower-window");
+  const claimFrom = v.claimFrom ?? 0;
+  const repay = (now: number) =>
+    borrowerActions(v, phaseAt(v, now), { ...ctx, now }).find(
+      (a) => a.id === "repay",
+    );
+  it("is disabled before the window, with the date and 'no early repayment'", () => {
+    const r = repay((v.repayFrom ?? 0) - 1);
+    expect(r?.enabled).toBe(false);
+    expect(r?.reason).toMatch(/Repayment opens on .*no early repayment/);
+  });
+  it("is enabled in the window and in grace", () => {
+    expect(repay(v.repayFrom ?? 0)?.enabled).toBe(true);
+    expect(repay(v.due ?? 0)?.enabled).toBe(true);
+  });
+  it("EC: is refused inside the submit margin before the claim opens", () => {
+    expect(repay(claimFrom - SUBMIT_MARGIN_MS - 1)?.enabled).toBe(true);
+    const late = repay(claimFrom - SUBMIT_MARGIN_MS);
+    expect(late?.enabled).toBe(false);
+    expect(late?.reason).toMatch(/Too late/);
+  });
+  it("is closed once claimable", () => {
+    expect(repay(claimFrom)?.reason).toBe(
+      "Repayment closed; the lender may claim.",
+    );
+  });
+  it("a renewable loan without notice has no repayment", () => {
+    const r = view("borrower-running");
+    expect(
+      borrowerActions(r, "running", ctx).find((a) => a.id === "repay")?.reason,
+    ).toMatch(/no due date/);
+  });
+  it("an ended or offer position has no borrower buttons", () => {
+    expect(borrowerActions(view("lender-proceeds"), "ended", ctx)).toEqual([]);
+    expect(borrowerActions(view("book-safe"), "waiting", ctx)).toEqual([]);
+  });
+});
+
+describe("Claim (SM-D; anyone when proceeds_to is set)", () => {
+  it("the lender can claim from claimFrom, not before", () => {
+    const v = view("lender-claimable");
+    expect(enabledIds(lenderActions(v, "claimable", ctx))).toContain("claim");
+    const early = lenderActions(v, "grace", ctx).find((a) => a.id === "claim");
+    expect(early?.enabled).toBe(false);
+    expect(early?.reason).toMatch(/You can claim on/);
+  });
+  it("anyone can claim when proceeds_to is set; not otherwise", () => {
+    const v = view("lender-claimable");
+    expect(enabledIds(anyoneActions(v, "claimable", ctx))).toEqual([]);
+    const tagged = { ...v, terms: { ...v.terms, proceedsTo: MOCK_PAYOUT } };
+    expect(enabledIds(anyoneActions(tagged, "claimable", ctx))).toEqual([
+      "claim",
+    ]);
+    // the lender side has its own button, so it is not listed twice
+    expect(actionsFor(tagged, BOTH, ctx).anyone).toEqual([]);
+  });
+});
+
+describe("Take (SM-T)", () => {
+  const v = view("book-safe");
+  it("refuses one's own offer", () => {
+    const own = anyoneActions(v, "waiting", {
+      ...ctx,
+      address: v.holders.lender,
+    });
+    expect(own[0]).toMatchObject({
+      id: "take",
+      enabled: false,
+      reason: "This is your own offer.",
+    });
+    expect(
+      anyoneActions(v, "waiting", { ...ctx, address: MOCK_ADDRESS })[0]
+        ?.enabled,
+    ).toBe(true);
+  });
+  it("refuses an offer inside the submit margin before expiry", () => {
+    const exp = v.expiresAt ?? 0;
+    const at = (now: number) => anyoneActions(v, "waiting", { ...ctx, now })[0];
+    expect(at(exp - SUBMIT_MARGIN_MS - 1)?.enabled).toBe(true);
+    expect(at(exp - SUBMIT_MARGIN_MS)?.reason).toMatch(/about to expire/);
+  });
+  it("an expired offer cannot be taken", () => {
+    expect(anyoneActions(v, "expired", ctx)).toEqual([]);
+  });
+});
+
+describe("Withdraw rewards (SM-S; spec 4.2)", () => {
+  it("the lender withdraws when rewards go to the token holder, not when there is nothing", () => {
+    expect(
+      enabledIds(lenderActions(view("lender-running"), "running", ctx)),
+    ).toContain("withdraw");
+    const none = lenderActions(view("lender-grace"), "grace", ctx).find(
+      (a) => a.id === "withdraw",
+    );
+    expect(none).toMatchObject({
+      enabled: false,
+      reason: "No rewards to withdraw yet.",
+    });
+    const offer = lenderActions(view("lender-waiting"), "waiting", ctx).find(
+      (a) => a.id === "withdraw",
+    );
+    expect(offer?.reason).toMatch(/nothing is staked/);
+  });
+  it("with a custom rewards_to anyone may withdraw, and the lender side lists no own button", () => {
+    const v = view("lender-lent");
+    expect(
+      lenderActions(v, "before-window", ctx).some((a) => a.id === "withdraw"),
+    ).toBe(false);
+    expect(enabledIds(anyoneActions(v, "before-window", ctx))).toEqual([
+      "withdraw",
+    ]);
+    // regression: the lender still sees a Withdraw, under "Anyone can"
+    expect(enabledIds(actionsFor(v, BOTH, ctx).anyone)).toEqual(["withdraw"]);
+  });
+  it("is refused when the stake account is closed", () => {
+    const v = view("lender-running");
+    const closed = { ...v, stake: { ...v.stake, registered: false } };
+    expect(
+      lenderActions(closed, "running", ctx).find((a) => a.id === "withdraw")
+        ?.reason,
+    ).toMatch(/closed/);
+  });
+});
+
+describe("Give notice (SM-N; UC6)", () => {
+  it("either side may give notice once on a running renewable loan", () => {
+    expect(
+      enabledIds(lenderActions(view("lender-running"), "running", ctx)),
+    ).toContain("giveNotice");
+    expect(
+      enabledIds(borrowerActions(view("borrower-running"), "running", ctx)),
+    ).toContain("giveNotice");
+  });
+  it("NP-09: never twice", () => {
+    const v = view("borrower-noticed");
+    for (const list of [
+      lenderActions(v, "before-window", ctx),
+      borrowerActions(v, "before-window", ctx),
+    ])
+      expect(list.find((a) => a.id === "giveNotice")).toMatchObject({
+        enabled: false,
+        reason: "Notice was already given.",
+      });
+  });
+  it("a pay-back loan has no notice", () => {
+    const v = view("lender-lent");
+    expect(
+      lenderActions(v, "before-window", ctx).some((a) => a.id === "giveNotice"),
+    ).toBe(false);
+  });
+});
+
+describe("renewable dates (spec 4.1 Due date; SM-N03)", () => {
+  const opened = 0;
+  const term = 30 * DAY;
+  it("next period end is the first opened + k × term after now", () => {
+    expect(nextPeriodEnd(opened, term, 0)).toBe(term);
+    expect(nextPeriodEnd(opened, term, term - 1)).toBe(term);
+    expect(nextPeriodEnd(opened, term, term)).toBe(2 * term);
+  });
+  it("notice makes it due at the first period end at least the notice period away", () => {
+    expect(noticeDue(opened, term, 14 * DAY, 0)).toBe(term);
+    expect(noticeDue(opened, term, 14 * DAY, 16 * DAY)).toBe(term);
+    expect(noticeDue(opened, term, 14 * DAY, 16 * DAY + 1)).toBe(2 * term);
+  });
+  it("due is always a period end, ≥ upper + notice and < upper + notice + term (property)", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 365 }),
+        fc.integer({ min: 0, max: 60 }),
+        fc.integer({ min: 0, max: 2000 * DAY }),
+        (termDays, noticeDays, upper) => {
+          const t = termDays * DAY;
+          const n = noticeDays * DAY;
+          const due = noticeDue(opened, t, n, upper);
+          expect(due % t).toBe(0);
+          expect(due).toBeGreaterThanOrEqual(Math.max(t, upper + n));
+          if (upper + n >= t) expect(due).toBeLessThan(upper + n + t);
+        },
+      ),
+      { seed: 42 },
+    );
+  });
+});
+
+describe("statusOf: every state has words (spec 7: no blank states)", () => {
+  const sideOf = (k: FixtureKey): Side =>
+    k.startsWith("borrower") ? "borrower" : "lender";
+  it.each(FIXTURE_KEYS)("%s, for its holder and a passer-by", (key) => {
+    const v = view(key);
+    for (const side of [sideOf(key), null] as const) {
+      const s = statusOf(v, side, key !== "borrower-defaulted", sctx);
+      expect(s.pill.length).toBeGreaterThan(2);
+      expect(s.headline.length).toBeGreaterThan(5);
+      expect(s.detail.length).toBeGreaterThan(5);
+    }
+  });
+
+  it.each<[FixtureKey, Side, string, string, boolean]>([
+    [
+      "lender-waiting",
+      "lender",
+      "Waiting for a borrower",
+      "Offer live. Waiting for a borrower.",
+      false,
+    ],
+    [
+      "lender-reposted",
+      "lender",
+      "Repaid and reposted",
+      "Repaid and reposted. Waiting for the next borrower.",
+      false,
+    ],
+    [
+      "lender-expired",
+      "lender",
+      "Expired",
+      "Offer expired. Close it to take back 300 tUSDC.",
+      true,
+    ],
+    ["lender-running", "lender", "Renewing", "Renews on 31 Dec 2026.", false],
+    [
+      "lender-lent",
+      "lender",
+      "Lent",
+      "Lent 620 tUSDC against 3000 ADA.",
+      false,
+    ],
+    [
+      "borrower-lent",
+      "borrower",
+      "Borrowed",
+      "Repay 1200 tUSDC between 3 May 2027 and 13 May 2027.",
+      false,
+    ],
+    [
+      "borrower-soon",
+      "borrower",
+      "Due soon",
+      "Repay 450 tUSDC between 14 Dec 2026 and 24 Dec 2026.",
+      false,
+    ],
+    [
+      "borrower-window",
+      "borrower",
+      "Repayment window open",
+      "Repay 620 tUSDC to get your 3000 ADA back.",
+      true,
+    ],
+    [
+      "borrower-grace",
+      "borrower",
+      "Past due",
+      "Past due. Repay 300 tUSDC before 13 Dec 2026 or the ADA goes to the lender.",
+      true,
+    ],
+    [
+      "lender-grace",
+      "lender",
+      "Past due",
+      "Past due. You can claim 1935 ADA from 13 Dec 2026.",
+      false,
+    ],
+    [
+      "borrower-claimable",
+      "borrower",
+      "Not repaid",
+      "Repayment closed; the lender may claim.",
+      false,
+    ],
+    [
+      "lender-claimable",
+      "lender",
+      "Not repaid",
+      "Not repaid. Claim 3000 ADA.",
+      true,
+    ],
+    [
+      "lender-proceeds",
+      "lender",
+      "Repaid",
+      "Repaid. 500 tUSDC is waiting for you: close to collect.",
+      true,
+    ],
+    [
+      "lender-collateral",
+      "lender",
+      "Defaulted",
+      "Defaulted. 2822 ADA is waiting for you: close to collect.",
+      true,
+    ],
+    [
+      "lender-paid-out",
+      "lender",
+      "Repaid",
+      "Repaid. 900 tUSDC went to the payout address.",
+      false,
+    ],
+    ["closed", "lender", "Closed", "Closed: the offer was cancelled.", false],
+  ])("%s (%s): %s", (key, side, pill, headline, urgent) => {
+    const s = statusOf(view(key), side, true, sctx);
+    expect([s.pill, s.headline, s.urgent]).toEqual([pill, headline, urgent]);
+  });
+
+  it("an orphaned borrower token after a default says it no longer does anything", () => {
+    const s = statusOf(view("borrower-defaulted"), "borrower", false, sctx);
+    expect(s.headline).toBe("Defaulted: the lender took the ADA.");
+    expect(s.detail).toMatch(
+      /You kept the tUSDC; this token no longer does anything/,
+    );
+  });
+
+  it("a renewable loan past its notice date says what notice now would do", () => {
+    const v = view("lender-running");
+    const late = statusOf(v, "lender", true, {
+      ...sctx,
+      now: (v.renewal?.noticeBy ?? 0) + 1,
+    });
+    expect(late.detail).toMatch(/^Notice given now makes it due on/);
+    expect(statusOf(v, "lender", true, sctx).detail).toMatch(/^Give notice by/);
+  });
+
+  it("closed after repayment or default says so", () => {
+    const c = view("closed");
+    expect(
+      statusOf({ ...c, outcome: "repaid" }, null, true, sctx).headline,
+    ).toBe("Closed after repayment.");
+    expect(
+      statusOf({ ...c, outcome: "defaulted" }, null, true, sctx).headline,
+    ).toBe("Closed after a default.");
+    expect(statusOf({ ...c, outcome: null }, null, true, sctx).headline).toBe(
+      "Closed.",
+    );
+  });
+});
+
+describe("notices (INTERFACES 5)", () => {
+  const kinds = (k: FixtureKey, now = NOW) =>
+    noticesOf(view(k), now, DAY).map((n) => n.kind);
+  it("window open, due soon, notice given", () => {
+    expect(kinds("borrower-window")).toEqual(["window-open"]);
+    expect(kinds("borrower-soon")).toEqual(["due-soon"]);
+    expect(kinds("borrower-lent")).toEqual([]);
+    expect(kinds("borrower-noticed")).toEqual(["notice-given"]);
+    expect(kinds("borrower-running")).toEqual([]);
+  });
+  it("repaid, reposted, defaulted", () => {
+    expect(kinds("lender-proceeds")).toEqual(["repaid"]);
+    expect(kinds("lender-reposted")).toContain("reposted");
+    expect(kinds("lender-collateral")).toEqual(["defaulted"]);
+  });
+  it("an offer waiting longer than a day, by its creation event", () => {
+    const v = view("lender-waiting");
+    const created = (time: number): EventView[] => [
+      { type: "created", txHash: "t", time, cycle: 0, detail: {} },
+    ];
+    expect(
+      noticesOf(v, NOW, DAY, created(NOW - DAY - 1)).map((n) => n.kind),
+    ).toEqual(["still-waiting"]);
+    expect(
+      noticesOf(v, NOW, DAY, created(NOW - DAY)).map((n) => n.kind),
+    ).toEqual([]);
+  });
+  it("the last event wins: a repost after a repayment", () => {
+    const v = view("lender-reposted");
+    const ev = (type: EventView["type"]): EventView => ({
+      type,
+      txHash: "t",
+      time: NOW,
+      cycle: 1,
+      detail: {},
+    });
+    expect(
+      noticesOf(v, NOW, DAY, [ev("repaid"), ev("reposted")]).map((n) => n.kind),
+    ).toEqual(["reposted"]);
+  });
+});
+
+describe("timeline (spec 4.1 diagram)", () => {
+  it("places today, the window and the due date between opening and the end of grace", () => {
+    const v = view("borrower-window");
+    const t = timelineOf(v, NOW);
+    expect(t).not.toBeNull();
+    expect(t?.window).toBeLessThan(t?.due ?? 0);
+    expect(t?.today).toBeGreaterThan(t?.window ?? 1);
+    expect(timelineOf(v, 0)?.today).toBe(0);
+    expect(timelineOf(v, NOW + 1000 * DAY)?.today).toBe(1);
+  });
+  it("has none without dates (offer, running renewable)", () => {
+    expect(timelineOf(view("book-safe"), NOW)).toBeNull();
+    expect(timelineOf(view("lender-running"), NOW)).toBeNull();
+  });
+});
+
+describe("buttons", () => {
+  it("labels every action; four need a form first", () => {
+    expect(Object.keys(ACTION_LABEL)).toHaveLength(10);
+    expect([...NEEDS_FORM].sort()).toEqual([
+      "changePool",
+      "changeVote",
+      "setPayouts",
+      "transfer",
+    ]);
+  });
+  it("puts the urgent action first, and none when nothing is enabled", () => {
+    expect(
+      primaryAction(
+        borrowerActions(view("borrower-window"), "repay-window", ctx),
+      ),
+    ).toBe("repay");
+    expect(
+      primaryAction(lenderActions(view("lender-claimable"), "claimable", ctx)),
+    ).toBe("claim");
+    expect(
+      primaryAction([{ id: "repay", enabled: false, reason: "x" }]),
+    ).toBeNull();
+  });
+  it("viewerOf: lender, live borrower, old borrower", () => {
+    expect(viewerOf([])).toEqual(NOBODY);
+    expect(
+      viewerOf([
+        { side: "lender", current: true },
+        { side: "borrower", current: false },
+      ]),
+    ).toEqual({
+      lender: true,
+      borrower: false,
+      oldBorrower: true,
+    });
+    expect(viewerOf([{ side: "borrower", current: true }]).borrower).toBe(true);
+  });
+});

@@ -1,68 +1,186 @@
 import { describe, expect, it } from "vitest";
 import {
+  addressProblem,
+  drepProblem,
+  earliestUntil,
   lendCheck,
   lendMessage,
   quotedPrincipal,
+  type LendCheck,
   type LendInput,
 } from "./lendForm";
 
+const DAY = 86_400_000;
+const NOW = Date.parse("2026-12-11T12:00:00Z");
+const LOAN = `addr_test1wz${"q".repeat(56)}`;
+const PAYEE = `addr_test1qz${"p".repeat(101)}`;
+
 const input = (o: Partial<LendInput> = {}): LendInput => ({
+  paused: false,
   amountText: "500",
   decimals: 6,
-  minPrincipal: 1_000_000n,
-  termMs: 91 * 86_400_000,
-  extraPct: 0,
-  wallet: { stakeAddress: "stake_test1", principalBalance: 2_000_000_000n },
+  minPrincipal: 10_000_000n,
+  termMs: 90 * DAY,
+  now: NOW,
+  end: "payBack",
+  until: null,
+  rewardsTo: "",
+  proceedsTo: "",
+  pool: "pool1x",
+  loanAddress: LOAN,
+  wallet: { principalBalance: 2_000_000_000n },
   ...o,
 });
 
-describe("lend form states (FORM-2, FORM-3)", () => {
-  it.each<[string, Partial<LendInput>, string]>([
-    ["ready", {}, "ready"],
-    ["no terms on this deployment", { termMs: null }, "no-terms"],
-    ["empty amount", { amountText: " " }, "empty"],
-    ["not a number", { amountText: "abc" }, "invalid"],
-    ["below the minimum", { amountText: "0.5" }, "below-min"],
-    ["extra above 5%", { extraPct: 6 }, "bad-extra"],
-    ["extra not a number", { extraPct: Number.NaN }, "bad-extra"],
-    ["no wallet", { wallet: null }, "no-wallet"],
-    [
-      "balance still loading",
-      { wallet: { stakeAddress: "s", principalBalance: null } },
-      "checking",
-    ],
-    ["more than the balance", { amountText: "2000.01" }, "exceeds-balance"],
-    [
-      "no stake key",
-      { wallet: { stakeAddress: undefined, principalBalance: 10n ** 12n } },
-      "no-stake-key",
-    ],
-  ])("%s", (_, o, kind) => {
-    expect(lendCheck(input(o)).kind).toBe(kind);
+describe("UC1 Lend form: can this offer be posted (spec 7, Lend)", () => {
+  it("is ready with a wallet, an amount in range, a pool and an end of term", () => {
+    expect(lendCheck(input())).toEqual({
+      kind: "ready",
+      principal: 500_000_000n,
+      end: { kind: "payBack" },
+    });
+    expect(lendCheck(input({ end: "renewable" }))).toMatchObject({
+      kind: "ready",
+      end: { kind: "renewable" },
+    });
   });
 
-  it("every blocked state but no-wallet has a sentence; ready has none", () => {
-    for (const o of [
-      { termMs: null },
-      { amountText: "" },
-      { amountText: "x" },
-      { amountText: "0.1" },
-      { extraPct: 9 },
-      { amountText: "5000" },
-    ]) {
-      expect(lendMessage(lendCheck(input(o)), "tUSDC", 6)).toBeTruthy();
-    }
-    expect(lendMessage(lendCheck(input()), "tUSDC", 6)).toBeNull();
+  it("is paused before anything else (EC-paused: settings.paused)", () => {
+    expect(lendCheck(input({ paused: true, amountText: "" }))).toEqual({
+      kind: "paused",
+    });
+  });
+
+  it("asks for an amount, and a valid one", () => {
+    expect(lendCheck(input({ amountText: " " })).kind).toBe("empty");
+    expect(lendCheck(input({ amountText: "5x" })).kind).toBe("invalid");
+  });
+
+  it("refuses an amount below the minimum, accepts it exactly", () => {
+    expect(lendCheck(input({ amountText: "9.99" }))).toEqual({
+      kind: "below-min",
+      min: 10_000_000n,
+    });
+    expect(lendCheck(input({ amountText: "10" })).kind).toBe("ready");
+  });
+
+  it("UC5: keep lending needs a date at least one term away", () => {
+    const earliest = earliestUntil(NOW, 90 * DAY);
+    expect(earliest).toBe(NOW + 90 * DAY);
+    expect(lendCheck(input({ end: "keepLending" }))).toEqual({
+      kind: "bad-until",
+      earliest,
+    });
     expect(
-      lendMessage(lendCheck(input({ wallet: null })), "tUSDC", 6),
+      lendCheck(input({ end: "keepLending", until: earliest - 1 })).kind,
+    ).toBe("bad-until");
+    expect(lendCheck(input({ end: "keepLending", until: earliest }))).toEqual({
+      kind: "ready",
+      principal: 500_000_000n,
+      end: { kind: "keepLending", until: earliest },
+    });
+  });
+
+  it("SM-C03: payout addresses must be wallet addresses on the test network, never the contract", () => {
+    expect(lendCheck(input({ rewardsTo: "addr1qxyz" }))).toMatchObject({
+      kind: "bad-address",
+      field: "rewardsTo",
+    });
+    expect(lendCheck(input({ proceedsTo: LOAN }))).toMatchObject({
+      kind: "bad-address",
+      field: "proceedsTo",
+      why: expect.stringMatching(/contract/) as unknown,
+    });
+    expect(
+      lendCheck(input({ rewardsTo: PAYEE, proceedsTo: ` ${PAYEE} ` })).kind,
+    ).toBe("ready");
+  });
+
+  it("needs a pool", () => {
+    expect(lendCheck(input({ pool: null })).kind).toBe("no-pool");
+  });
+
+  it("without a wallet, waiting for the balance, and above it", () => {
+    expect(lendCheck(input({ wallet: null }))).toEqual({
+      kind: "no-wallet",
+      principal: 500_000_000n,
+    });
+    expect(lendCheck(input({ wallet: { principalBalance: null } })).kind).toBe(
+      "checking",
+    );
+    expect(
+      lendCheck(input({ wallet: { principalBalance: 499_999_999n } })),
+    ).toEqual({
+      kind: "exceeds-balance",
+      principal: 500_000_000n,
+      have: 499_999_999n,
+    });
+    expect(
+      lendCheck(input({ wallet: { principalBalance: 500_000_000n } })).kind,
+    ).toBe("ready");
+  });
+});
+
+describe("address and DRep checks", () => {
+  it("addressProblem", () => {
+    expect(addressProblem(PAYEE, LOAN)).toBeNull();
+    expect(addressProblem("", LOAN)).toMatch(/addr_test1/);
+    expect(addressProblem(LOAN, LOAN)).toMatch(/contract/);
+  });
+  it("drepProblem", () => {
+    expect(drepProblem(`drep1${"y".repeat(53)}`)).toBeNull();
+    expect(drepProblem("drep1")).toMatch(/drep1/);
+    expect(drepProblem(`pool1${"y".repeat(53)}`)).toMatch(/drep1/);
+  });
+});
+
+describe("the sentence under Post", () => {
+  const all: LendCheck[] = [
+    { kind: "paused" },
+    { kind: "empty" },
+    { kind: "invalid" },
+    { kind: "below-min", min: 10_000_000n },
+    { kind: "bad-until", earliest: NOW + 90 * DAY },
+    { kind: "bad-address", field: "rewardsTo", why: "x" },
+    { kind: "bad-address", field: "proceedsTo", why: "x" },
+    { kind: "no-pool" },
+    { kind: "checking", principal: 1n },
+    { kind: "exceeds-balance", principal: 2n, have: 1_000_000n },
+  ];
+  it("explains every blocked state", () => {
+    for (const c of all) expect(lendMessage(c, "tUSDC", 6, DAY)).toBeTruthy();
+    expect(
+      lendMessage(all[3] ?? all[0] ?? { kind: "empty" }, "tUSDC", 6, DAY),
+    ).toBe("The smallest offer is 10 tUSDC.");
+    expect(
+      lendMessage(
+        { kind: "bad-address", field: "proceedsTo", why: "bad" },
+        "t",
+        6,
+        DAY,
+      ),
+    ).toBe("Send repayments to: bad");
+  });
+  it("says nothing when ready or when the wallet button does the talking", () => {
+    expect(
+      lendMessage(
+        { kind: "ready", principal: 1n, end: { kind: "payBack" } },
+        "t",
+        6,
+        DAY,
+      ),
     ).toBeNull();
     expect(
-      lendMessage(lendCheck(input({ amountText: "5000" })), "tUSDC", 6),
-    ).toBe("You have 2,000 tUSDC. Lower the amount or get test funds.");
+      lendMessage({ kind: "no-wallet", principal: 1n }, "t", 6, DAY),
+    ).toBeNull();
   });
-
-  it("quotes the amount whenever it parses", () => {
-    expect(quotedPrincipal(lendCheck(input()))).toBe(500_000_000n);
-    expect(quotedPrincipal(lendCheck(input({ amountText: "x" })))).toBeNull();
+  it("names the earliest date with the time on a devnet", () => {
+    expect(
+      lendMessage({ kind: "bad-until", earliest: NOW }, "t", 6, 60_000),
+    ).toMatch(/11 Dec, 12:00:00 UTC/);
+  });
+  it("quotes the principal only once it parses", () => {
+    expect(quotedPrincipal({ kind: "checking", principal: 7n })).toBe(7n);
+    expect(quotedPrincipal({ kind: "invalid" })).toBeNull();
   });
 });

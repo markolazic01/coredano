@@ -1,100 +1,82 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-  customTerm,
+  compressedDays,
   DAY_MS,
-  defaultLoanSize,
+  daysWords,
+  DEVNET_DAY_MS,
+  END_TEXT,
+  endOfDay,
   isoDay,
-  nearestPreset,
-  termLabel,
-  termPresets,
+  termChip,
+  termDaysOf,
   termWords,
 } from "./terms";
 
-const PREPROD = { minDurationMs: 14 * DAY_MS, maxDurationMs: 365 * DAY_MS };
-const DEVNET = { minDurationMs: 120_000, maxDurationMs: 365 * DAY_MS };
-
-describe("term presets (UX_SPEC.md section 6)", () => {
-  it("four month chips on preprod: 1, 3, 6, 12 months", () => {
-    expect(termPresets("preprod", PREPROD).map((t) => t.label)).toEqual([
-      "1 mo",
-      "3 mo",
-      "6 mo",
-      "12 mo",
-    ]);
-    expect(termPresets("preprod", PREPROD).map((t) => t.ms / DAY_MS)).toEqual([
-      30, 91, 182, 365,
-    ]);
+describe("terms in network days (spec 8: devnet 1 day = 1 minute)", () => {
+  it("knows when days are compressed", () => {
+    expect(compressedDays(DAY_MS)).toBe(false);
+    expect(compressedDays(DEVNET_DAY_MS)).toBe(true);
   });
 
-  it("demo terms only on the devnet, and only when asked", () => {
-    expect(termPresets("devnet", DEVNET).length).toBe(4);
-    expect(termPresets("devnet", DEVNET, true).map((t) => t.label)).toEqual([
-      "5 min",
-      "30 min",
-      "1 mo",
-      "3 mo",
-      "6 mo",
-      "12 mo",
-    ]);
-    expect(termPresets("preprod", PREPROD, true).length).toBe(4);
+  it("names a whole number of network days", () => {
+    expect(termWords(90 * DAY_MS, DAY_MS)).toBe("90 days");
+    expect(termWords(90 * DEVNET_DAY_MS, DEVNET_DAY_MS)).toBe("90 days");
+    expect(termWords(DAY_MS, DAY_MS)).toBe("1 day");
+    expect(daysWords(1)).toBe("1 day");
   });
 
-  it("drops chips outside the Settings bounds (FORM-3: may leave none)", () => {
-    expect(
-      termPresets("preprod", {
-        minDurationMs: 100 * DAY_MS,
-        maxDurationMs: 200 * DAY_MS,
-      }).map((t) => t.label),
-    ).toEqual(["6 mo"]);
-    expect(
-      termPresets("preprod", { minDurationMs: 1, maxDurationMs: 2 }),
-    ).toEqual([]);
+  it("falls back to real time for terms that are not whole days", () => {
+    expect(termWords(36 * 3_600_000, 7 * DAY_MS)).toBe("2 days");
+    expect(termWords(5 * 3_600_000, DAY_MS)).toBe("5 hours");
+    expect(termWords(3_600_000, DAY_MS)).toBe("1 hour");
+    expect(termWords(90_000, DAY_MS)).toBe("2 minutes");
+    expect(termWords(1_000, DAY_MS)).toBe("1 minute");
   });
 
-  it("lend defaults: 45/40/35/30% by term", () => {
-    expect([30, 91, 182, 365].map((d) => defaultLoanSize(d * DAY_MS))).toEqual([
-      45, 40, 35, 30,
-    ]);
+  it("chips: '90 d', or words when not whole", () => {
+    expect(termChip(90 * DAY_MS, DAY_MS)).toBe("90 d");
+    expect(termChip(5 * 3_600_000, DAY_MS)).toBe("5 hours");
   });
 
-  it("the nearest preset is by log distance", () => {
-    expect(nearestPreset(60 * DAY_MS).label).toBe("3 mo");
-    expect(nearestPreset(45 * DAY_MS).label).toBe("1 mo");
+  it("the back-test term, only for whole days", () => {
+    expect(termDaysOf(30 * DEVNET_DAY_MS, DEVNET_DAY_MS)).toBe(30);
+    expect(termDaysOf(30 * DEVNET_DAY_MS + 1, DEVNET_DAY_MS)).toBeNull();
   });
-});
 
-describe("labels", () => {
-  it.each([
-    [91 * DAY_MS, "3 mo", "3 months"],
-    [30 * DAY_MS, "1 mo", "1 month"],
-    [45 * DAY_MS, "45 d", "45 days"],
-    [5 * 60_000, "5 min", "5 minutes"],
-    [2 * 3_600_000, "2 h", "2 hours"],
-    [120_000, "2 min", "2 minutes"],
-    [60_000 * 1440 * 1, "1 d", "1 day"],
-  ])("%s ms is %s / %s", (ms, label, words) => {
-    expect(termLabel(ms)).toBe(label);
-    expect(termWords(ms)).toBe(words);
-  });
-});
-
-describe("custom term", () => {
-  const now = Date.parse("2026-12-11T00:00:00Z");
-  it("rounds to whole days from now", () => {
-    expect(customTerm("2027-01-31", now, PREPROD)).toBe(51 * DAY_MS);
-  });
-  it("rejects an unreadable date", () => {
-    expect(customTerm("nope", now, PREPROD)).toBeNull();
-  });
-  it("is always inside the Settings bounds (property)", () => {
+  it("round-trips any whole number of days (property)", () => {
     fc.assert(
-      fc.property(fc.integer({ min: -400, max: 900 }), (days) => {
-        const ms = customTerm(isoDay(now + days * DAY_MS), now, PREPROD);
-        expect(ms).not.toBeNull();
-        expect(ms).toBeGreaterThanOrEqual(PREPROD.minDurationMs);
-        expect(ms).toBeLessThanOrEqual(PREPROD.maxDurationMs);
-      }),
+      fc.property(
+        fc.integer({ min: 1, max: 3650 }),
+        fc.constantFrom(DAY_MS, DEVNET_DAY_MS),
+        (d, dayMs) => {
+          expect(termDaysOf(d * dayMs, dayMs)).toBe(d);
+          expect(termChip(d * dayMs, dayMs)).toBe(`${String(d)} d`);
+        },
+      ),
+      { seed: 42 },
     );
+  });
+});
+
+describe("end of term (spec 4.3)", () => {
+  it("has a label for each choice", () => {
+    expect(END_TEXT).toEqual({
+      payBack: "Pay back",
+      keepLending: "Keep lending",
+      renewable: "Renewable",
+    });
+  });
+});
+
+describe("dates for the 'keep lending until' input", () => {
+  it("iso day and the end of that day, in UTC", () => {
+    const t = Date.parse("2027-06-30T10:00:00Z");
+    expect(isoDay(t)).toBe("2027-06-30");
+    expect(endOfDay("2027-06-30")).toBe(Date.parse("2027-06-30T23:59:59Z"));
+  });
+  it("rejects a date that does not parse", () => {
+    expect(endOfDay("")).toBeNull();
+    expect(endOfDay("next tuesday")).toBeNull();
   });
 });

@@ -1,41 +1,89 @@
-// The Lend form's states (machines.json, Lend form; FORM-2, FORM-3): one
-// discriminated answer to "can this offer be posted, and if not, why".
-import { formatUnits, parseUnits } from "./format";
+// The Lend form's states (spec/v1.md 3 and 7, Lend; SM-C03 as the app sees
+// it): one discriminated answer to "can this offer be posted, and if not, why".
+import type { EndOfTerm } from "./api/schemas";
+import { formatUnits, formatWhen, parseUnits } from "./format";
+
+/** The end-of-term choice before its date is parsed. */
+export type EndChoice = "payBack" | "keepLending" | "renewable";
 
 export type LendCheck =
-  | { kind: "no-terms" }
+  | { kind: "paused" }
   | { kind: "empty" }
   | { kind: "invalid" }
   | { kind: "below-min"; min: bigint }
-  | { kind: "bad-extra" }
+  | { kind: "bad-until"; earliest: number }
+  | { kind: "bad-address"; field: "rewardsTo" | "proceedsTo"; why: string }
+  | { kind: "no-pool" }
   | { kind: "no-wallet"; principal: bigint }
   | { kind: "checking"; principal: bigint }
   | { kind: "exceeds-balance"; principal: bigint; have: bigint }
-  | { kind: "no-stake-key"; principal: bigint }
-  | { kind: "ready"; principal: bigint };
+  | { kind: "ready"; principal: bigint; end: EndOfTerm };
 
 export interface LendInput {
+  paused: boolean;
   amountText: string;
   decimals: number;
   minPrincipal: bigint;
-  termMs: number | null;
-  extraPct: number;
+  termMs: number;
+  now: number;
+  end: EndChoice;
+  /** Keep lending: the last moment a repayment reposts (null: not picked) */
+  until: number | null;
+  rewardsTo: string;
+  proceedsTo: string;
+  pool: string | null;
+  /** the loan script's address: never a payout address (SM-C03) */
+  loanAddress: string;
   /** null: no wallet */
-  wallet: {
-    stakeAddress: string | undefined;
-    principalBalance: bigint | null;
-  } | null;
+  wallet: { principalBalance: bigint | null } | null;
 }
 
+const BECH32 = "[qpzry9x8gf2tvdw0s3jn54khce6mua7l]";
+const TEST_ADDRESS = new RegExp(`^addr_test1${BECH32}{50,}$`);
+const DREP_ID = new RegExp(`^drep1${BECH32}{20,}$`);
+
+/** Why an address typed by a person cannot be paid; null when it looks payable. */
+export function addressProblem(
+  text: string,
+  loanAddress: string,
+): string | null {
+  const a = text.trim();
+  if (!TEST_ADDRESS.test(a))
+    return "Enter a test-network address (addr_test1…).";
+  if (a === loanAddress)
+    return "That is the YieldLoan contract; pick a wallet address.";
+  return null;
+}
+
+/** A DRep id typed by a person (CIP-129 `drep1…`); null when it looks valid. */
+export function drepProblem(text: string): string | null {
+  return DREP_ID.test(text.trim()) ? null : "Enter a DRep id (drep1…).";
+}
+
+/** The earliest `until` that makes Keep lending differ from Pay back: one term from now. */
+export const earliestUntil = (now: number, termMs: number): number =>
+  now + termMs;
+
 export function lendCheck(i: LendInput): LendCheck {
-  if (i.termMs === null) return { kind: "no-terms" };
+  if (i.paused) return { kind: "paused" };
   if (i.amountText.trim() === "") return { kind: "empty" };
   const principal = parseUnits(i.amountText, i.decimals);
   if (principal === null) return { kind: "invalid" };
   if (principal < i.minPrincipal)
     return { kind: "below-min", min: i.minPrincipal };
-  if (!Number.isFinite(i.extraPct) || i.extraPct < 0 || i.extraPct > 5)
-    return { kind: "bad-extra" };
+  let end: EndOfTerm;
+  if (i.end === "keepLending") {
+    const earliest = earliestUntil(i.now, i.termMs);
+    if (i.until === null || i.until < earliest)
+      return { kind: "bad-until", earliest };
+    end = { kind: "keepLending", until: i.until };
+  } else end = { kind: i.end };
+  for (const field of ["rewardsTo", "proceedsTo"] as const) {
+    if (i[field].trim() === "") continue;
+    const why = addressProblem(i[field], i.loanAddress);
+    if (why) return { kind: "bad-address", field, why };
+  }
+  if (i.pool === null) return { kind: "no-pool" };
   if (i.wallet === null) return { kind: "no-wallet", principal };
   if (i.wallet.principalBalance === null)
     return { kind: "checking", principal };
@@ -45,9 +93,7 @@ export function lendCheck(i: LendInput): LendCheck {
       principal,
       have: i.wallet.principalBalance,
     };
-  if (i.wallet.stakeAddress === undefined)
-    return { kind: "no-stake-key", principal };
-  return { kind: "ready", principal };
+  return { kind: "ready", principal, end };
 }
 
 /** The principal to quote the readout with, when the amount parses at all. */
@@ -59,25 +105,28 @@ export function lendMessage(
   c: LendCheck,
   ticker: string,
   decimals: number,
+  dayMs: number,
 ): string | null {
   const tok = (n: bigint) => `${formatUnits(n, decimals)} ${ticker}`;
   switch (c.kind) {
-    case "no-terms":
-      return "No loan terms are available on this deployment.";
+    case "paused":
+      return "New loans are paused. Existing loans are not affected.";
     case "empty":
       return "Enter an amount to lend.";
     case "invalid":
       return "Enter an amount, like 500.";
     case "below-min":
       return `The smallest offer is ${tok(c.min)}.`;
-    case "bad-extra":
-      return "Extra repayment is 0–5%.";
+    case "bad-until":
+      return `Keep lending needs a date after ${formatWhen(c.earliest, dayMs)} (at least one term away).`;
+    case "bad-address":
+      return `${c.field === "rewardsTo" ? "Send rewards to" : "Send repayments to"}: ${c.why}`;
+    case "no-pool":
+      return "Pick a stake pool in Advanced.";
     case "checking":
       return "Checking your wallet…";
     case "exceeds-balance":
       return `You have ${tok(c.have)}. Lower the amount or get test funds.`;
-    case "no-stake-key":
-      return "Lending needs a wallet address with a stake key: the rewards go there.";
     case "no-wallet":
     case "ready":
       return null;
