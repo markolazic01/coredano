@@ -65,12 +65,12 @@ pub fn validate(
                   principal,
                   terms.principal_amount,
                 ),
-                @"repay: the principal is paid to proceeds_to, tagged",
+                @"repay: payout",
               ),
               // NP-13
               require(
                 payout.no_withdrawal(tx.withdrawals, stake),
-                @"repay: no reward withdrawal beside a tagged payout",
+                @"repay: withdrawal",
               ),
               position.is_output(
                 output,
@@ -110,13 +110,10 @@ pub fn validate(
             p.policy,
             [Pair(ids.borrower_name(p.id, cycle), -1)],
           ),
-          @"repay: burns exactly the borrower token of this cycle",
+          @"repay: exact burn",
         ),
         // SM-R07
-        require(
-          certs.resets_vote(tx.certificates, stake),
-          @"repay: resets the stake script's vote to AlwaysAbstain",
-        ),
+        require(certs.resets_vote(tx.certificates, stake), @"repay: vote reset"),
         outcome,
       }
     }

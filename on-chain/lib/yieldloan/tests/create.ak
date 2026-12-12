@@ -428,3 +428,52 @@ test np_01_create_mints_one_state_token_passes() {
 test np_12_offer_without_reference_script_passes() {
   mint_create(with_offer_output(offer_output()))
 }
+
+// ## SM-C06: the reserve floor (external review 2, item 1)
+//
+// The Offer's ADA is the reserve every later output of the position keeps
+// (Repay leaves exactly that much in the repost or the Ended output). The
+// Ended output sits at the staked address and may carry both payout addresses,
+// so an Offer that only meets its own ledger minimum could be taken but never
+// repaid. Create requires at least `min_reserve` lovelace, which covers the
+// largest Ended output, and bounds KeepLending's `until` so the datum stays
+// within that size.
+
+fn offer_holding(lovelace: Int) -> Transaction {
+  create_tx_with(
+    offer_datum(terms(), 0),
+    assets.from_lovelace(lovelace)
+      |> assets.add(policy, state_name(), 1)
+      |> assets.add(
+          principal.policy_id,
+          principal.asset_name,
+          f.principal_amount,
+        ),
+  )
+}
+
+fn keep_until(until: Int) -> Bool {
+  create_terms(f.terms_with(types.KeepLending { until }))
+}
+
+test sm_c06_reserve_at_the_floor_passes() {
+  mint_create(offer_holding(3_000_000))
+}
+
+test sm_c06_reserve_one_below_the_floor_fails() fail {
+  mint_create(offer_holding(2_999_999))
+}
+
+test sm_c06_review2_reserve_between_offer_and_ended_minimum_fails() fail {
+  // The review's fixture: the Offer needs 1,732,620 and the Ended output
+  // 1,827,440; an Offer holding 1,800,000 could be taken, never repaid.
+  mint_create(offer_holding(1_800_000))
+}
+
+test sm_c06_keep_lending_until_at_the_bound_passes() {
+  keep_until(9_223_372_036_854_775_807)
+}
+
+test sm_c06_keep_lending_until_above_the_bound_fails() fail {
+  keep_until(9_223_372_036_854_775_808)
+}

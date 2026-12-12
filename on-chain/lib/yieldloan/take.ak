@@ -52,14 +52,11 @@ pub fn validate(
         require(upper <= expires_at, @"take: before expires_at"),
         require(
           upper - lower <= settings.max_validity_ms,
-          @"take: validity range at most max_validity_ms",
+          @"take: range too wide",
         ),
         // The loan opens before its repay window (SM-G07), even if Settings
         // changed since the offer was created.
-        require(
-          terms.term_ms > clock.repay_window_ms,
-          @"take: the term is longer than the repay window",
-        ),
+        require(terms.term_ms > clock.repay_window_ms, @"take: term too short"),
         // SM-T06, NP-01, NP-02
         require(
           position.mints_exactly(
@@ -67,7 +64,7 @@ pub fn validate(
             p.policy,
             [Pair(ids.borrower_name(p.id, cycle), 1)],
           ),
-          @"take: mints exactly the borrower token of this cycle",
+          @"take: exact mint",
         ),
         // SM-T07
         position.is_output(
@@ -89,7 +86,7 @@ pub fn validate(
             tx.withdrawals,
             ids.stake_hash(template, p.policy, p.id),
           ),
-          @"take: the open fee is paid to the treasury, tagged",
+          @"take: fee payout",
         ),
       }
     }

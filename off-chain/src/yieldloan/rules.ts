@@ -6,6 +6,14 @@ import { YieldLoanError } from "./errors.js";
 import { fractionLte } from "./money.js";
 import type { Hex, LoanTerms, PriceRecord, ProtocolSettings } from "./types.js";
 
+/**
+ * The least lovelace an Offer holds (SM-C06, the loan validator's `min_reserve`). The reserve is
+ * fixed for life and Repay must leave exactly that much in the Ended output, which sits at the
+ * staked address and may carry both payout addresses: 3 ADA covers the largest one at the ledger's
+ * 4,310 lovelace per byte, so a taken loan can always be repaid.
+ */
+export const MIN_RESERVE_LOVELACE = 3_000_000n;
+
 const HASH28 = /^[0-9a-f]{56}$/;
 const PPM = 1_000_000;
 const MIN_REPAY_WINDOW_MS = 60_000;

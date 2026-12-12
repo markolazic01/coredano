@@ -160,7 +160,7 @@ export function terms(overrides: Partial<LoanTerms> = {}): LoanTerms {
   };
 }
 
-export const RESERVE = 2_000_000n;
+export const RESERVE = 3_000_000n;
 
 /** A Position as the SDK decodes it from its UTxO (INTERFACES.md 1.5 for the value). */
 export function position(pid: string, datum: PositionDatum, utxo: UtxoRef): Position {

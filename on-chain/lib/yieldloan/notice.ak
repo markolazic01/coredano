@@ -46,7 +46,7 @@ pub fn validate(datum: PositionDatum, p: Position, tx: Transaction) -> Bool {
               p.policy,
               ids.borrower_name(p.id, cycle),
             ),
-            @"notice: the lender or the current borrower token is present",
+            @"notice: holder absent",
           ),
           require(
             position.mints_nothing(tx.mint, p.policy),
@@ -66,7 +66,7 @@ pub fn validate(datum: PositionDatum, p: Position, tx: Transaction) -> Bool {
                 clock,
               },
             ),
-            @"notice: only due changes, to the first period end after notice",
+            @"notice: only due changes",
           ),
           require(
             output.reference_script == None,

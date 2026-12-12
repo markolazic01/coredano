@@ -40,6 +40,7 @@ import {
   readStakeAccount,
   type Ctx,
   type PositionDatum,
+  MIN_RESERVE_LOVELACE,
   type YieldLoanError,
 } from "../../src/yieldloan/index.js";
 import { stakeScript } from "../../src/yieldloan/scripts.js";
@@ -63,6 +64,7 @@ import {
   valueOf,
   withAsset,
   withDatum,
+  withLovelace,
   withMint,
   withSlots,
   type Attempt,
@@ -175,6 +177,17 @@ describe.skipIf(!devnetUp)("dn/neg", () => {
           expiresAt: Date.now() + 3_600_000,
         }),
       ),
+    );
+  });
+
+  it("SM-C06 an offer too small to repay is refused at Create (review 2)", async () => {
+    // The honest offers hold at least the floor.
+    const honest = await readPositionUtxo(net.ctx, offerA);
+    expect(honest?.position.reserveLovelace ?? 0n).toBeGreaterThanOrEqual(MIN_RESERVE_LOVELACE);
+    // One lovelace below it: the Offer still meets its own ledger minimum (about 1.8 ADA), so
+    // only the loan validator can refuse it.
+    await net.refusedTwice(
+      badCreate((parts) => withLovelace(parts, "position", MIN_RESERVE_LOVELACE - 1n)),
     );
   });
 

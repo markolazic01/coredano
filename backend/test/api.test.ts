@@ -251,6 +251,24 @@ describe("GET /api/offers (UC2)", () => {
     expect(none.offers.every((o) => o.quote === null)).toBe(true);
   });
 
+  it("SM-C06 hides an offer whose reserve is below 3 ADA, which could never be repaid (review 2)", async () => {
+    const store = market();
+    const small = id("a9");
+    const at3 = id("aa");
+    store.upsertLive(
+      { ...position(small, offerDatum(), ref("31")), reserveLovelace: 2_999_999n },
+      at("31"),
+    );
+    store.upsertLive(
+      { ...position(at3, offerDatum(), ref("32")), reserveLovelace: 3_000_000n },
+      at("32"),
+    );
+    const r = offersSchema.parse((await get(store, "/api/offers")).body);
+    const ids = r.offers.map((o) => o.id);
+    expect(ids).not.toContain(small);
+    expect(ids).toContain(at3);
+  });
+
   it("EC-13 while paused nobody can take", async () => {
     const r = offersSchema.parse((await get(market({ paused: true }), "/api/offers")).body);
     expect(r.offers.every((o) => o.actions.anyone.length === 0)).toBe(true);

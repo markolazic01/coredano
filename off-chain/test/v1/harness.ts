@@ -293,6 +293,20 @@ export const withAsset = (
     },
   );
 
+/** The output labelled `label` with its lovelace set to `lovelace`. */
+export const withLovelace = (parts: TxPart[], label: string, lovelace: bigint): TxPart[] =>
+  change(
+    parts,
+    (p) => p.kind === "output" && labelOf(p) === label,
+    (p) => {
+      const o = p as TxPart & { output: { amount: Record<string, unknown> } };
+      return {
+        ...o,
+        output: { ...o.output, amount: { ...o.output.amount, coin: lovelace.toString() } },
+      } as TxPart;
+    },
+  );
+
 /** The validity part with other slot bounds (null: open). */
 export const withSlots = (
   parts: TxPart[],

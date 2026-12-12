@@ -43,7 +43,7 @@ pub fn read(
   expect settings: ProtocolSettings = current(
     reference_inputs,
     settings_nft,
-    @"settings: no reference input holds the Settings NFT",
+    @"settings: no Settings NFT",
   )
   settings
 }
@@ -92,7 +92,7 @@ pub fn read_price(
   expect price: PriceRecord = current(
     reference_inputs,
     settings.price_nft,
-    @"price: no reference input holds the price NFT",
+    @"price: no price NFT",
   )
   expect and {
       require(price.num > 0 && price.den > 0, @"price: num and den positive"),

@@ -8,7 +8,7 @@ import type { Network } from "../domain.js";
 import { ApiError } from "../http/errors.js";
 import { parseInput } from "../http/validate.js";
 import type { RiskRow } from "../risk.js";
-import { phaseOf } from "../rules.js";
+import { isRepayable, phaseOf } from "../rules.js";
 import type { PositionRow, PositionState, Store } from "../store.js";
 import {
   eventViews,
@@ -127,6 +127,8 @@ export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
     const rows = deps.store.offers().filter((row) => {
       const d = row.position.datum;
       if (d.state !== "offer" || phaseOf(d, ctx.now) !== "waiting") return false;
+      // SM-C06: an offer too small to repay is never listed (external review 2).
+      if (!isRepayable(row.position.reserveLovelace)) return false;
       const t = d.terms;
       if (q.ratio !== undefined && t.ratioBps !== q.ratio) return false;
       if (q.termDays !== undefined && t.termMs !== q.termDays * ctx.deployment.dayMs) return false;

@@ -34,7 +34,7 @@ pub fn validate(
         Some(to) -> and {
             require(
               payout.pays_lovelace(tx.outputs, to, p.id, collateral_lovelace),
-              @"claim: the collateral is paid to proceeds_to, tagged",
+              @"claim: payout",
             ),
             // NP-13
             require(
@@ -42,7 +42,7 @@ pub fn validate(
                 tx.withdrawals,
                 ids.stake_hash(template, p.policy, p.id),
               ),
-              @"claim: no reward withdrawal beside a tagged payout",
+              @"claim: withdrawal",
             ),
             position.is_output(
               output,

@@ -33,7 +33,7 @@ pub fn validate(
             p.policy,
             [Pair(ids.state_name(p.id), -1), Pair(ids.lender_name(p.id), -1)],
           ),
-          @"close: burns exactly the state and lender tokens",
+          @"close: exact burn",
         ),
         require(
           position.no_output(tx.outputs, p.policy),
@@ -45,7 +45,7 @@ pub fn validate(
             tx.certificates,
             ids.stake_hash(template, p.policy, p.id),
           ),
-          @"close: deregisters the position's stake script",
+          @"close: deregister",
         ),
       }
   }

@@ -10,7 +10,7 @@ import { decodePositionDatum } from "../codec.js";
 import { addressCredentials, parseDatum } from "../data.js";
 import { borrowerTokenName, lenderTokenName, positionIdOf, stateTokenName } from "../ids.js";
 import { collateralFor, fractionLte, protocolFee, treasuryShareMin } from "../money.js";
-import { payoutProblem, termsProblem } from "../rules.js";
+import { MIN_RESERVE_LOVELACE, payoutProblem, termsProblem } from "../rules.js";
 import { positionAddress, stakeScript } from "../scripts.js";
 import { dueAtTake, noticeDue } from "../time.js";
 import type {
@@ -174,6 +174,7 @@ export class Checker {
     ) {
       failed.push("SM-C02");
     }
+    if (out !== null && lovelaceOf(out.u) < MIN_RESERVE_LOVELACE) failed.push("SM-C06");
     const s = this.settings();
     if (s === null || s.paused) failed.push("SM-C04");
     if (out !== null && s !== null && termsProblem(out.d.terms, s, this.policy) !== null) {

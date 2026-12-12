@@ -11,8 +11,22 @@ use yieldloan/ids
 use yieldloan/position
 use yieldloan/settings
 use yieldloan/types.{
-  Asset, LoanTerms, Offer, PositionDatum, ProtocolSettings, StakeTemplate,
+  Asset, KeepLending, LoanTerms, Offer, PositionDatum, ProtocolSettings,
+  StakeTemplate,
 }
+
+/// The least lovelace an Offer holds (SM-C06). The Offer's ADA is the reserve
+/// every later output of the position keeps exactly (Repay, ClaimDefault,
+/// SetPayouts), and the largest of them is an Ended output at the staked
+/// address holding the principal, with both payout addresses set and every
+/// integer of the datum at 9 CBOR bytes: 2,926,490 lovelace at the ledger's
+/// 4,310 lovelace per byte (`spec/v1.md` 4.1, Create). So Repay can always
+/// meet the ledger minimum.
+pub const min_reserve = 3_000_000
+
+/// The largest KeepLending `until` (SM-C06): 2^63 - 1, so the datum's size
+/// stays inside what `min_reserve` covers.
+pub const max_until = 9_223_372_036_854_775_807
 
 /// Create a position from `seed`.
 pub fn validate(
@@ -47,13 +61,13 @@ pub fn validate(
             policy,
             [Pair(ids.state_name(id), 1), Pair(ids.lender_name(id), 1)],
           ),
-          @"create: mints exactly the state and lender tokens of the seed",
+          @"create: exact mint",
         ),
         // SM-C02
         require(cycle == 0, @"create: cycle 0"),
         require(
           output.address == ids.offer_address(policy),
-          @"create: the Offer sits at the enterprise loan address",
+          @"create: Offer address",
         ),
         require(
           assets.without_lovelace(output.value) == position.tokens(
@@ -62,15 +76,20 @@ pub fn validate(
             terms.principal_asset,
             terms.principal_amount,
           ),
-          @"create: the Offer holds the state token, the principal and ADA only",
+          @"create: Offer tokens",
         ),
         require(output.reference_script == None, @"create: no reference script"),
+        // SM-C06
+        require(
+          assets.lovelace_of(output.value) >= min_reserve,
+          @"create: min_reserve",
+        ),
         // SM-C03
         valid_terms(terms, settings, policy),
         // SM-C05
         require(
           certs.registers(tx.certificates, ids.stake_hash(template, policy, id)),
-          @"create: registers the position's stake script",
+          @"create: register",
         ),
       }
     _ -> fail @"create: the output is not an Offer"
@@ -105,6 +124,13 @@ pub fn valid_terms(
       terms.term_ms >= settings.min_duration_ms && terms.term_ms <= settings.max_duration_ms,
       @"terms: term inside the Settings bounds",
     ),
+    require(
+      when terms.end is {
+        KeepLending { until } -> until <= max_until
+        _ -> True
+      },
+      @"terms: until fits 63 bits",
+    ),
     valid_payouts(terms, policy),
   }
 }
@@ -114,14 +140,8 @@ pub fn valid_terms(
 /// never be spent.
 pub fn valid_payouts(terms: LoanTerms, policy: PolicyId) -> Bool {
   and {
-    require(
-      valid_payee(terms.rewards_to, policy),
-      @"terms: rewards_to is payable and not the loan script",
-    ),
-    require(
-      valid_payee(terms.proceeds_to, policy),
-      @"terms: proceeds_to is payable and not the loan script",
-    ),
+    require(valid_payee(terms.rewards_to, policy), @"terms: rewards_to"),
+    require(valid_payee(terms.proceeds_to, policy), @"terms: proceeds_to"),
   }
 }
 

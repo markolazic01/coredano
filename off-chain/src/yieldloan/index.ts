@@ -90,6 +90,7 @@ export {
 export { availableActions } from "./actions.js";
 export {
   checkPrice,
+  MIN_RESERVE_LOVELACE,
   payoutProblem,
   priceRecordProblem,
   settingsProblem,

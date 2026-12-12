@@ -14,7 +14,7 @@ import { errorCopy, YieldLoanError } from "./errors.js";
 import { borrowerTokenName, lenderTokenName, positionIdOf, stateTokenName } from "./ids.js";
 import { collateralFor } from "./money.js";
 import { NETWORK_PARAMS, settingsFromParams } from "./presets.js";
-import { priceRecordProblem, settingsProblem } from "./rules.js";
+import { MIN_RESERVE_LOVELACE, priceRecordProblem, settingsProblem } from "./rules.js";
 import { positionAddress, stakeScript } from "./scripts.js";
 import { claimFrom, dueAtTake, noticeDue, repayWindow } from "./time.js";
 import { decodePositionDatum, decodeProtocolSettings, decodeSettingsDatum } from "./codec.js";
@@ -216,6 +216,39 @@ describe("SM-C Create", () => {
       certs: view.certs.map((c) => (c.kind === "register" ? { ...c, hash: "cd".repeat(28) } : c)),
     };
     expect(violations("create", other, null)).toContain("SM-C05");
+  });
+
+  it("SM-C06 the Offer holds at least MIN_RESERVE_LOVELACE, and one lovelace less is flagged", async () => {
+    const s = new Scenario();
+    const { view } = await s.dry(null, (ctx) => buildCreate(ctx, createW(s)));
+    expect(lovelaceOf(loanOut(view))).toBeGreaterThanOrEqual(MIN_RESERVE_LOVELACE);
+    expect(violations("create", view, null)).toEqual([]);
+    const floor = changeValue(view, atLoan, (v) => ({ ...v, lovelace: MIN_RESERVE_LOVELACE }));
+    expect(violations("create", floor, null)).not.toContain("SM-C06");
+    const short = changeValue(view, atLoan, (v) => ({ ...v, lovelace: MIN_RESERVE_LOVELACE - 1n }));
+    expect(violations("create", short, null)).toContain("SM-C06");
+  });
+
+  it("SM-C06 buildTake refuses an offer whose reserve cannot pay for the Ended output (review 2)", async () => {
+    const s = new Scenario();
+    const id = await s.create();
+    const offer = [...s.chain.live.values()].find(
+      (u) => atLoan(u) && quantityOf(u, s.stateUnit(id)) === 1n,
+    );
+    if (offer === undefined) throw new Error("no offer");
+    // Between the Offer's own ledger minimum and the Ended output's (the review's fixture).
+    s.chain.add({
+      ...offer,
+      output: {
+        ...offer.output,
+        amount: offer.output.amount.map((a) =>
+          a.unit === "lovelace" ? { ...a, quantity: "1800000" } : a,
+        ),
+      },
+    });
+    const error = await refused(buildTake(s.ctx, { ...s.wallet("borrower"), positionId: id }));
+    expect(error.code).toBe("bad-terms");
+    expect(error.detail).toMatch(/too little ADA/);
   });
 });
 

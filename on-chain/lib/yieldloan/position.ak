@@ -40,7 +40,7 @@ pub fn spent(own_ref: OutputReference, inputs: List<Input>) -> Position {
       } else {
         fail @"position: the token is not a state token"
       }
-    _ -> fail @"position: the input does not hold exactly one state token"
+    _ -> fail @"position: one state token"
   }
   expect and {
       require(
@@ -55,7 +55,7 @@ pub fn spent(own_ref: OutputReference, inputs: List<Input>) -> Position {
           inputs,
           fn(i) { i.output.address.payment_credential == Script(policy) },
         ) == 1,
-        @"position: a transaction spends one position",
+        @"position: one position",
       ),
     }
   Position { policy, id, output: input.output }
@@ -117,7 +117,7 @@ pub fn single_output(outputs: List<Output>, policy: PolicyId) -> Output {
     )
   is {
     [o] -> o
-    _ -> fail @"position: exactly one output at the loan script"
+    _ -> fail @"position: one output"
   }
 }
 
@@ -149,10 +149,7 @@ pub fn is_output(
   and {
     require(o.address == address, @"output: address"),
     require(o.datum == InlineDatum(datum), @"output: datum"),
-    require(
-      assets.without_lovelace(o.value) == tokens,
-      @"output: tokens are exactly the state token and the principal",
-    ),
+    require(assets.without_lovelace(o.value) == tokens, @"output: tokens"),
     require(assets.lovelace_of(o.value) == lovelace, @"output: lovelace"),
     require(o.reference_script == None, @"output: no reference script"),
   }

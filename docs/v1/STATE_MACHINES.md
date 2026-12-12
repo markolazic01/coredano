@@ -102,6 +102,7 @@ A row's "e2e" column names the devnet layer: `e2e/*` (through the app) or `dn/*`
 | SM-C03 | Terms inside Settings: `principal_asset` = Settings asset; `principal_amount >= min_principal`; `min_ratio_bps <= ratio_bps <= max_ratio_bps`; `min_duration_ms <= term_ms <= max_duration_ms`; `min_collateral_lovelace > 0`; each `Some(a)` payout address payable and not the loan script | each bound broken by one unit; unpayable or loan-script payout address | oc/create | sdk/model | dn/neg |
 | SM-C04 | Settings reference input holds the Settings NFT and is not paused | no Settings; fake Settings (no NFT); paused | oc/create | sdk/model | dn/flows (EC-13) |
 | SM-C05 | The tx registers this position's stake script: `RegisterCredential(Script(stake_hash(loan_policy, id)))`, hash computed from `stake_template` | no registration; registration of another script | oc/create | sdk/model | dn/neg |
+| SM-C06 | The Offer holds at least `min_reserve` = 3,000,000 lovelace, so every later output (the largest is an Ended output at the staked address with both payouts set) meets the ledger minimum and Repay can always succeed; KeepLending `until <= 2^63 - 1`. The SDK sizes the reserve to at least that, `buildTake` refuses an offer below the live ledger minimum of its largest output, and the backend never lists an offer below the floor (external review 2, item 1) | 2,999,999 lovelace; the review's 1,800,000 (between the Offer's and the Ended output's minimum); `until = 2^63` | oc/create | sdk/model | dn/neg |
 
 ### Take, SM-T
 

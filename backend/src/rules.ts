@@ -10,6 +10,18 @@ import type {
   PriceRecord,
 } from "./domain.js";
 
+/**
+ * The least lovelace an Offer holds (SM-C06; the SDK's `MIN_RESERVE_LOVELACE`, the loan
+ * validator's `min_reserve`). An offer holding less could be taken but never repaid: Repay must
+ * leave exactly the reserve in the larger Ended output (external review 2, item 1).
+ */
+export const MIN_RESERVE_LOVELACE = 3_000_000n;
+
+/** An offer the market may list: the loan it opens can always be repaid (SM-C06). */
+export function isRepayable(reserveLovelace: bigint): boolean {
+  return reserveLovelace >= MIN_RESERVE_LOVELACE;
+}
+
 /** spec 4.1 "Due date" and the Phase comments of INTERFACES.md 3.1. */
 export function phaseOf(d: PositionDatum, now: number): Phase {
   switch (d.state) {

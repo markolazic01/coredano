@@ -26,7 +26,7 @@ import { builderData } from "../data.js";
 import { YieldLoanError } from "../errors.js";
 import { borrowerTokenName, lenderTokenName, positionIdOf, stateTokenName } from "../ids.js";
 import { collateralFor, protocolFee } from "../money.js";
-import { checkPrice, payoutProblem, termsProblem } from "../rules.js";
+import { checkPrice, MIN_RESERVE_LOVELACE, payoutProblem, termsProblem } from "../rules.js";
 import { positionAddress } from "../scripts.js";
 import { claimFrom, dueAtTake, noticeDue, repayWindow, SUBMIT_MARGIN_MS } from "../time.js";
 import type {
@@ -56,7 +56,7 @@ import {
   holderUtxo,
   livePosition,
   loanRef,
-  minAda,
+  minLovelace,
   redeemer,
   spendable,
   unitOf,
@@ -119,12 +119,12 @@ function positionOutput(
 const tagged = (id: Hex) => ({ type: "inline" as const, data: builderData(payoutTag(id)) });
 
 /**
- * The reserve: the min-ADA of the largest position output this offer can become (the Offer, a
- * repost, or an Ended one at the staked address), rounded up to a whole ADA. The value is fixed for
- * life (SM-P02), so it is sized for both payouts set to the longest (base) address, whatever the
- * terms say now: SetPayouts may set them later.
+ * The ledger min-ADA of the largest position output this offer can become (the Offer, a repost,
+ * or an Ended one at the staked address). The value is fixed for life (SM-P02), so it is sized for
+ * both payouts set to the longest (base) address, whatever the terms say now: SetPayouts may set
+ * them later.
  */
-async function reserveFor(
+async function largestMinLovelace(
   ctx: Ctx,
   id: Hex,
   created: LoanTerms,
@@ -140,7 +140,7 @@ async function reserveFor(
   ];
   const needs = await Promise.all(
     shapes.map(({ datum, principal: holds }) =>
-      minAda(ctx, {
+      minLovelace(ctx, {
         address: positionAddress(ctx.deployment, id, datum.state === "offer" ? "offer" : "ended"),
         value: {
           lovelace: 10_000_000n,
@@ -151,7 +151,35 @@ async function reserveFor(
       }),
     ),
   );
-  return needs.reduce((a, n) => (n > a ? n : a), 0n);
+  return needs.reduce((a, n) => (n > a ? n : a), MIN_RESERVE_LOVELACE);
+}
+
+/** The reserve a new offer holds: `largestMinLovelace` rounded up to a whole ADA (SM-C06). */
+async function reserveFor(
+  ctx: Ctx,
+  id: Hex,
+  created: LoanTerms,
+  expiresAt: number,
+): Promise<bigint> {
+  const needed = await largestMinLovelace(ctx, id, created, expiresAt);
+  return ((needed + 999_999n) / 1_000_000n) * 1_000_000n;
+}
+
+/**
+ * An offer whose reserve cannot pay for the outputs Repay must leave (SM-C06; external review 2,
+ * item 1). The loan validator refuses such an offer at Create; this check keeps a borrower from
+ * taking one posted under an older script, which would be repayable never.
+ */
+async function checkRepayable(
+  ctx: Ctx,
+  position: Position,
+  offer: PositionDatum & { state: "offer" },
+) {
+  const needed = await largestMinLovelace(ctx, position.id, offer.terms, offer.expiresAt);
+  if (position.reserveLovelace < needed) {
+    const detail = "this offer holds too little ADA to ever be repaid";
+    throw new YieldLoanError("bad-terms", detail, { detail });
+  }
 }
 
 /**
@@ -269,6 +297,7 @@ export async function buildTake(
   }
   if (settings.paused) throw new YieldLoanError("paused", "Settings is paused");
   if (now >= offer.expiresAt) throw new YieldLoanError("expired", "the offer expired");
+  await checkRepayable(ctx, position, offer);
   const priceNft = settings.priceNft.policyId + settings.priceNft.assetName;
   if (quantityOf(priceUtxo, priceNft) !== 1n) {
     throw new YieldLoanError("not-deployed", "the price record does not hold Settings' price NFT");
