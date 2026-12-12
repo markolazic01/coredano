@@ -32,6 +32,9 @@ export default defineConfig({
     baseURL: process.env.DEMO_URL ?? config.frontendUrl,
     headless: true,
     trace: "retain-on-failure",
+    // A page that stops responding fails in a minute instead of hanging until the test timeout.
+    actionTimeout: 60_000,
+    navigationTimeout: 60_000,
     ...devices["Desktop Chrome"],
   },
 });

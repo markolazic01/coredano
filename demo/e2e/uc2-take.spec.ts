@@ -27,6 +27,8 @@ test("UC2 SM-T05 SM-T07 SM-S03: the borrower sees the summary, picks a DRep and 
   const id = await chain.offer({ amountUsdc: 40, ratioBps: 30_000, termMs: 30 * MINUTE });
   const sheet = await openBorrow(borrower, id);
   for (const line of COPY.summary) await expect(sheet.getByText(line)).toBeVisible();
+  // The price line sits in the sheet's Details, next to the other numbers.
+  await sheet.getByText("Details", { exact: true }).click();
   await expect(sheet.getByText(COPY.publishedPrice).first()).toBeVisible();
   await pickDrep(sheet, "No confidence");
   const price = await rest.price();

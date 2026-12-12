@@ -74,16 +74,12 @@ test("UC1 SM-C01 SM-C02 SM-S01: Pay me back offer goes live, in the book, with i
 test("UC1 Keep lending and Renewable offers carry their badges", async ({ lender, borrower }) => {
   const chain = await chainFor("uc1");
   const keepAmount = uniqueAmount(200);
-  const until = new Date(Date.now() + 24 * 3_600_000);
-  const local = new Date(until.getTime() - until.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
   let form = await fillLend(lender, {
     amount: keepAmount,
     termDays: 90,
     ratioPct: 250,
     end: "Keep lending until",
-    until: local,
+    untilDays: 120,
   });
   await expect(form.getByText(/Balanced/)).toBeVisible();
   await form.getByRole("button", { name: ACTIONS.post }).click();

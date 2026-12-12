@@ -107,14 +107,28 @@ export async function waitForTx(
   throw new Error(`transaction ${hash} was not confirmed in ${String(timeoutMs / 1000)} s`);
 }
 
-/** Yaci's admin top-up (http://localhost:10000): new ADA for a demo wallet. */
-export async function topup(adminUrl: string, address: string, ada: bigint): Promise<void> {
-  const res = await fetch(`${adminUrl}/local-cluster/api/addresses/topup`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ address, adaAmount: Number(ada) }),
-  });
-  if (!res.ok) throw new Error(`top-up of ${address} answered ${String(res.status)}`);
+/**
+ * Yaci's admin top-up (http://localhost:10000): new ADA for a demo wallet. Top-ups sent at the
+ * same time spend the same faucet UTxO, so a 5xx is retried a few times before it fails.
+ */
+export async function topup(
+  adminUrl: string,
+  address: string,
+  ada: bigint,
+  opts: { tries?: number; wait?: (ms: number) => Promise<void>; post?: typeof fetch } = {},
+): Promise<void> {
+  const { tries = 4, wait = sleep, post = fetch } = opts;
+  for (let attempt = 1; ; attempt++) {
+    const res = await post(`${adminUrl}/local-cluster/api/addresses/topup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ address, adaAmount: Number(ada) }),
+    });
+    if (res.ok) return;
+    if (res.status < 500 || attempt >= tries)
+      throw new Error(`top-up of ${address} answered ${String(res.status)}`);
+    await wait(1_000 * attempt);
+  }
 }
 
 /**

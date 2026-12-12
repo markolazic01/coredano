@@ -83,6 +83,10 @@ export const DONE = {
   close: /^Closed\./,
   notice: /^Notice given\./,
   withdraw: /^Rewards withdrawn\./,
+  payouts: /^Payouts changed\./,
+  pool: /^Stake pool changed\./,
+  vote: /^Vote changed\./,
+  transfer: /^Token sent\./,
   done: /^Done\./,
 } as const;
 const ANY_DONE = new RegExp(
@@ -94,7 +98,7 @@ const ANY_DONE = new RegExp(
 /** Error copy of INTERFACES.md section 3.5 the specs expect. */
 export const ERRORS = {
   priceStale: /The price is being updated\. Try again in a minute\./,
-  gone: /This offer was taken by someone else\. Refresh\./,
+  gone: /This offer was taken by someone else\. Refresh/,
   expired: /This offer expired\./,
   tooEarly: /Repayment opens on /,
   tooLate: /Repayment closed; the lender may claim\./,
@@ -262,8 +266,8 @@ export interface LendForm {
   termDays: 30 | 90 | 180;
   ratioPct: 250 | 300 | 400;
   end: "Pay me back" | "Keep lending until" | "Renew with the same borrower";
-  /** For "Keep lending until": a `datetime-local` value. */
-  until?: string;
+  /** For "Keep lending until": how many network days from now (devnet: minutes). */
+  untilDays?: number;
   rewardsTo?: string;
   proceedsTo?: string;
 }
@@ -282,11 +286,20 @@ export async function fillLend(page: Page, f: LendForm): Promise<Locator> {
     .getByRole("radio", { name: `${String(f.ratioPct)}%` })
     .check();
   await form
-    .getByRole("radiogroup", { name: "At the end" })
+    // A fieldset with a legend: role group (Term and Collateral are radiogroups).
+    .getByRole("group", { name: "At the end" })
     .getByRole("radio", { name: f.end })
     .check();
-  if (f.until !== undefined)
-    await form.getByLabel("Keep lending until", { exact: true }).fill(f.until);
+  if (f.untilDays !== undefined) {
+    // The devnet (1 day = 1 minute) asks for a count of days; a real network for a date.
+    const days = form.getByRole("spinbutton", { name: /Keep lending for/ });
+    if ((await days.count()) > 0) await days.fill(String(f.untilDays));
+    else
+      await form
+        .getByLabel(/Keep lending until/)
+        .and(form.locator('input[type="date"]'))
+        .fill(new Date(Date.now() + f.untilDays * 86_400_000).toISOString().slice(0, 10));
+  }
   if (f.rewardsTo !== undefined || f.proceedsTo !== undefined) {
     await form.getByRole("button", { name: "Advanced" }).click();
     if (f.rewardsTo !== undefined)

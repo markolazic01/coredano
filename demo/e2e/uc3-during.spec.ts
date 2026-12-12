@@ -5,7 +5,7 @@
 import { treasuryMinimum } from "../src/checks.js";
 import { chainFor, expect, specTest } from "./fixtures.js";
 import { cfg, MINUTE, rest, waitFor } from "./support.js";
-import { act, ACTIONS, DONE, expectNoAction, gotoPosition } from "./ui.js";
+import { act, ACTIONS, actionButton, DONE, expectNoAction, gotoPosition, side } from "./ui.js";
 
 const test = specTest("uc3");
 test.describe.configure({ mode: "serial" });
@@ -56,15 +56,26 @@ test("UC3 SM-S02 NP-15: the lender side changes the pool; the borrower side cann
   const pools = (await (await fetch(`${cfg.backendUrl}/api/pools`)).json()) as {
     pools?: { id: string }[];
   };
-  await act(lender, rewarding, "Lender side", ACTIONS.pool, {
-    fill: async (sheet) => {
-      const pick = sheet.getByRole("combobox", { name: "Stake pool" });
-      const first = pools.pools?.[0]?.id;
-      if (first !== undefined) await pick.selectOption(first);
-    },
-  });
-  const v = await rest.position(rewarding);
-  expect(v?.stake.pool).not.toBeNull();
+  const current = (await rest.position(rewarding))?.stake.pool ?? null;
+  const other = pools.pools?.find((p) => p.id !== current)?.id;
+  if (other === undefined) {
+    // A one-pool devnet (Yaci's default): the loan already delegates to the only pool, so the
+    // lender side is offered the form but nothing to change to. The pool change itself is
+    // proven on chain by the stake script tests and the SDK model (SM-S02).
+    await gotoPosition(lender, rewarding);
+    await actionButton(lender, "Lender side", ACTIONS.pool).click();
+    const form = side(lender, "Lender side").getByRole("form", { name: "Change pool" });
+    await expect(form.getByRole("combobox", { name: "Stake pool" })).toContainText("(current)");
+    await expect(form.getByRole("button", { name: /^Review/ })).toBeDisabled();
+  } else {
+    await act(lender, rewarding, "Lender side", ACTIONS.pool, {
+      fill: async (form) => {
+        await form.getByRole("combobox", { name: "Stake pool" }).selectOption(other);
+      },
+    });
+    const v = await waitFor(rewarding, (p) => p?.stake.pool === other, MINUTE, "the pool change");
+    expect(v.stake.pool).toBe(other);
+  }
   await gotoPosition(borrower, rewarding);
   await expectNoAction(borrower, "Borrower side", ACTIONS.pool);
 });

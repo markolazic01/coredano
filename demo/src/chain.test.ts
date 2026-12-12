@@ -4,7 +4,14 @@ import { describe, it } from "node:test";
 
 import type { UTxO } from "@meshsdk/core";
 
-import { ensureCollateral, parseDotenv, pickCollateral, signerWords, whenDue } from "./chain.js";
+import {
+  ensureCollateral,
+  parseDotenv,
+  pickCollateral,
+  signerWords,
+  topup,
+  whenDue,
+} from "./chain.js";
 
 const utxo = (
   lovelace: bigint,
@@ -122,5 +129,37 @@ void describe("apply when due", () => {
       /not yet/,
     );
     assert.equal(calls, 2);
+  });
+
+  const answers = (...codes: number[]) => {
+    let calls = 0;
+    const post = (() => {
+      const status = codes[Math.min(calls, codes.length - 1)] ?? 200;
+      calls++;
+      return Promise.resolve(new Response(null, { status }));
+    }) as typeof fetch;
+    return { post, calls: () => calls };
+  };
+  const noWait = () => Promise.resolve();
+
+  void it("DM-CHN-10 passes: a top-up the faucet answers 500 to is retried until it lands", async () => {
+    const a = answers(500, 500, 200);
+    await topup("http://admin", "addr_test1x", 10n, { post: a.post, wait: noWait });
+    assert.equal(a.calls(), 3);
+  });
+
+  void it("DM-CHN-10 fails: a top-up still refused after every try, or refused with a 4xx, throws", async () => {
+    const a = answers(500);
+    await assert.rejects(
+      topup("http://admin", "addr_test1x", 10n, { post: a.post, wait: noWait, tries: 3 }),
+      /answered 500/,
+    );
+    assert.equal(a.calls(), 3);
+    const b = answers(400);
+    await assert.rejects(
+      topup("http://admin", "addr_test1x", 10n, { post: b.post, wait: noWait }),
+      /answered 400/,
+    );
+    assert.equal(b.calls(), 1);
   });
 });

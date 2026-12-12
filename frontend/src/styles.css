@@ -1051,6 +1051,8 @@ details > summary {
 }
 .sheet--dialog {
   width: min(440px, calc(100% - 32px));
+  /* A long list (the demo wallets) scrolls inside the dialog instead of running off the screen. */
+  max-height: calc(100vh - 32px);
   border-radius: var(--r-sheet);
   animation: rise var(--dur-3) var(--ease-out) both;
 }
