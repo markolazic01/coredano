@@ -15,10 +15,12 @@ import {
   TITLES,
   unwrapCbor,
 } from "./scripts.js";
-import { addresses, blueprint, deployment, settingsNft } from "./test/fixtures.js";
+import { addresses, blueprint, deployment, keys, settingsNft } from "./test/fixtures.js";
 import { Scenario } from "./test/scenario.js";
+import { viewOf } from "./test/view.js";
 import { checkCollateral, pickCollateral } from "./tx/common.js";
 import { buildCreate } from "./tx/position.js";
+import { buildProposePrice } from "./tx/price.js";
 import { buildTransfer } from "./tx/transfer.js";
 import { terms, POOL, utxo, hash32 } from "./test/fixtures.js";
 
@@ -97,6 +99,20 @@ describe("wallet checks", () => {
     expect(() => {
       checkCollateral(w);
     }).toThrow(/5 ADA/);
+  });
+
+  it("a wallet whose only UTxO is the collateral still builds, spending it too (regression)", async () => {
+    const s = new Scenario();
+    const [only] = s.chain.utxosAt(addresses.other);
+    if (only === undefined) throw new Error("no UTxO");
+    const tx = await buildProposePrice(s.ctx, {
+      walletAddress: addresses.other,
+      walletUtxos: [only],
+      collateralUtxo: only,
+      record: { num: 450_000n, den: 1n, asOf: s.now - 1_000 },
+      signers: [keys.admin],
+    });
+    expect(viewOf(tx).inputs.some((u) => u.input.txHash === only.input.txHash)).toBe(true);
   });
 
   it("insufficient-funds when the wallet lacks the principal", async () => {

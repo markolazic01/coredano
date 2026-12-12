@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { addresses, deployment } from "../yieldloan/test/fixtures.js";
-import { DEVNET_LOW_WATER_LOVELACE, fundOnDevnet, type Deployer } from "./deploy.js";
+import { DEVNET_LOW_WATER_LOVELACE, fundOnDevnet, isRegistered, type Deployer } from "./deploy.js";
 import { faucet } from "./faucet.js";
 
 const coins = (lovelace: bigint) => ({
@@ -70,5 +70,20 @@ describe("faucet", () => {
 
   it("refuses to send nothing", async () => {
     await expect(faucet(deployment, "addr_test1", { usdc: 0n })).rejects.toThrow("nothing");
+  });
+});
+
+// A redeploy with the same admin members reuses the registered admin credential.
+describe("isRegistered", () => {
+  it("true for an active account", async () => {
+    const provider = { fetchAccountInfo: vi.fn(() => Promise.resolve({ active: true })) };
+    expect(await isRegistered(provider as never, "stake_test1x")).toBe(true);
+  });
+
+  it("false for an inactive or unknown account", async () => {
+    const inactive = { fetchAccountInfo: vi.fn(() => Promise.resolve({ active: false })) };
+    expect(await isRegistered(inactive as never, "stake_test1x")).toBe(false);
+    const unknown = { fetchAccountInfo: vi.fn(() => Promise.reject(new Error("404"))) };
+    expect(await isRegistered(unknown as never, "stake_test1x")).toBe(false);
   });
 });
