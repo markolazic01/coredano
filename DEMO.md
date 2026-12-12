@@ -61,6 +61,5 @@ Then run the following:
 ```bash
 just -f off-chain/Justfile keygen          # once; fund the printed deployer with preprod tADA
 just -f off-chain/Justfile deploy preprod  # writes deployments/preprod.json (commit it)
-just -f backend/Justfile dev
-just -f frontend/Justfile dev              # use a CIP-30 wallet (Eternl, Lace) on preprod
+just frontend                              # backend and frontend; use a CIP-30 wallet (Eternl, Lace) on preprod
 ```

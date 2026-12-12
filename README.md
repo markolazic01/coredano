@@ -11,7 +11,7 @@ A borrower locks ADA and receives a loan in a native token, for example a stable
 - **No oracle.** The validator never needs a price.
 - **No liquidation.** Terms are fixed when the loan opens. The borrower repays in time and gets the collateral back, or the lender claims the collateral after the deadline.
 - **Peer to peer at the core.** Every offer and every loan is its own UTxO with its own position NFT.
-- **Programmable stake credential (planned).** The collateral can be staked to a script instead of a key, so rewards can flow to a reward router or into a USDCx pool that lends through the same peer to peer offers. See [`spec/yieldloan.md`](spec/yieldloan.md#layers-and-build-order).
+- **Key or script stake credential.** The lender names the stake credential the collateral must carry. It can be a key or a script, so the rewards can go to a wallet or to a contract.
 - **Optional premium.** A lender can ask for a repayment above the principal when staking rewards alone are not enough.
 
 The protocol earns a fee on the principal when a loan opens.
@@ -28,17 +28,15 @@ The protocol earns a fee on the principal when a loan opens.
 
 ## Status
 
-Work in progress. This list is updated as parts land.
-
-- [x] Project scaffold from cardano-init
-- [x] ContractsLibrary added as a dependency
-- [x] `LoanTerms.lender_stake` is a stake credential
-- [x] YieldLoan validator and its tests
-- [ ] Reward router stake validator ([spec](spec/reward-router.md), draft)
-- [ ] Minimal USDCx pool, only if everything above is done ([spec](spec/ylpool.md), draft)
-- [x] Off-chain transaction builders, backend, frontend and the devnet end-to-end test (`just demo`, `just e2e`; see DEMO.md)
+- [x] YieldLoan validator: create offer, cancel, accept, repay and claim default, with unit and property tests
+- [x] Settings validator built on the ContractsLibrary Settings contract, with a check on every value it admits
+- [x] Off-chain SDK: datum codecs and a transaction builder for each action
+- [x] Backend: position indexer and API
+- [x] Frontend: borrow, lend and portfolio
+- [x] Devnet demo and end-to-end test (`just demo`, `just e2e`, see [`DEMO.md`](DEMO.md))
 - [ ] Preprod deployment
-- [ ] Frontend
+
+Not built: the reward router and the pooled lender. Their drafts are in [`spec/reward-router.md`](spec/reward-router.md) and [`spec/ylpool.md`](spec/ylpool.md) as a roadmap.
 
 ## Preprod deployment
 
@@ -50,17 +48,16 @@ Not deployed yet. The script addresses and policy IDs go here once the validator
 | YieldLoan script address | TBD |
 | Settings policy ID | TBD |
 | Settings script address | TBD |
-| Treasury smart wallet address | TBD |
+| Treasury address | TBD |
 
 Each loan sits at the YieldLoan payment credential combined with its lender's stake key, so every lender has a different loan address with the same script hash.
 
 ## Built with
 
 - [cardano-init](https://github.com/input-output-hk/cardano-init) for the project scaffold
-- [ContractsLibrary](https://github.com/input-output-hk/contracts-library) v0.2.0. The intended use, which lands together with the validator:
-  - **Settings** keeps the protocol parameters (fee, duration bounds, repayment window, pause switch) in one NFT guarded UTxO that the validator reads as a reference input
-  - **Smart Wallet** holds the protocol treasury
-  - **Authorization helper** lets a lender be a key or a script
+- [ContractsLibrary](https://github.com/input-output-hk/contracts-library) v0.2.0:
+  - **Settings** keeps the protocol parameters (fee, duration bounds, repayment window, pause switch) in one NFT guarded UTxO. [`on-chain/validators/settings.ak`](on-chain/validators/settings.ak) wraps the library's mint and spend rules with our own check on the values, and the YieldLoan validator reads the UTxO as a reference input.
+  - **Authorization helper** lets a lender who cancels an offer be a key or a script.
 - [Aiken](https://aiken-lang.org) v1.1.24 for the validators (Plutus V3)
 - [MeshJS](https://meshjs.dev) 2.0.1 for transaction building
 - [Yaci DevKit](https://devkit.yaci.xyz) for the local devnet
@@ -77,18 +74,23 @@ Coredano
 ```
 coredano/
 ├── Justfile        # Task orchestration
-├── on-chain/       # Aiken validators and their tests
-├── off-chain/      # MeshJS transaction builders (TypeScript)
+├── on-chain/       # Aiken validators (yieldloan, settings) and their tests
+├── off-chain/      # SDK: codecs and MeshJS transaction builders, deploy scripts (TypeScript)
+├── backend/        # Position indexer and API
+├── frontend/       # Web app (Vite, React)
+├── demo/           # Devnet demo and its end-to-end test
 ├── devnet/         # Yaci DevKit local devnet and integration test
 ├── blueprint/      # CIP-57 Plutus blueprint, written by the on-chain build
+├── deployments/    # One file per network with the deployed addresses
 ├── spec/           # Protocol specification in plain Markdown
+├── docs/           # Build plan and interface notes
 ├── AGENTS.md       # Scaffold guidance for coding agents (CLAUDE.md imports it)
 └── README.md
 ```
 
 ## Run it locally
 
-From a fresh clone to a running demo. An agent can follow this as written.
+From a fresh clone to a running demo.
 
 **1. Tools** (macOS shown; versions we run)
 
@@ -122,9 +124,17 @@ just e2e         # optional: Playwright end-to-end run against the demo
 just demo-down   # stop what the demo started; `just demo fresh` starts from a clean chain
 ```
 
-What to click, and how to switch to preprod: [`DEMO.md`](DEMO.md). Ports used: 8080, 10000 (devnet), 8787, 5173.
+What to click: [`DEMO.md`](DEMO.md). Ports used: 8080, 10000 (devnet), 8787, 5173.
 
-**4. Work on one part**
+**4. Run the frontend on preprod**
+
+```bash
+just frontend    # backend on http://localhost:8787, frontend on http://localhost:5173
+```
+
+It reads the root `.env`, which `just build` creates from [`.env.example`](.env.example). Set `BLOCKFROST_PROJECT_ID` there to your own Blockfrost preprod project id, and connect a CIP-30 wallet (Eternl, Lace) that is on preprod. The backend sends the key to Blockfrost, so it never reaches the browser.
+
+**5. Work on one part**
 
 Each component has its own `AGENTS.md` with its commands. Read the root [`AGENTS.md`](AGENTS.md) first.
 
@@ -139,6 +149,7 @@ Each component has its own `AGENTS.md` with its commands. Read the root [`AGENTS
 
 ## Configuration
 
-- **Network.** `CARDANO_NETWORK` in `.env` selects the network for every component. `just build` and `just test` create `.env` from [`.env.example`](.env.example) on first run, set to `preprod`. It holds no secrets, and it is ignored by git because a running devnet rewrites it.
-- **Secrets.** Copy [`off-chain/.env.example`](off-chain/.env.example) to `off-chain/.env.local` and fill in `DEMETER_API_KEY` (a [Demeter](https://demeter.run) key for preprod) and `MNEMONIC` (a throwaway test wallet). `.env.local` is ignored by git.
-- **Local devnet.** While a local devnet is running, its connection details are written to `.env` and the off-chain code uses it instead of Demeter. No API key is needed in that mode.
+- **Network.** `CARDANO_NETWORK` in the root `.env` selects the network for every component. `just build`, `just test` and `just frontend` create `.env` from [`.env.example`](.env.example) on first run, set to `preprod`. It is ignored by git because a running devnet rewrites it.
+- **Provider key.** On preprod, set `BLOCKFROST_PROJECT_ID` in the root `.env`. Leave `INDEXER_URL` blank to use Blockfrost, or point it at another Blockfrost-compatible API.
+- **Deployer key.** Only deploying needs one. `just -f off-chain/Justfile keygen` writes `DEPLOYER_MNEMONIC` to `off-chain/.env`, which is ignored by git. Use a throwaway wallet. See [`off-chain/.env.example`](off-chain/.env.example).
+- **Local devnet.** `just demo` points `.env` at a local devnet. No key is needed in that mode.

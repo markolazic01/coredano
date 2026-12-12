@@ -79,6 +79,12 @@ check:
     fi
     echo "✓ check passed"
 
+# --- Frontend ---
+# Start the app against the network in .env (preprod on a fresh clone): the
+# backend on 8787 and the frontend on 5173. Needs BLOCKFROST_PROJECT_ID in .env.
+frontend: _env
+    @sh scripts/frontend.sh
+
 # --- Demo (DEMO.md) ---
 # Start the devnet demo (deploy, wallets, offers, backend, frontend); prints the URL.
 # Reuses a healthy running devnet; `just demo fresh` restarts the one it started.
