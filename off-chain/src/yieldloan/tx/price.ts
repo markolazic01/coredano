@@ -27,6 +27,7 @@ import {
   build,
   checkCollateral,
   DECLARED_BUDGET,
+  minLovelace,
   validityPart,
   type BuiltTx,
   type WalletInput,
@@ -79,13 +80,28 @@ function spendPrice(ctx: Ctx, utxo: UTxO, data: (tx: RedeemerContext) => Data): 
   });
 }
 
-const priceOutput = (utxo: UTxO, datum: ReturnType<typeof encodeSettingsDatum>): TxPart =>
-  output({
+/**
+ * The continuing record: same address, its value topped up to the min-ADA of the new datum (a
+ * proposal carries two records and a time, so it needs more than the settled record; the
+ * ContractsLibrary rule only asks for at least the input's value).
+ */
+async function priceOutput(
+  ctx: Ctx,
+  utxo: UTxO,
+  datum: ReturnType<typeof encodeSettingsDatum>,
+): Promise<TxPart> {
+  const value: Record<string, bigint> = {};
+  for (const a of utxo.output.amount) value[a.unit] = (value[a.unit] ?? 0n) + BigInt(a.quantity);
+  const params = {
     address: utxo.output.address,
-    value: utxo.output.amount,
-    datum: { type: "inline", data: builderData(datum) },
+    value,
+    datum: { type: "inline" as const, data: builderData(datum) },
     label: PRICE_OUTPUT,
-  });
+  };
+  const needed = await minLovelace(ctx, params);
+  if ((value.lovelace ?? 0n) < needed) value.lovelace = needed;
+  return output(params);
+}
 
 /**
  * Propose (SM-PR02): keep `current`, set `next = record` and `next_apply` to the range's end plus
@@ -126,7 +142,7 @@ export async function buildProposePrice(
     w,
     [
       spendPrice(ctx, utxo, (tx) => proposeRedeemer(tx.output(PRICE_OUTPUT))),
-      priceOutput(utxo, datum),
+      await priceOutput(ctx, utxo, datum),
       ...adminParts(ctx, w.signers),
       ...validityPart(range),
     ],
@@ -156,7 +172,7 @@ export async function buildApplyPrice(
     w,
     [
       spendPrice(ctx, utxo, (tx) => applyRedeemer(tx.output(PRICE_OUTPUT))),
-      priceOutput(utxo, encodeSettingsDatum(encodePriceRecord(next))),
+      await priceOutput(ctx, utxo, encodeSettingsDatum(encodePriceRecord(next))),
       ...adminParts(ctx, w.signers),
       ...validityPart(range),
     ],

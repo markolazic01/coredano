@@ -35,6 +35,7 @@ import {
   withDatum,
   withMint,
   withValue,
+  viewOf,
   type TxView,
 } from "./test/view.js";
 import { buildApplyPrice, buildProposePrice } from "./tx/price.js";
@@ -1166,7 +1167,7 @@ describe("SM-PR price record", () => {
       record: { num: 450_000n, den: 1n, asOf: s.now - 1_000 },
       signers: [keys.admin],
     });
-    const view = (await import("./test/view.js")).viewOf(tx);
+    const view = viewOf(tx);
     expect(view.withdrawals).toEqual({ [deployment.admin.rewardAddress]: 0n });
     expect(view.signers).toEqual([keys.admin]);
   });
@@ -1194,6 +1195,22 @@ describe("SM-PR price record", () => {
     );
     expect(early.code).toBe("too-early");
     expect(early.retryAt).toBe(s.now + 60_000);
+  });
+
+  it("SM-PR02 a record holding little ADA is topped up to the proposal's min-ADA (regression)", async () => {
+    const s = new Scenario();
+    const unit = deployment.price.policyId + deployment.price.tokenName;
+    const [real] = s.chain.utxosAt(deployment.price.address);
+    if (real === undefined) throw new Error("no price record");
+    s.chain.setPriceUtxo(withValue(real, { lovelace: 1_224_040n, [unit]: 1n }));
+    const tx = await buildProposePrice(s.ctx, {
+      ...s.wallet("keeper"),
+      record: { num: 450_000n, den: 1n, asOf: s.now - 1_000 },
+      signers: [keys.admin],
+    });
+    const out = viewOf(tx).outputs.find((u) => u.output.address === deployment.price.address);
+    expect(out === undefined ? 0n : lovelaceOf(out)).toBeGreaterThan(1_224_040n);
+    expect(out === undefined ? 0n : quantityOf(out, unit)).toBe(1n);
   });
 
   it("SM-ST03 the devnet, preview and preprod presets are admissible", () => {
