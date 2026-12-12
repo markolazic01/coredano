@@ -27,7 +27,7 @@ test("UC8 SM-X01 SM-X02 SM-X03 SM-S09: cancel an offer, get the tUSDC and the de
   expect(await chain.holds("lender", v.units.lender)).toBe(false);
 });
 
-test("UC8 EC-10: close after a repaid loan withdraws trailing rewards with the treasury share", async ({
+test("@full UC8 EC-10: close after a repaid loan withdraws trailing rewards with the treasury share", async ({
   lender,
 }) => {
   test.setTimeout(14 * MINUTE);
@@ -58,7 +58,7 @@ test("UC8 EC-10: close after a repaid loan withdraws trailing rewards with the t
   expect(after.withdrawableLovelace).toBe("0");
 });
 
-test("UC8 SM-X01 fails: an active loan cannot be closed", async ({ lender }) => {
+test("@full UC8 SM-X01 fails: an active loan cannot be closed", async ({ lender }) => {
   const chain = await chainFor("uc8");
   const loan = await chain.loan({ amountUsdc: 92, termMs: 30 * MINUTE });
   await gotoPosition(lender, loan.id);
@@ -66,7 +66,7 @@ test("UC8 SM-X01 fails: an active loan cannot be closed", async ({ lender }) => 
   expect((await rest.position(loan.id))?.actions.lender).not.toContain("close");
 });
 
-test("UC8 SM-X02 fails: only the lender token holder can close", async ({ borrower, buyer }) => {
+test("@full UC8 SM-X02 fails: only the lender token holder can close", async ({ borrower, buyer }) => {
   const chain = await chainFor("uc8");
   const id = await chain.offer({ amountUsdc: 93, termMs: 30 * MINUTE });
   for (const page of [borrower, buyer]) {

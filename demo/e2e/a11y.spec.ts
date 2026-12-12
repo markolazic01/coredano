@@ -26,7 +26,7 @@ for (const [name, path] of SCREENS) {
   });
 }
 
-test("a position page in every state has no axe violations", async ({ page }) => {
+test("@full a position page in every state has no axe violations", async ({ page }) => {
   const all = await rest.positions();
   const byState = new Map<string, string>();
   for (const v of all)

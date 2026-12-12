@@ -43,7 +43,7 @@ test("UC7 NP-06 SM-D01 SM-D02 SM-D04: after grace the lender claims; the borrowe
   await expect(card(lender, loan.id)).toContainText(COPY.defaulted);
 });
 
-test("UC7 SM-D03: with 'send repayments to', anyone may claim and the ADA goes there", async ({
+test("@full UC7 SM-D03: with 'send repayments to', anyone may claim and the ADA goes there", async ({
   buyer,
 }) => {
   test.setTimeout(8 * MINUTE);
@@ -60,7 +60,7 @@ test("UC7 SM-D03: with 'send repayments to', anyone may claim and the ADA goes t
   );
 });
 
-test("UC7 SM-D02 fails: without proceeds_to a stranger cannot claim", async ({ buyer }) => {
+test("@full UC7 SM-D02 fails: without proceeds_to a stranger cannot claim", async ({ buyer }) => {
   test.setTimeout(8 * MINUTE);
   const chain = await chainFor("uc7");
   const loan = await chain.loan({ amountUsdc: 82, termMs: 2 * MINUTE });

@@ -140,7 +140,7 @@ test("UC1 fails: more tUSDC than the wallet holds is refused before signing", as
   await confirmSheetFails(lender, ACTIONS.post, ERRORS.notEnough);
 });
 
-test("UC1 SM-C03 fails: an amount under the minimum principal is outside the allowed range", async ({
+test("@full UC1 SM-C03 fails: an amount under the minimum principal is outside the allowed range", async ({
   lender,
 }) => {
   const form = await fillLend(lender, {
