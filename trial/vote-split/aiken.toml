@@ -1,0 +1,13 @@
+name = "coredano/vote-split-trial"
+version = "0.0.0"
+compiler = "v1.1.24"
+plutus = "v3"
+license = "Apache-2.0"
+description = "Trial: a stake script that splits pool, vote and reward control"
+
+[[dependencies]]
+name = "aiken-lang/stdlib"
+version = "v4.0.0"
+source = "github"
+
+[config]

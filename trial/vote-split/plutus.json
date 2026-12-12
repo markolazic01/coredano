@@ -1,0 +1,387 @@
+{
+  "preamble": {
+    "title": "coredano/vote-split-trial",
+    "description": "Trial: a stake script that splits pool, vote and reward control",
+    "version": "0.0.0",
+    "plutusVersion": "v3",
+    "compiler": {
+      "name": "Aiken",
+      "version": "v1.1.24+unknown"
+    },
+    "license": "Apache-2.0"
+  },
+  "validators": [
+    {
+      "title": "vote_split.vote_split.publish",
+      "redeemer": {
+        "title": "_redeemer",
+        "schema": {
+          "$ref": "#/definitions/Data"
+        }
+      },
+      "parameters": [
+        {
+          "title": "lender",
+          "schema": {
+            "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+          }
+        },
+        {
+          "title": "borrower",
+          "schema": {
+            "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+          }
+        },
+        {
+          "title": "treasury",
+          "schema": {
+            "$ref": "#/definitions/cardano~1address~1Address"
+          }
+        }
+      ],
+      "compiledCode": "59036a01010022229800aba2aba1aba0aab9faab9eaab9dab9a9bae0049bae00348888888896600330013005375401523009300a300a300a300a300a300a300a300a001911919800800801912cc00400629422b30013371e6eb8c03000400e2946266004004601a002803900a4dc3a4000911119194c004c028dd5000cc03801a601c0049112cc004cdc3a400c0071323322332259800acc0066002600660246ea8c05800a9429450114528c4cc030dd6180698099baa0070104045159800cc004c00cc048dd5180b180b801528528a0228a518998061bac300d3013375400e01e808a2941011192cc004c028006297ae10103d87a80008103d87980004566002600400314bd708103d87a80008103d8798000456600266e1d20040018992cc004c02c006297ae1103d87a80008103d87980004566002600600314bd708103d87980008103d87a8000452f5c2103d87a80008103d87a80002022404460226ea8c054c058c048dd5001c56600266e1d20060018992cc004c02c006297ae1103d87a80008103d87980004566002600600314bd708103d87a80008103d87a8000452f5c2103d87a80008103d87a80002022404460226ea8c054c058c048dd5001c59010202040408080c040dd50011bad301400330123013001370e900118071baa0048acc004cdc3a400800713259800998041bac3009300f375400601913371266e0ccdc02402464b30013008300f37540031375a602660206ea80062c8070c8cc004004dd59809980a180a180a180a180a180a18081baa0042259800800c530103d87a80008992cc004cdd78021808800c4cdd2a400066028602400297ae0899801801980b001202030140014048900a194c0040066eb0c04cc050c050c040dd5002520004004444b30010028800c660020073016002992cc004cdd7980b18099baa001019899b80002323322330020020012259800800c00e26464b300133722911000018acc004cdc7a4410000189bad3018002802a02c899802002180e001a02c375c602c002603200280b8c8c8cc004004dd5980c980d180b1baa0042259800800c00e26464b300133722911000018acc004cdc7a4410000189bab3019002802a02e899802002180e801a02e375c602e002603400280c052f5bded8c02900044009011180a8012006404d14a08068c044c038dd500245900c2018180698070009806802229344d95900301",
+      "hash": "1e4c612243c324a55249f93cc264849099af45aefda72172cebe2bcf"
+    },
+    {
+      "title": "vote_split.vote_split.withdraw",
+      "redeemer": {
+        "title": "_redeemer",
+        "schema": {
+          "$ref": "#/definitions/Data"
+        }
+      },
+      "parameters": [
+        {
+          "title": "lender",
+          "schema": {
+            "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+          }
+        },
+        {
+          "title": "borrower",
+          "schema": {
+            "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+          }
+        },
+        {
+          "title": "treasury",
+          "schema": {
+            "$ref": "#/definitions/cardano~1address~1Address"
+          }
+        }
+      ],
+      "compiledCode": "59036a01010022229800aba2aba1aba0aab9faab9eaab9dab9a9bae0049bae00348888888896600330013005375401523009300a300a300a300a300a300a300a300a001911919800800801912cc00400629422b30013371e6eb8c03000400e2946266004004601a002803900a4dc3a4000911119194c004c028dd5000cc03801a601c0049112cc004cdc3a400c0071323322332259800acc0066002600660246ea8c05800a9429450114528c4cc030dd6180698099baa0070104045159800cc004c00cc048dd5180b180b801528528a0228a518998061bac300d3013375400e01e808a2941011192cc004c028006297ae10103d87a80008103d87980004566002600400314bd708103d87a80008103d8798000456600266e1d20040018992cc004c02c006297ae1103d87a80008103d87980004566002600600314bd708103d87980008103d87a8000452f5c2103d87a80008103d87a80002022404460226ea8c054c058c048dd5001c56600266e1d20060018992cc004c02c006297ae1103d87a80008103d87980004566002600600314bd708103d87a80008103d87a8000452f5c2103d87a80008103d87a80002022404460226ea8c054c058c048dd5001c59010202040408080c040dd50011bad301400330123013001370e900118071baa0048acc004cdc3a400800713259800998041bac3009300f375400601913371266e0ccdc02402464b30013008300f37540031375a602660206ea80062c8070c8cc004004dd59809980a180a180a180a180a180a18081baa0042259800800c530103d87a80008992cc004cdd78021808800c4cdd2a400066028602400297ae0899801801980b001202030140014048900a194c0040066eb0c04cc050c050c040dd5002520004004444b30010028800c660020073016002992cc004cdd7980b18099baa001019899b80002323322330020020012259800800c00e26464b300133722911000018acc004cdc7a4410000189bad3018002802a02c899802002180e001a02c375c602c002603200280b8c8c8cc004004dd5980c980d180b1baa0042259800800c00e26464b300133722911000018acc004cdc7a4410000189bab3019002802a02e899802002180e801a02e375c602e002603400280c052f5bded8c02900044009011180a8012006404d14a08068c044c038dd500245900c2018180698070009806802229344d95900301",
+      "hash": "1e4c612243c324a55249f93cc264849099af45aefda72172cebe2bcf"
+    },
+    {
+      "title": "vote_split.vote_split.else",
+      "redeemer": {
+        "schema": {}
+      },
+      "parameters": [
+        {
+          "title": "lender",
+          "schema": {
+            "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+          }
+        },
+        {
+          "title": "borrower",
+          "schema": {
+            "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+          }
+        },
+        {
+          "title": "treasury",
+          "schema": {
+            "$ref": "#/definitions/cardano~1address~1Address"
+          }
+        }
+      ],
+      "compiledCode": "59036a01010022229800aba2aba1aba0aab9faab9eaab9dab9a9bae0049bae00348888888896600330013005375401523009300a300a300a300a300a300a300a300a001911919800800801912cc00400629422b30013371e6eb8c03000400e2946266004004601a002803900a4dc3a4000911119194c004c028dd5000cc03801a601c0049112cc004cdc3a400c0071323322332259800acc0066002600660246ea8c05800a9429450114528c4cc030dd6180698099baa0070104045159800cc004c00cc048dd5180b180b801528528a0228a518998061bac300d3013375400e01e808a2941011192cc004c028006297ae10103d87a80008103d87980004566002600400314bd708103d87a80008103d8798000456600266e1d20040018992cc004c02c006297ae1103d87a80008103d87980004566002600600314bd708103d87980008103d87a8000452f5c2103d87a80008103d87a80002022404460226ea8c054c058c048dd5001c56600266e1d20060018992cc004c02c006297ae1103d87a80008103d87980004566002600600314bd708103d87a80008103d87a8000452f5c2103d87a80008103d87a80002022404460226ea8c054c058c048dd5001c59010202040408080c040dd50011bad301400330123013001370e900118071baa0048acc004cdc3a400800713259800998041bac3009300f375400601913371266e0ccdc02402464b30013008300f37540031375a602660206ea80062c8070c8cc004004dd59809980a180a180a180a180a180a18081baa0042259800800c530103d87a80008992cc004cdd78021808800c4cdd2a400066028602400297ae0899801801980b001202030140014048900a194c0040066eb0c04cc050c050c040dd5002520004004444b30010028800c660020073016002992cc004cdd7980b18099baa001019899b80002323322330020020012259800800c00e26464b300133722911000018acc004cdc7a4410000189bad3018002802a02c899802002180e001a02c375c602c002603200280b8c8c8cc004004dd5980c980d180b1baa0042259800800c00e26464b300133722911000018acc004cdc7a4410000189bab3019002802a02e899802002180e801a02e375c602e002603400280c052f5bded8c02900044009011180a8012006404d14a08068c044c038dd500245900c2018180698070009806802229344d95900301",
+      "hash": "1e4c612243c324a55249f93cc264849099af45aefda72172cebe2bcf"
+    },
+    {
+      "title": "vote_split.vote_split_token.publish",
+      "redeemer": {
+        "title": "_redeemer",
+        "schema": {
+          "$ref": "#/definitions/Data"
+        }
+      },
+      "parameters": [
+        {
+          "title": "pool_policy",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1PolicyId"
+          }
+        },
+        {
+          "title": "pool_name",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1AssetName"
+          }
+        },
+        {
+          "title": "vote_policy",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1PolicyId"
+          }
+        },
+        {
+          "title": "vote_name",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1AssetName"
+          }
+        },
+        {
+          "title": "treasury",
+          "schema": {
+            "$ref": "#/definitions/cardano~1address~1Address"
+          }
+        }
+      ],
+      "compiledCode": "59037b0101002222229800aba2aba1aba0aab9faab9eaab9dab9a9bae0069bae0059bae0049bae00348888888888966003300130073754019222323322330020020012259800800c00e26464b30013372200c00315980099b8f00600189bad300f002802a01a8998020021809801a01a375c601a00260200028070c8c8cc0040040188966002003003899192cc004cdc8804000c56600266e3c02000626eacc04000a00a807226600800860280068070dd718070009808800a01e14bd6f7b6300a40012300b300c0019b874800122223232980098061baa00191119198008009bac30143011375400844b30010018a508acc004cdc42400130013756601260246ea8c024c048dd5180a800c01200680522946266004004602c00280810134c04001a602000491112cc004cdc3a400c0091323322332259800acc00660026006602a6ea8c06400a9429450144528c6600200f01380920104051159800cc004c00cc054dd5180c980d001528528a0288a518cc00401e023010402080a22941014192cc004c02c006297ae10103d87a80008103d87980004566002600400314bd708103d87a80008103d8798000456600266e1d20040018992cc004c030006297ae1103d87a80008103d87980004566002600600314bd708103d87980008103d87a8000452f5c2103d87a80008103d87a80002028405060286ea8c060c064c054dd5001c56600266e1d20060018992cc004c030006297ae1103d87a80008103d87980004566002600600314bd708103d87a80008103d87a8000452f5c2103d87a80008103d87a80002028405060286ea8c060c064c054dd5001c590132026404c8098c04cdd50011bad301700330153016001370e900118089baa0058acc004cdc3a400800913259800cc00400e01f00e401113371266e0ccdc02402464b30013009301237540031375a602c60266ea80062c8088c8cc004004dd5980b180b980b980b980b980b980b98099baa0042259800800c5300103d87a80008992cc004cdd7802180a000c4cdd2a40006602e602a00297ae0899801801980c801202630170014054900a194c0040066eb0c058c05cc05cc04cdd5002520004004444b30010028800c660020073019002992cc004cdd7980c980b1baa00101c899b8000298009bab300d30163754003488100a44100403910024050603000480190164528202030143011375400b16403c8078601e6020002601e0088a4d13656401401",
+      "hash": "1ae71b92ea6c7e4da14556f038633c8f34b63b307c8b62f03cc9d2e5"
+    },
+    {
+      "title": "vote_split.vote_split_token.withdraw",
+      "redeemer": {
+        "title": "_redeemer",
+        "schema": {
+          "$ref": "#/definitions/Data"
+        }
+      },
+      "parameters": [
+        {
+          "title": "pool_policy",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1PolicyId"
+          }
+        },
+        {
+          "title": "pool_name",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1AssetName"
+          }
+        },
+        {
+          "title": "vote_policy",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1PolicyId"
+          }
+        },
+        {
+          "title": "vote_name",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1AssetName"
+          }
+        },
+        {
+          "title": "treasury",
+          "schema": {
+            "$ref": "#/definitions/cardano~1address~1Address"
+          }
+        }
+      ],
+      "compiledCode": "59037b0101002222229800aba2aba1aba0aab9faab9eaab9dab9a9bae0069bae0059bae0049bae00348888888888966003300130073754019222323322330020020012259800800c00e26464b30013372200c00315980099b8f00600189bad300f002802a01a8998020021809801a01a375c601a00260200028070c8c8cc0040040188966002003003899192cc004cdc8804000c56600266e3c02000626eacc04000a00a807226600800860280068070dd718070009808800a01e14bd6f7b6300a40012300b300c0019b874800122223232980098061baa00191119198008009bac30143011375400844b30010018a508acc004cdc42400130013756601260246ea8c024c048dd5180a800c01200680522946266004004602c00280810134c04001a602000491112cc004cdc3a400c0091323322332259800acc00660026006602a6ea8c06400a9429450144528c6600200f01380920104051159800cc004c00cc054dd5180c980d001528528a0288a518cc00401e023010402080a22941014192cc004c02c006297ae10103d87a80008103d87980004566002600400314bd708103d87a80008103d8798000456600266e1d20040018992cc004c030006297ae1103d87a80008103d87980004566002600600314bd708103d87980008103d87a8000452f5c2103d87a80008103d87a80002028405060286ea8c060c064c054dd5001c56600266e1d20060018992cc004c030006297ae1103d87a80008103d87980004566002600600314bd708103d87a80008103d87a8000452f5c2103d87a80008103d87a80002028405060286ea8c060c064c054dd5001c590132026404c8098c04cdd50011bad301700330153016001370e900118089baa0058acc004cdc3a400800913259800cc00400e01f00e401113371266e0ccdc02402464b30013009301237540031375a602c60266ea80062c8088c8cc004004dd5980b180b980b980b980b980b980b98099baa0042259800800c5300103d87a80008992cc004cdd7802180a000c4cdd2a40006602e602a00297ae0899801801980c801202630170014054900a194c0040066eb0c058c05cc05cc04cdd5002520004004444b30010028800c660020073019002992cc004cdd7980c980b1baa00101c899b8000298009bab300d30163754003488100a44100403910024050603000480190164528202030143011375400b16403c8078601e6020002601e0088a4d13656401401",
+      "hash": "1ae71b92ea6c7e4da14556f038633c8f34b63b307c8b62f03cc9d2e5"
+    },
+    {
+      "title": "vote_split.vote_split_token.else",
+      "redeemer": {
+        "schema": {}
+      },
+      "parameters": [
+        {
+          "title": "pool_policy",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1PolicyId"
+          }
+        },
+        {
+          "title": "pool_name",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1AssetName"
+          }
+        },
+        {
+          "title": "vote_policy",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1PolicyId"
+          }
+        },
+        {
+          "title": "vote_name",
+          "schema": {
+            "$ref": "#/definitions/cardano~1assets~1AssetName"
+          }
+        },
+        {
+          "title": "treasury",
+          "schema": {
+            "$ref": "#/definitions/cardano~1address~1Address"
+          }
+        }
+      ],
+      "compiledCode": "59037b0101002222229800aba2aba1aba0aab9faab9eaab9dab9a9bae0069bae0059bae0049bae00348888888888966003300130073754019222323322330020020012259800800c00e26464b30013372200c00315980099b8f00600189bad300f002802a01a8998020021809801a01a375c601a00260200028070c8c8cc0040040188966002003003899192cc004cdc8804000c56600266e3c02000626eacc04000a00a807226600800860280068070dd718070009808800a01e14bd6f7b6300a40012300b300c0019b874800122223232980098061baa00191119198008009bac30143011375400844b30010018a508acc004cdc42400130013756601260246ea8c024c048dd5180a800c01200680522946266004004602c00280810134c04001a602000491112cc004cdc3a400c0091323322332259800acc00660026006602a6ea8c06400a9429450144528c6600200f01380920104051159800cc004c00cc054dd5180c980d001528528a0288a518cc00401e023010402080a22941014192cc004c02c006297ae10103d87a80008103d87980004566002600400314bd708103d87a80008103d8798000456600266e1d20040018992cc004c030006297ae1103d87a80008103d87980004566002600600314bd708103d87980008103d87a8000452f5c2103d87a80008103d87a80002028405060286ea8c060c064c054dd5001c56600266e1d20060018992cc004c030006297ae1103d87a80008103d87980004566002600600314bd708103d87a80008103d87a8000452f5c2103d87a80008103d87a80002028405060286ea8c060c064c054dd5001c590132026404c8098c04cdd50011bad301700330153016001370e900118089baa0058acc004cdc3a400800913259800cc00400e01f00e401113371266e0ccdc02402464b30013009301237540031375a602c60266ea80062c8088c8cc004004dd5980b180b980b980b980b980b980b98099baa0042259800800c5300103d87a80008992cc004cdd7802180a000c4cdd2a40006602e602a00297ae0899801801980c801202630170014054900a194c0040066eb0c058c05cc05cc04cdd5002520004004444b30010028800c660020073019002992cc004cdd7980c980b1baa00101c899b8000298009bab300d30163754003488100a44100403910024050603000480190164528202030143011375400b16403c8078601e6020002601e0088a4d13656401401",
+      "hash": "1ae71b92ea6c7e4da14556f038633c8f34b63b307c8b62f03cc9d2e5"
+    }
+  ],
+  "definitions": {
+    "Data": {
+      "title": "Data",
+      "description": "Any Plutus data."
+    },
+    "Int": {
+      "dataType": "integer"
+    },
+    "Option<cardano/address/StakeCredential>": {
+      "title": "Option",
+      "anyOf": [
+        {
+          "title": "Some",
+          "description": "An optional value.",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/cardano~1address~1StakeCredential"
+            }
+          ]
+        },
+        {
+          "title": "None",
+          "description": "Nothing.",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": []
+        }
+      ]
+    },
+    "aiken/crypto/ScriptHash": {
+      "title": "ScriptHash",
+      "dataType": "bytes"
+    },
+    "aiken/crypto/VerificationKeyHash": {
+      "title": "VerificationKeyHash",
+      "dataType": "bytes"
+    },
+    "cardano/address/Address": {
+      "title": "Address",
+      "description": "A Cardano `Address` typically holding one or two credential references.\n\n Note that legacy bootstrap addresses (a.k.a. 'Byron addresses') are\n completely excluded from Plutus contexts. Thus, from an on-chain\n perspective only exists addresses of type 00, 01, ..., 07 as detailed\n in [CIP-0019 :: Shelley Addresses](https://github.com/cardano-foundation/CIPs/tree/master/CIP-0019/#shelley-addresses).",
+      "anyOf": [
+        {
+          "title": "Address",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "payment_credential",
+              "$ref": "#/definitions/cardano~1address~1PaymentCredential"
+            },
+            {
+              "title": "stake_credential",
+              "$ref": "#/definitions/Option<cardano~1address~1StakeCredential>"
+            }
+          ]
+        }
+      ]
+    },
+    "cardano/address/Credential": {
+      "title": "Credential",
+      "description": "A general structure for representing an on-chain `Credential`.\n\n Credentials are always one of two kinds: a direct public/private key\n pair, or a script (native or Plutus).",
+      "anyOf": [
+        {
+          "title": "VerificationKey",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            }
+          ]
+        },
+        {
+          "title": "Script",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": [
+            {
+              "$ref": "#/definitions/aiken~1crypto~1ScriptHash"
+            }
+          ]
+        }
+      ]
+    },
+    "cardano/address/PaymentCredential": {
+      "title": "PaymentCredential",
+      "description": "A general structure for representing an on-chain `Credential`.\n\n Credentials are always one of two kinds: a direct public/private key\n pair, or a script (native or Plutus).",
+      "anyOf": [
+        {
+          "title": "VerificationKey",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            }
+          ]
+        },
+        {
+          "title": "Script",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": [
+            {
+              "$ref": "#/definitions/aiken~1crypto~1ScriptHash"
+            }
+          ]
+        }
+      ]
+    },
+    "cardano/address/StakeCredential": {
+      "title": "StakeCredential",
+      "description": "Represent a type of object that can be represented either inline (by hash)\n or via a reference (i.e. a pointer to an on-chain location).\n\n This is mainly use for capturing pointers to a stake credential\n registration certificate in the case of so-called pointer addresses.",
+      "anyOf": [
+        {
+          "title": "Inline",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/cardano~1address~1Credential"
+            }
+          ]
+        },
+        {
+          "title": "Pointer",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": [
+            {
+              "title": "slot_number",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "transaction_index",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "certificate_index",
+              "$ref": "#/definitions/Int"
+            }
+          ]
+        }
+      ]
+    },
+    "cardano/assets/AssetName": {
+      "title": "AssetName",
+      "dataType": "bytes"
+    },
+    "cardano/assets/PolicyId": {
+      "title": "PolicyId",
+      "dataType": "bytes"
+    }
+  }
+}
