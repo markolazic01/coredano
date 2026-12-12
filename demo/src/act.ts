@@ -62,7 +62,7 @@ export async function performStep(
   step: StepKind,
   actorLabel: string,
   view: PositionView | null,
-  opts: { drep?: DRep | null } = {},
+  opts: { drep?: DRep | null; expiresAt?: number } = {},
 ): Promise<{ txHash: string; positionId: string }> {
   const actor = actorOf(d, actorLabel);
   const ctx = ctxOf(d);
@@ -74,7 +74,7 @@ export async function performStep(
         d.sdk.buildCreate(ctx, {
           ...w,
           terms: loanTerms(s, d.deployment.principal, Date.now(), addressOf(d)),
-          expiresAt: Date.now() + OFFER_LIFETIME_MS,
+          expiresAt: opts.expiresAt ?? Date.now() + OFFER_LIFETIME_MS,
           pool: d.pool,
         }),
       );
