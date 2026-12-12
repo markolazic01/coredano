@@ -8,6 +8,8 @@ import {
   deploymentPath,
   fundOnDevnet,
   isRegistered,
+  knownRegistered,
+  withRegistration,
   type Deployer,
 } from "./deploy.js";
 import { ROOT_DIR } from "./env.js";
@@ -94,6 +96,51 @@ describe("isRegistered", () => {
     expect(await isRegistered(inactive as never, "stake_test1x")).toBe(false);
     const unknown = { fetchAccountInfo: vi.fn(() => Promise.reject(new Error("404"))) };
     expect(await isRegistered(unknown as never, "stake_test1x")).toBe(false);
+  });
+});
+
+// Yaci Store answers every stake address and MeshJS reports it active: a fresh devnet deploy
+// skipped the admin registration and its first withdrawal failed (ConwayWithdrawalsMissingAccounts).
+describe("knownRegistered", () => {
+  const active = { fetchAccountInfo: vi.fn(() => Promise.resolve({ active: true })) };
+  it("passes: off the devnet, the provider's answer stands", async () => {
+    const env = { network: "preprod" } as never;
+    expect(await knownRegistered({ env, provider: active as never }, "stake_test1x")).toBe(true);
+  });
+
+  it("regression: on the devnet an account the provider calls active is not taken as registered", async () => {
+    const env = { network: "devnet" } as never;
+    expect(await knownRegistered({ env, provider: active as never }, "stake_test1x")).toBe(false);
+  });
+});
+
+describe("withRegistration", () => {
+  const refusedRegistered = new Error("the ledger refused the transaction", {
+    cause: { message: "ConwayDelegFailure (StakeKeyRegisteredDELEG (ScriptHashObj ...))" },
+  });
+
+  it("passes: registers when the account is not known to be registered", async () => {
+    const attempt = vi.fn((register: boolean) => Promise.resolve(register));
+    expect(await withRegistration(false, attempt)).toBe(true);
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes: a node refusal saying it is registered after all rebuilds once without the certificate", async () => {
+    const attempt = vi.fn((register: boolean) =>
+      register ? Promise.reject(refusedRegistered) : Promise.resolve("no cert"),
+    );
+    expect(await withRegistration(false, attempt)).toBe("no cert");
+    expect(attempt.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("fails: any other refusal, or a refusal when it was already known registered, is thrown as is", async () => {
+    const other = new Error("refused", { cause: { message: "ValueNotConservedUTxO" } });
+    const failing = vi.fn(() => Promise.reject(other));
+    await expect(withRegistration(false, failing)).rejects.toBe(other);
+    expect(failing).toHaveBeenCalledTimes(1);
+    const known = vi.fn(() => Promise.reject(refusedRegistered));
+    await expect(withRegistration(true, known)).rejects.toBe(refusedRegistered);
+    expect(known.mock.calls).toEqual([[false]]);
   });
 });
 

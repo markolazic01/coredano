@@ -221,6 +221,63 @@ export async function isRegistered(
   }
 }
 
+/**
+ * Runs `attempt` with the registration certificate unless the account is known to be registered.
+ * When the node refuses it because the account is registered after all (a redeploy with the same
+ * admin on a devnet, whose provider can't tell), it runs once more without the certificate. A
+ * refused transaction never landed, so building another one is safe.
+ */
+export async function withRegistration<T>(
+  registered: boolean,
+  attempt: (register: boolean) => Promise<T>,
+): Promise<T> {
+  try {
+    return await attempt(!registered);
+  } catch (error) {
+    if (registered || !describeError(error).includes("StakeKeyRegistered")) throw error;
+    return attempt(false);
+  }
+}
+
+/**
+ * Whether an account is registered, as far as the provider can tell. Yaci Store (the devnet)
+ * answers every stake address, registered or not, and MeshJS then reports it active, so on a
+ * devnet the answer is always "no" and `withRegistration` handles an account that is.
+ */
+export async function knownRegistered(
+  deployer: Pick<Deployer, "env" | "provider">,
+  rewardAddress: string,
+): Promise<boolean> {
+  if (deployer.env.network === "devnet") return false;
+  return isRegistered(deployer.provider, rewardAddress);
+}
+
+/**
+ * An error and its causes, one per line: MeshJS puts the node's reason for a refused transaction
+ * in `cause` (and in `details`), so printing the message alone hides why a deploy failed.
+ */
+export function describeError(error: unknown): string {
+  const lines: string[] = [];
+  let at: unknown = error;
+  for (let depth = 0; at !== undefined && at !== null && depth < 5; depth++) {
+    if (at instanceof Error) {
+      const details = (at as Error & { details?: unknown }).details;
+      const extra =
+        details !== undefined && details !== null && Object.keys(details).length > 0
+          ? ` ${JSON.stringify(details, (_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v))}`
+          : "";
+      lines.push(`${depth === 0 ? "" : "caused by: "}${at.message}${extra}`);
+      at = at.cause;
+    } else {
+      lines.push(
+        `${depth === 0 ? "" : "caused by: "}${typeof at === "string" ? at : JSON.stringify(at)}`,
+      );
+      at = undefined;
+    }
+  }
+  return lines.join("\n");
+}
+
 /** Step 1: the M-of-N admin, registered (its `publish` accepts registration) and published. */
 async function deployAdmin(
   deployer: Deployer,
@@ -235,22 +292,25 @@ async function deployAdmin(
   const rewardAddress = rewardAddressOf(hash);
   const holder = deployer.builder.scriptAddress(referenceHolder(deployer.keyHash));
   // The admin's hash depends only on its members and threshold: a redeploy reuses it.
-  const registered = await isRegistered(deployer.provider, rewardAddress);
-  const built = await deployer.builder.build(
-    [
-      ...(registered
-        ? []
-        : [
-            certificate.stakeRegistration({
-              stake: rewardAddress,
-              witness: { plutus: plutus(cbor), redeemer: { data: builderData(UNIT_REDEEMER) } },
-            }),
-          ]),
-      output({ address: holder, value: {}, scriptRef: plutus(cbor), label: "reference" }),
-    ],
-    { payer: deployer.wallet },
-  );
-  await submit(deployer, built);
+  const registered = await knownRegistered(deployer, rewardAddress);
+  const built = await withRegistration(registered, async (register) => {
+    const tx = await deployer.builder.build(
+      [
+        ...(register
+          ? [
+              certificate.stakeRegistration({
+                stake: rewardAddress,
+                witness: { plutus: plutus(cbor), redeemer: { data: builderData(UNIT_REDEEMER) } },
+              }),
+            ]
+          : []),
+        output({ address: holder, value: {}, scriptRef: plutus(cbor), label: "reference" }),
+      ],
+      { payer: deployer.wallet },
+    );
+    await submit(deployer, tx);
+    return tx;
+  });
   return {
     hash,
     cbor,
