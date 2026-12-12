@@ -96,7 +96,7 @@ function assertMatches(m: Model, status: IndexerStatus, now: number): void {
   expect(r.state).toBe(expectedState(m, now));
   expect(r.reason).toBe(m.reason);
   expect(r.lastError).toBe(m.lastError);
-  expect(r.lastSyncAt).toBe(m.lastSyncAt === null ? null : new Date(m.lastSyncAt).toISOString());
+  expect(r.lastSyncAt).toBe(m.lastSyncAt);
   expect(r.lagMs).toBe(m.lastSyncAt === null ? null : Math.max(0, now - m.lastSyncAt));
   expect(r.resets).toBe(m.resets);
   expect(status.syncing()).toBe(r.state !== "synced");
