@@ -19,31 +19,39 @@ describe("loadDeployment", () => {
     expect(loadDeployment(join(fixtures, "nope.json"))).toBeNull();
   });
 
-  it("keeps maxValidityMs, which the frontend needs to tell when an offer can still be filled", () => {
+  it("rejects a stage 1 file (no version, no loan section)", () => {
     const dir = mkdtempSync(join(tmpdir(), "yl-"));
     const path = join(dir, "devnet.json");
-    const withValidity = {
-      ...deployment,
-      params: { ...deployment.params, maxValidityMs: 600_000 },
-    };
-    writeFileSync(path, JSON.stringify(withValidity));
-    expect(loadDeployment(path)?.params.maxValidityMs).toBe(600_000);
+    const stage1: Record<string, unknown> = { ...deployment, yieldloan: deployment.loan };
+    delete stage1.version;
+    delete stage1.loan;
+    writeFileSync(path, JSON.stringify(stage1));
+    expect(() => loadDeployment(path)).toThrow(/invalid deployment/);
   });
 
-  it("rejects a non-positive maxValidityMs", () => {
+  it("rejects a non-positive maxValidityMs and a treasury share above 100%", () => {
     const dir = mkdtempSync(join(tmpdir(), "yl-"));
     const path = join(dir, "devnet.json");
-    writeFileSync(
-      path,
-      JSON.stringify({ ...deployment, params: { ...deployment.params, maxValidityMs: 0 } }),
-    );
-    expect(() => loadDeployment(path)).toThrow(/invalid deployment/);
+    for (const params of [
+      { ...deployment.params, maxValidityMs: 0 },
+      { ...deployment.params, treasuryShareBps: 10_001 },
+    ]) {
+      writeFileSync(path, JSON.stringify({ ...deployment, params }));
+      expect(() => loadDeployment(path)).toThrow(/invalid deployment/);
+    }
+  });
+
+  it("accepts preview, the third network", () => {
+    const dir = mkdtempSync(join(tmpdir(), "yl-"));
+    const path = join(dir, "preview.json");
+    writeFileSync(path, JSON.stringify({ ...deployment, network: "preview" }));
+    expect(loadDeployment(path)?.network).toBe("preview");
   });
 
   it("rejects a malformed file", () => {
     const dir = mkdtempSync(join(tmpdir(), "yl-"));
     const path = join(dir, "devnet.json");
-    writeFileSync(path, JSON.stringify({ ...deployment, yieldloan: { scriptHash: "zz" } }));
+    writeFileSync(path, JSON.stringify({ ...deployment, loan: { scriptHash: "zz" } }));
     expect(() => loadDeployment(path)).toThrow(/invalid deployment/);
   });
 });
@@ -61,6 +69,7 @@ describe("loadSdk", () => {
       decodePosition: null,
       decodeSettings: null,
       faucet: null,
+      connect: null,
     });
   });
 
@@ -71,6 +80,7 @@ describe("loadSdk", () => {
       decodePosition: null,
       decodeSettings: null,
       faucet: null,
+      connect: null,
     });
   });
 });

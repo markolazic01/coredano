@@ -1,9 +1,19 @@
-import type { Block, ChainReader, ChainUtxo, TxPoint } from "./chain/types.js";
-import type { Deployment } from "./deployment.js";
+import type { Credential } from "./cardano/address.js";
+import type { Block, ChainReader, ChainUtxo, TxPoint, TxUtxos, UtxoRef } from "./chain/types.js";
+import {
+  deploymentIdentity,
+  priceUnit,
+  settingsUnit,
+  stateUnit,
+  type Deployment,
+} from "./deployment.js";
+import type { Position, ProtocolSettings } from "./domain.js";
 import type { IndexerStatus } from "./indexer-status.js";
 import type { Logger } from "./logger.js";
-import type { DecodePosition, Position } from "./sdk.js";
-import { KEPT_BLOCKS, type ClosedAs, type PositionRow, type Store } from "./store.js";
+import { findPrice, type PriceState } from "./price/record.js";
+import type { DecodePosition, DecodeSettings } from "./sdk.js";
+import { KEPT_BLOCKS, type PositionRow, type Store } from "./store.js";
+import { classify } from "./transitions.js";
 
 export interface IndexerDeps {
   chain: ChainReader;
@@ -11,8 +21,12 @@ export interface IndexerDeps {
   /** Re-read each sync, so a deploy or redeploy is picked up without a restart (IDX-7). */
   deployment: () => Deployment | null;
   decodePosition: DecodePosition;
+  /** Null without the SDK: Settings are then unknown (`paused` null), the rest still works. */
+  decodeSettings: DecodeSettings | null;
   logger: Logger;
   status: IndexerStatus;
+  /** Called after a sync that changed positions, with their ids (holders, stake refresh). */
+  afterSync?: (changed: string[]) => Promise<void>;
 }
 
 export interface SyncResult {
@@ -21,28 +35,34 @@ export interface SyncResult {
   rolledBack: boolean;
   /** UTxOs at the script that are not valid positions (QUALITY.md: skipped and counted). */
   skipped: number;
+  /** Positions whose state changed in this sync. */
+  changed: string[];
 }
 
 /** A tip that moves while the script is read is re-read this many times before giving up. */
 const TIP_RETRIES = 3;
-/** An offer is followed through at most accept, then repay or claim. */
-const MAX_HOPS = 2;
+/** The longest history walked for one position in one sync (offer, take, repost, ... ). */
+export const MAX_HOPS = 30;
 
-const IDLE: SyncResult = { scanned: false, rolledBack: false, skipped: 0 };
+const IDLE: SyncResult = { scanned: false, rolledBack: false, skipped: 0, changed: [] };
 
-/** What the indexer learned about a position that left the script's live set. */
-type Gone =
-  /** Spender not known yet (indexer lag): the row stays live and is retried next block. */
-  | { kind: "pending" }
-  | { kind: "closed"; closedAs: ClosedAs; at: TxPoint }
-  /** Accepted between two scans; `then` is what happened to the loan afterwards. */
-  | { kind: "accepted"; loan: Position; at: TxPoint; then: Gone }
-  /** The spender moved the position NFT to an output that does not decode: keep the row. */
-  | { kind: "undecodable" };
+/** One transaction in a position's life: the datum it spent (null: Create) and produced (null: Close). */
+export interface Hop {
+  prev: Position | null;
+  next: Position | null;
+  at: TxPoint;
+  tx: TxUtxos;
+}
+
+const sameRef = (a: UtxoRef, b: UtxoRef) =>
+  a.txHash === b.txHash && a.outputIndex === b.outputIndex;
+const holds = (utxo: ChainUtxo, unit: string) =>
+  utxo.output.amount.some((a) => a.unit === unit && a.quantity === "1");
 
 /**
- * Follows the YieldLoan script: one paged read of its UTxOs per new block, diffed against SQLite.
- * A rollback is detected from block hashes; the store is unwound to the fork point and rescanned.
+ * Follows the YieldLoan positions: one read of the loan script's UTxOs per new block, diffed
+ * against SQLite by state token. A changed position's history is walked transaction by
+ * transaction (each one is an event); a rollback is detected from block hashes and unwound.
  */
 export class Indexer {
   private timer: NodeJS.Timeout | undefined;
@@ -57,6 +77,11 @@ export class Indexer {
     try {
       const result = await this.syncOnce();
       if (status.current().kind !== "idle") status.markSynced();
+      if (result.changed.length > 0 && this.deps.afterSync) {
+        await this.deps.afterSync(result.changed).catch((err: unknown) => {
+          this.deps.logger.warn({ err: (err as Error).message }, "after-sync refresh failed");
+        });
+      }
       return result;
     } catch (err) {
       const error = (err as Error).message;
@@ -74,7 +99,7 @@ export class Indexer {
       return IDLE;
     }
     status.apply({ type: "available" });
-    if (store.bindDeployment(`${deployment.yieldloan.scriptHash}@${deployment.deployedAt}`)) {
+    if (store.bindDeployment(deploymentIdentity(deployment))) {
       this.deps.logger.warn("a new deployment: the index starts over");
       status.apply({ type: "reset" });
     }
@@ -85,14 +110,18 @@ export class Indexer {
     if (last?.hash === tip.hash) return IDLE;
 
     const rolledBack = last !== null && (await this.unwindIfForked(tip, last));
-    const scriptHash = deployment.yieldloan.scriptHash;
+    const scriptHash = deployment.loan.scriptHash;
     const { stakes, cursor } = await chain.scriptStakes(scriptHash, store.meta("stake_cursor"));
 
     // Read until the tip is the same before and after the read, so the stored tip describes
     // exactly the UTxO set that was reconciled (IDX-8).
-    let utxos: ChainUtxo[] = [];
+    let read: { utxos: ChainUtxo[]; settings: ChainUtxo[]; price: ChainUtxo[] };
     for (let attempt = 0; ; attempt++) {
-      utxos = await chain.scriptUtxos(scriptHash, [...store.lenderStakes(), ...stakes]);
+      read = {
+        utxos: await chain.scriptUtxos(scriptHash, [...store.loanStakes(), ...stakes]),
+        settings: await chain.utxosWith(deployment.settings.address, settingsUnit(deployment)),
+        price: await chain.utxosWith(deployment.price.address, priceUnit(deployment)),
+      };
       const after = await chain.tip();
       if (after.hash === tip.hash) break;
       if (attempt + 1 >= TIP_RETRIES) throw new Error("the chain tip kept moving during the scan");
@@ -100,12 +129,18 @@ export class Indexer {
     }
     status.sawTip(tip);
 
-    const { live, skipped, undecodable } = this.decodeAll(utxos, deployment);
-    const changes = await this.reconcile(live, undecodable, deployment);
+    const { live, skipped, undecodable } = this.decodeAll(read.utxos, deployment);
+    const { writes, changed, found } = await this.reconcile(live, undecodable, deployment);
+    const settings = this.settingsFrom(read.settings, deployment);
+    const price = findPrice(read.price, priceUnit(deployment));
     store.transaction(() => {
-      store.addLenderStakes(stakes);
+      store.addLoanStakes([...stakes, ...found]);
       store.setMeta("stake_cursor", cursor);
-      for (const apply of changes) apply();
+      for (const apply of writes) apply();
+      if (settings === null) store.clearSnapshot("settings");
+      else store.setSnapshot("settings", settings, tip.time);
+      if (price === null) store.clearSnapshot("price");
+      else store.setSnapshot("price", price.state satisfies PriceState, tip.time);
       store.recordBlock(tip);
     });
 
@@ -115,7 +150,7 @@ export class Indexer {
       this.deps.logger.warn({ skipped }, "UTxOs at the script that are not valid positions");
       this.lastSkipped = skipped;
     }
-    return { scanned: true, rolledBack, skipped };
+    return { scanned: true, rolledBack, skipped, changed };
   }
 
   start(intervalMs: number): void {
@@ -169,6 +204,22 @@ export class Indexer {
     return block;
   }
 
+  private settingsFrom(utxos: ChainUtxo[], deployment: Deployment): ProtocolSettings | null {
+    const decode = this.deps.decodeSettings;
+    if (decode === null) return null;
+    const unit = settingsUnit(deployment);
+    const found = utxos.flatMap((u) => {
+      if (!holds(u, unit)) return [];
+      try {
+        const s = decode(u, deployment);
+        return s === null ? [] : [s];
+      } catch {
+        return [];
+      }
+    });
+    return found.length === 1 ? (found[0] ?? null) : null;
+  }
+
   private decodeAll(
     utxos: ChainUtxo[],
     deployment: Deployment,
@@ -179,18 +230,21 @@ export class Indexer {
     for (const utxo of utxos) {
       const position = this.decodeHeld(utxo, deployment);
       if (position !== null) {
-        live.set(position.name, position);
+        live.set(position.id, position);
         continue;
       }
       skipped++;
-      for (const name of positionNftsIn(utxo, deployment)) undecodable.add(name);
+      for (const id of stateTokensIn(utxo, deployment)) undecodable.add(id);
     }
-    for (const name of live.keys()) undecodable.delete(name);
+    for (const id of live.keys()) undecodable.delete(id);
     return { live, skipped, undecodable };
   }
 
-  /** Never trust the datum alone: the UTxO must hold exactly one NFT named after the position. */
-  private decodeHeld(utxo: ChainUtxo, deployment: Deployment): Position | null {
+  /**
+   * Never trust the datum alone (SM-G02): the UTxO must hold exactly one state token, the one
+   * named after the position the SDK decoded.
+   */
+  decodeHeld(utxo: ChainUtxo, deployment: Deployment): Position | null {
     let position: Position | null;
     try {
       position = this.deps.decodePosition(utxo, deployment);
@@ -198,8 +252,13 @@ export class Indexer {
       return null;
     }
     if (position === null) return null;
-    const unit = deployment.yieldloan.scriptHash + position.name;
-    return utxo.output.amount.some((a) => a.unit === unit && a.quantity === "1") ? position : null;
+    const unit = stateUnit(deployment, position.id);
+    if (position.units.state !== unit) return null;
+    const stateTokens = utxo.output.amount.filter((a) =>
+      a.unit.startsWith(`${deployment.loan.policyId}00`),
+    );
+    if (stateTokens.length !== 1 || !holds(utxo, unit)) return null;
+    return position;
   }
 
   /** Reads what changed, and returns the writes, applied later in one transaction (IDX-8). */
@@ -207,108 +266,169 @@ export class Indexer {
     live: Map<string, Position>,
     undecodable: Set<string>,
     deployment: Deployment,
-  ): Promise<(() => void)[]> {
-    const { chain, store } = this.deps;
-    const stored = new Map(store.livePositions().map((row) => [row.name, row]));
+  ): Promise<{ writes: (() => void)[]; changed: string[]; found: Credential[] }> {
+    const { store } = this.deps;
+    const writes: (() => void)[] = [];
+    const changed: string[] = [];
+    const found: Credential[] = [];
 
-    const changes: (() => void)[] = [];
     for (const position of live.values()) {
-      const before = stored.get(position.name) ?? store.getPosition(position.name);
-      const sameUtxo =
-        before?.txHash === position.utxo.txHash && before.outputIndex === position.utxo.outputIndex;
-      if (sameUtxo && before.closedAs === null) continue;
-      const at = await chain.txPoint(position.utxo.txHash);
-      changes.push(() => {
-        this.recordLive(position, at);
-      });
-    }
-
-    for (const row of stored.values()) {
-      if (live.has(row.name)) continue;
-      if (undecodable.has(row.name)) {
-        // Still at the script, but no longer decodes (a datum or SDK mismatch): keep it (IDX-4).
-        this.deps.logger.warn({ name: row.name }, "a known position no longer decodes");
+      const before = store.getPosition(position.id);
+      if (
+        before !== null &&
+        before.state !== "closed" &&
+        sameRef(before.position.utxo, position.utxo)
+      ) {
         continue;
       }
-      const gone = await this.follow(row, deployment, MAX_HOPS);
-      changes.push(() => {
-        this.recordGone(row.name, gone);
+      const stopAt = before === null ? null : before.position.utxo;
+      const hops = await this.walkBack(position, stopAt, deployment);
+      changed.push(position.id);
+      writes.push(() => {
+        this.applyHops(position.id, hops);
+        this.upsert(position, hops);
       });
     }
-    return changes;
-  }
 
-  private recordLive(position: Position, at: TxPoint): void {
-    const { store } = this.deps;
-    store.upsertLive(position, position.kind === "active" ? at.time : null);
-    store.addEvent(position.name, position.kind === "offer" ? "created" : "accepted", at);
-  }
-
-  private recordGone(name: string, gone: Gone): void {
-    const { store } = this.deps;
-    switch (gone.kind) {
-      case "pending":
-      case "undecodable":
-        return;
-      case "closed":
-        store.closePosition(name, gone.closedAs, gone.at.time);
-        store.addEvent(name, gone.closedAs, gone.at);
-        return;
-      case "accepted":
-        this.recordLive(gone.loan, gone.at);
-        this.recordGone(name, gone.then);
-        return;
+    for (const row of store.openPositions()) {
+      if (live.has(row.id)) continue;
+      if (undecodable.has(row.id)) {
+        // Still at the script, but no longer decodes (a datum or SDK mismatch): keep it (IDX-4).
+        this.deps.logger.warn({ id: row.id }, "a known position no longer decodes");
+        continue;
+      }
+      const walk = await this.walkForward(row, deployment);
+      if (walk.hops.length === 0) continue;
+      changed.push(row.id);
+      const lastNext = walk.hops.at(-1)?.next ?? null;
+      // A position that moved to an address the scan did not ask for (byAddress): ask next time.
+      if (lastNext !== null) found.push({ type: "script", hash: lastNext.stake.scriptHash });
+      writes.push(() => {
+        this.applyHops(row.id, walk.hops);
+        const end = walk.hops.at(-1);
+        if (end === undefined) return;
+        // A closed row keeps its last live state: the one before the Close, if seen on the way.
+        const lastLive = walk.hops.findLast((hop) => hop.next !== null)?.next ?? null;
+        if (lastLive !== null) this.upsert(lastLive, walk.hops);
+        if (end.next === null) store.closePosition(row.id, end.at);
+      });
     }
+    return { writes, changed, found };
+  }
+
+  private upsert(position: Position, hops: Hop[]): void {
+    const last = hops.at(-1)?.at ?? { txHash: position.utxo.txHash, slot: 0, time: 0 };
+    // first_slot / created_at keep the earliest point the walk reached.
+    this.deps.store.upsertLive(position, last, hops[0]?.at ?? last);
   }
 
   /**
-   * What happened to a position no longer at the script, read from the transaction that spent it
-   * (LC-03, LC-05). Without a known spender nothing is guessed: the row waits for the next block.
+   * Walks back from the live UTxO, transaction by transaction, through the input that held the
+   * state token, until the stored UTxO (`stopAt`), the Create (no input holds it), or MAX_HOPS.
+   * Oldest hop first.
    */
-  private async follow(row: PositionRow, deployment: Deployment, hops: number): Promise<Gone> {
+  async walkBack(live: Position, stopAt: UtxoRef | null, deployment: Deployment): Promise<Hop[]> {
     const { chain } = this.deps;
-    const scriptHash = deployment.yieldloan.scriptHash;
-    const at = await chain.spentBy(
-      { txHash: row.txHash, outputIndex: row.outputIndex },
-      scriptHash,
-    );
-    if (at === null) {
-      this.deps.logger.debug({ name: row.name }, "spender not found yet");
-      return { kind: "pending" };
+    const unit = stateUnit(deployment, live.id);
+    const hops: Hop[] = [];
+    let current = live;
+    for (let i = 0; i < MAX_HOPS; i++) {
+      const tx = await chain.txUtxos(current.utxo.txHash);
+      const at = await chain.txPoint(current.utxo.txHash);
+      const input = tx.inputs.find((u) => holds(u, unit));
+      if (input === undefined) {
+        hops.unshift({ prev: null, next: current, at, tx });
+        return hops;
+      }
+      const prev = this.decodeHeld(input, deployment);
+      if (prev === null) {
+        // The spent input held the state token but does not decode: what this transaction did
+        // is unknown, so no event is guessed for it (IDX-3).
+        this.deps.logger.warn(
+          { id: live.id, txHash: at.txHash },
+          "an earlier state does not decode",
+        );
+        return hops;
+      }
+      hops.unshift({ prev, next: current, at, tx });
+      if (stopAt !== null && sameRef(input.input, stopAt)) return hops;
+      current = prev;
     }
-    if (row.kind === "active") return { kind: "closed", closedAs: closingKind(row, at.time), at };
+    this.deps.logger.warn({ id: live.id }, "history longer than MAX_HOPS: older events skipped");
+    return hops;
+  }
 
-    const outputs = await chain.txOutputs(at.txHash);
-    const moved = outputs.find((u) => positionNftsIn(u, deployment).includes(row.name));
-    // spec/yieldloan.md, Cancel: the NFT is burned. Accept moves it to the loan output.
-    if (moved === undefined) return { kind: "closed", closedAs: "cancelled", at };
-    const loan = this.decodeHeld(moved, deployment);
-    if (loan?.kind !== "active" || hops <= 1) return { kind: "undecodable" };
-    const loanRow: PositionRow = {
-      ...row,
-      kind: "active",
-      txHash: loan.utxo.txHash,
-      outputIndex: loan.utxo.outputIndex,
-      repayFrom: loan.repayFrom,
-      defaultFrom: loan.defaultFrom,
-    };
-    return { kind: "accepted", loan, at, then: await this.follow(loanRow, deployment, hops - 1) };
+  /**
+   * Walks forward from a stored position no longer in the live set: the transaction that spent
+   * it, the output that holds the state token (none: Close burned it), and on. Without a known
+   * spender nothing is guessed: the row waits for the next block (indexer lag).
+   */
+  async walkForward(row: PositionRow, deployment: Deployment): Promise<{ hops: Hop[] }> {
+    const { chain } = this.deps;
+    const unit = stateUnit(deployment, row.id);
+    const hops: Hop[] = [];
+    let prev: Position = row.position;
+    for (let i = 0; i < MAX_HOPS; i++) {
+      const at = await chain.spentBy(prev.utxo, deployment.loan.scriptHash);
+      if (at === null) return { hops };
+      const tx = await chain.txUtxos(at.txHash);
+      const out = tx.outputs.find((u) => holds(u, unit));
+      if (out === undefined) {
+        hops.push({ prev, next: null, at, tx });
+        return { hops };
+      }
+      const next = this.decodeHeld(out, deployment);
+      if (next === null) {
+        this.deps.logger.warn(
+          { id: row.id },
+          "the state token moved to an output that does not decode",
+        );
+        return { hops };
+      }
+      hops.push({ prev, next, at, tx });
+      prev = next;
+    }
+    return { hops };
+  }
+
+  /** Records each hop as an event, the borrower tokens minted, and who received the tokens. */
+  private applyHops(id: string, hops: Hop[]): void {
+    const { store, logger } = this.deps;
+    for (const hop of hops) {
+      const t = classify(hop.prev?.datum ?? null, hop.next?.datum ?? null, hop.at.time);
+      if (t === null) {
+        logger.warn(
+          { id, txHash: hop.at.txHash, from: hop.prev?.datum.state, to: hop.next?.datum.state },
+          "a position transition no valid transaction makes",
+        );
+      } else {
+        store.addEvent(id, t.type, hop.at, t.cycle, t.detail);
+      }
+      const next = hop.next;
+      if (next?.datum.state === "active" && next.units.borrower !== null) {
+        store.addBorrowerToken(next.units.borrower, id, next.datum.cycle, hop.at.slot);
+      }
+      // Where the transaction left the side tokens (minted to, returned to, or burned).
+      const units = new Map<string, "lender" | "borrower">();
+      for (const p of [hop.prev, hop.next]) {
+        if (p === null) continue;
+        units.set(p.units.lender, "lender");
+        if (p.units.borrower !== null) units.set(p.units.borrower, "borrower");
+      }
+      for (const [unit, side] of units) {
+        const out = hop.tx.outputs.find((u) => holds(u, unit));
+        const spent = hop.tx.inputs.some((u) => holds(u, unit));
+        if (out !== undefined) store.setHolder(unit, id, side, out.output.address, hop.at.txHash);
+        else if (spent) store.setHolder(unit, id, side, null, hop.at.txHash);
+      }
+    }
   }
 }
 
-/** Names of the position NFTs a UTxO holds (unit = script hash + 32-byte name). */
-function positionNftsIn(utxo: ChainUtxo, deployment: Deployment): string[] {
-  const policy = deployment.yieldloan.scriptHash;
+/** Ids of the positions whose state token a UTxO holds (unit = policy + `00` + 28-byte id). */
+function stateTokensIn(utxo: ChainUtxo, deployment: Deployment): string[] {
+  const prefix = `${deployment.loan.policyId}00`;
   return utxo.output.amount
-    .filter((a) => a.unit.startsWith(policy) && a.unit.length === policy.length + 64)
-    .map((a) => a.unit.slice(policy.length));
-}
-
-/**
- * spec/yieldloan.md, Repay and Claim default: a repay must end before `default_from` and a claim
- * must start at or after it, so the spending block's time tells them apart.
- */
-export function closingKind(row: PositionRow, spentAt: number): ClosedAs {
-  if (row.kind === "offer") return "cancelled";
-  return row.defaultFrom !== null && spentAt >= row.defaultFrom ? "claimed" : "repaid";
+    .filter((a) => a.unit.startsWith(prefix) && a.unit.length === prefix.length + 56)
+    .map((a) => a.unit.slice(prefix.length));
 }

@@ -1,9 +1,21 @@
 import { z } from "zod";
+import type { Network } from "./domain.js";
+
+export type { Network };
 
 const blankToUndefined = (value: unknown) => (value === "" ? undefined : value);
+const onOff = z.preprocess(
+  (v) => (typeof v === "string" ? v.trim().toLowerCase() : v),
+  z
+    .enum(["on", "off", "true", "false", "1", "0"])
+    .transform((v) => ["on", "true", "1"].includes(v)),
+);
 
 const envSchema = z.object({
-  CARDANO_NETWORK: z.preprocess(blankToUndefined, z.enum(["devnet", "preprod"]).default("devnet")),
+  CARDANO_NETWORK: z.preprocess(
+    blankToUndefined,
+    z.enum(["devnet", "preview", "preprod"]).default("devnet"),
+  ),
   INDEXER_URL: z.preprocess(blankToUndefined, z.url().optional()),
   BLOCKFROST_PROJECT_ID: z.preprocess(blankToUndefined, z.string().min(1).optional()),
   BACKEND_PORT: z.preprocess(
@@ -25,12 +37,70 @@ const envSchema = z.object({
     blankToUndefined,
     z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   ),
+  PRICE_UPDATER: z.preprocess(blankToUndefined, onOff.optional()),
+  PRICE_SOURCES: z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .default("coingecko,binance,kraken")
+      .transform((s) =>
+        s
+          .split(",")
+          .map((x) => x.trim().toLowerCase())
+          .filter((x) => x !== ""),
+      )
+      .pipe(z.array(z.enum(["coingecko", "binance", "kraken"])).min(1)),
+  ),
+  PRICE_REFRESH_MS: z.preprocess(
+    blankToUndefined,
+    z.coerce.number().int().min(10_000).default(300_000),
+  ),
+  PRICE_MOVE_BPS: z.preprocess(
+    blankToUndefined,
+    z.coerce.number().int().min(1).max(10_000).default(50),
+  ),
+  PRICE_SIGNER_MNEMONIC: z.preprocess(blankToUndefined, z.string().min(1).optional()),
+  DEPLOYER_MNEMONIC: z.preprocess(blankToUndefined, z.string().min(1).optional()),
+  PRICE_FIXED_USD: z.preprocess(blankToUndefined, z.coerce.number().positive().optional()),
+  KEEPER_ENABLED: z.preprocess(blankToUndefined, onOff.default(false)),
+  KEEPER_INTERVAL_MS: z.preprocess(
+    blankToUndefined,
+    z.coerce.number().int().min(1000).default(60_000),
+  ),
+  KEEPER_MIN_LOVELACE: z.preprocess(
+    blankToUndefined,
+    z.coerce.bigint().nonnegative().default(2_000_000n),
+  ),
+  KEEPER_MNEMONIC: z.preprocess(blankToUndefined, z.string().min(1).optional()),
+  STAKING_RATE_ESTIMATE_PCT: z.preprocess(
+    blankToUndefined,
+    z.coerce.number().min(0).max(100).default(2.1),
+  ),
 });
 
-export type Network = "devnet" | "preprod";
+/** Where a project id points when INDEXER_URL is blank; the off-chain deploy applies the same rule. */
+export const BLOCKFROST_URLS: Record<Exclude<Network, "devnet">, string> = {
+  preview: "https://cardano-preview.blockfrost.io/api/v0",
+  preprod: "https://cardano-preprod.blockfrost.io/api/v0",
+};
 
-/** Where a preprod project id points when INDEXER_URL is blank; the off-chain deploy applies the same rule. */
-export const BLOCKFROST_PREPROD_URL = "https://cardano-preprod.blockfrost.io/api/v0";
+export interface PriceUpdaterConfig {
+  enabled: boolean;
+  sources: ("coingecko" | "binance" | "kraken")[];
+  refreshMs: number;
+  moveBps: number;
+  /** Devnet / offline: publish this fixed ADA price instead of fetching (deterministic). */
+  fixedUsd: number | null;
+  /** The admin member key that signs propose and apply. Never logged, never sent to a browser. */
+  mnemonic: string | null;
+}
+
+export interface KeeperConfig {
+  enabled: boolean;
+  intervalMs: number;
+  minLovelace: bigint;
+  mnemonic: string | null;
+}
 
 export interface Config {
   network: Network;
@@ -40,11 +110,14 @@ export interface Config {
   frontendOrigin: string;
   dataDir: string;
   pollIntervalMs: number;
-  /** How often lender rewards are re-read; the demo's short epochs want it faster. */
+  /** How often stake accounts (rewards, pool, DRep, withdrawals) are re-read. */
   rewardsRefreshMs: number;
   /** How often the network staking yield is re-read (JOB-1); a short devnet epoch wants it faster. */
   stakingRefreshMs: number;
   logLevel: z.infer<typeof envSchema>["LOG_LEVEL"];
+  stakingRateEstimatePct: number;
+  priceUpdater: PriceUpdaterConfig;
+  keeper: KeeperConfig;
 }
 
 /** Parses the environment. Throws with the offending keys, never their values. */
@@ -55,12 +128,13 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     throw new Error(`invalid environment: ${keys}`);
   }
   const e = parsed.data;
+  const network = e.CARDANO_NETWORK;
   return {
-    network: e.CARDANO_NETWORK,
+    network,
     indexerUrl:
       e.INDEXER_URL ??
-      (e.CARDANO_NETWORK === "preprod" && e.BLOCKFROST_PROJECT_ID !== undefined
-        ? BLOCKFROST_PREPROD_URL
+      (network !== "devnet" && e.BLOCKFROST_PROJECT_ID !== undefined
+        ? BLOCKFROST_URLS[network]
         : undefined),
     blockfrostProjectId: e.BLOCKFROST_PROJECT_ID,
     port: e.BACKEND_PORT,
@@ -70,5 +144,21 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     rewardsRefreshMs: e.REWARDS_REFRESH_MS,
     stakingRefreshMs: e.STAKING_REFRESH_MS,
     logLevel: e.LOG_LEVEL,
+    stakingRateEstimatePct: e.STAKING_RATE_ESTIMATE_PCT,
+    priceUpdater: {
+      // INTERFACES.md section 7: on by default on the devnet only.
+      enabled: e.PRICE_UPDATER ?? network === "devnet",
+      sources: e.PRICE_SOURCES,
+      refreshMs: e.PRICE_REFRESH_MS,
+      moveBps: e.PRICE_MOVE_BPS,
+      fixedUsd: e.PRICE_FIXED_USD ?? null,
+      mnemonic: e.PRICE_SIGNER_MNEMONIC ?? e.DEPLOYER_MNEMONIC ?? null,
+    },
+    keeper: {
+      enabled: e.KEEPER_ENABLED,
+      intervalMs: e.KEEPER_INTERVAL_MS,
+      minLovelace: e.KEEPER_MIN_LOVELACE,
+      mnemonic: e.KEEPER_MNEMONIC ?? null,
+    },
   };
 }
