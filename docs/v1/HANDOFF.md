@@ -1,0 +1,38 @@
+# v1 build: handoff for the next person or agent
+
+Read this first if you are picking up the v1 build. It is kept current at each checkpoint.
+
+## Goal
+Ship YieldLoan v1 as specified in `spec/v1.md` (product, state machines, use cases UC1–UC10, edge cases, build plan in section 11). The owner decided everything in that spec. No backwards compatibility with stage 1 is required; the old demo lives on branch `s1/v2`.
+
+## Where things are
+| What | Where |
+|---|---|
+| Spec (source of truth) | `spec/v1.md` |
+| Interfaces between components | `docs/v1/INTERFACES.md` |
+| State-machine checklist (SM-*, NP-*, EC-*), each with the test that must cover it | `docs/v1/STATE_MACHINES.md` |
+| Risk labels and back-test | `docs/v1/backtest/` (`risk.py` generates `risk.json`) |
+| Per-stream status and interface requests | `docs/v1/status/<stream>.md` |
+| Vote-split trial (proven on devnet) | branch `trial/vote-split` (local), `trial/vote-split/` |
+| Build orchestration script | `docs/v1/orchestration/workflow.js` (Claude Code Workflow tool) |
+| Checkpoint script | `docs/v1/orchestration/checkpoint.sh` |
+
+## Branches (all pushed to origin)
+- `v1/integration`: frozen interfaces; streams merge here; becomes `master` when green.
+- `v1/onchain-loan`, `v1/onchain-stake`, `v1/sdk`, `v1/backend`, `v1/frontend`, `v1/demo`: one per stream (spec section 11), cut from `v1/integration`.
+- `wip/v1-<stream>`: force-pushed snapshot of each stream's UNCOMMITTED work every 10 minutes (parent = the stream branch head). To recover: `git checkout -b v1/<stream>-resume origin/wip/v1-<stream>`.
+
+## How to continue
+1. For each stream, compare `origin/v1/<stream>` with `origin/wip/v1-<stream>` and its `docs/v1/status/<stream>.md`; finish what is missing against the spec and the checklist. A stream is done when its component `just check` is green and every rule it touches has a passing and a failing test.
+2. Integrate (spec 11, step 2): merge the stream branches into `v1/integration` in the order on-chain-stake, on-chain-loan, sdk, backend, frontend, demo; rebuild the blueprint; root `just check` and `just test` green; run the e2e specs (UC1–UC9) on ports 5310/5311 against a separate deployment file on the devnet.
+3. Verify (step 3): state-machine audit (every checklist id has passing and failing tests), security review, UX walk-through; fix with a regression test each.
+4. Land (step 4): merge `origin/master` in, everything green, then push `v1/integration` to `master`.
+
+## Rules that protect the live demo
+- The owner presents from `../coredano-demo` (devnet 8080/10000, backend 8787, frontend 5173). Never touch it; never start, stop or reset a devnet; never run a bare `yaci-devkit` command; never run `just demo` / `just demo-down`.
+- Use the running devnet only through its APIs, with new wallets. Bind ports 5300–5399 only.
+- Never use git stash; never commit secrets or a filled `.env`.
+
+## Status log
+- 2026-12-12 15:46 UTC: interfaces frozen (`7e9031a`).
+- 2026-12-12 16:07 UTC: six streams building; on-chain loan, stake/price and demo seeding have commits; SDK, backend and frontend have large uncommitted work (snapshotted to `wip/*`). Note: `frontend/test-results/` is not yet gitignored.
