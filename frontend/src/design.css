@@ -790,6 +790,9 @@ body {
   position: absolute;
   inset: 0;
   background: var(--scrim);
+  /* A frosted veil, not a muddy tint: the page stays legible but steps back. */
+  backdrop-filter: blur(6px) saturate(110%);
+  -webkit-backdrop-filter: blur(6px) saturate(110%);
   animation: yl-fade var(--dur-3) var(--ease) both;
 }
 .sheet {

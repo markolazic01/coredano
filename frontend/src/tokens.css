@@ -57,7 +57,7 @@
   --series-reward: var(--accent);
   --series-extra: #d9653b;
 
-  --scrim: rgb(16 24 55 / 38%);
+  --scrim: rgb(20 24 40 / 16%);
   --focus-ring: 0 0 0 3px var(--surface), 0 0 0 6px var(--accent);
 
   /* Typography: one family carries headings and data; mono only for hashes and addresses. */
@@ -185,7 +185,7 @@
   --chart-line: #7390ff;
   --chart-area: rgb(115 144 255 / 12%);
   --ribbon-light: #e6ecff;
-  --scrim: rgb(3 5 15 / 60%);
+  --scrim: rgb(3 5 15 / 45%);
   --sh-1: inset 0 1px 0 #ffffff12, 0 3px 14px #0003;
   --sh-2: inset 0 1px 0 #ffffff16, 0 12px 30px #0004;
   --sh-3: inset 0 1px 0 #ffffff18, 0 24px 60px #0006;

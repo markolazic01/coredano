@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { CloseButton } from "./Button";
 
 interface Props {
@@ -68,7 +69,9 @@ export function Sheet({
     };
   }, []);
 
-  return (
+  // Portalled to <body>: a transformed ancestor (the page slide) would otherwise trap the
+  // fixed layer inside the page box, so the scrim covered only part of the window.
+  return createPortal(
     <div className={`sheet-layer sheet-layer--${variant}`}>
       <div
         className="scrim"
@@ -101,6 +104,7 @@ export function Sheet({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

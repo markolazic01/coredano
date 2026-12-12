@@ -162,7 +162,7 @@ describe("lender side (UC1, UC3, UC7, UC8)", () => {
     await userEvent.click(
       within(r).getByRole("button", { name: "Change payouts" }),
     );
-    const form = within(r).getByRole("form", { name: "Change payouts" });
+    const form = screen.getByRole("form", { name: "Change payouts" });
     const review = within(form).getByRole("button", { name: "Review" });
     expect(review).toBeDisabled();
     const rewards = within(form).getByLabelText("Send rewards to");
@@ -280,7 +280,7 @@ describe("UC9 transfer (Sell)", () => {
     });
     const r = await panel("Your lender side");
     await userEvent.click(within(r).getByRole("button", { name: "Transfer" }));
-    const form = within(r).getByRole("form", { name: "Transfer" });
+    const form = screen.getByRole("form", { name: "Transfer" });
     expect(
       screen.getByRole("dialog", { name: "Transfer lender side" }),
     ).toContainElement(form);
@@ -326,7 +326,7 @@ describe("UC9 transfer (Sell)", () => {
     const r = await panel("Your borrower side");
     await userEvent.click(within(r).getByRole("button", { name: "Transfer" }));
     expect(
-      within(r).getByRole("form", { name: "Transfer" }),
+      screen.getByRole("form", { name: "Transfer" }),
     ).not.toHaveTextContent(/custom payout/i);
   });
 });
