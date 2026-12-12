@@ -118,24 +118,31 @@
   font-size: 12px;
   font-weight: 600;
 }
-.borrow-why {
+/* A row you can't take: one quiet pill that opens the offer; the detail is its hover text. */
+.borrow-status {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--sp-2);
-  font-size: var(--fs-caption);
-  line-height: 16px;
-  font-weight: 500;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
   color: var(--muted);
-}
-/* A reason is a few words: two short lines at most, so the table never scrolls. */
-.borrow-why-text {
-  max-width: 11.5em;
-  white-space: normal;
-  text-align: right;
-}
-.borrow-why .yl-btn {
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  white-space: nowrap;
   text-decoration: none;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.borrow-status:hover {
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface-2));
+  color: var(--ink);
+}
+.borrow-status-chev {
+  font-size: 16px;
+  line-height: 1;
 }
 .borrow-notice {
   margin: var(--sp-2) var(--sp-2) var(--sp-3);
@@ -367,18 +374,8 @@
   .borrow-act .yl-btn {
     width: 100%;
   }
-  /* A row you can't take: the reason on one line on the left, Open fills the rest. */
-  .borrow-why {
-    display: flex;
+  .borrow-status {
     width: 100%;
-  }
-  .borrow-why-text {
-    max-width: none;
-    white-space: nowrap;
-    text-align: left;
-  }
-  .borrow-why .yl-btn {
-    flex: 1 1 auto;
-    width: auto;
+    justify-content: space-between;
   }
 }

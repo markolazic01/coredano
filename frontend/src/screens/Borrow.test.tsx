@@ -8,6 +8,7 @@ import { configFixture, priceFixture, wire } from "../lib/api/mocks/fixtures";
 import { offerRow } from "../test/views";
 import { server, setupMockServer, TEST_API } from "../test/msw";
 import { renderApp, richWallet } from "../test/render";
+import { compactAda } from "./Borrow";
 
 setupMockServer();
 
@@ -92,22 +93,25 @@ describe("Borrow: the offer book (only waiting offers)", () => {
   it("marks own offers and the ADA shortfall; those open the position page", async () => {
     renderApp("/", { wallet: richWallet(4120) });
     await waitFor(async () => {
-      expect(
-        (await rows()).some((x) => x.textContent.includes("Your offer")),
-      ).toBe(true);
+      expect((await rows()).some((x) => x.textContent.includes("Yours"))).toBe(
+        true,
+      );
     });
     const r = await rows();
-    const short = r.find((x) => /Need [\d,]+ more ADA/.test(x.textContent));
+    const short = r.find((x) => /Short [\d.,]+k? ADA/.test(x.textContent));
     expect(short).toHaveClass("is-muted");
-    expect(
+    // One pill per row: the shortfall in a few words, the detail in its label and hover text.
+    const pill =
       short &&
-        within(short).getByRole("button", {
-          name: /^About Need [\d,]+ more ADA/,
-        }),
-    ).toHaveAccessibleDescription(/incl\. ~2 ADA network costs/);
-    const own = r.find((x) => x.textContent.includes("Your offer"));
+      within(short).getByRole("link", { name: /^Need [\d,]+ more ADA/ });
+    expect(pill).toHaveAccessibleName(/incl\. ~2 ADA network costs.*Open the/);
+    expect(pill).toHaveAttribute(
+      "title",
+      expect.stringMatching(/incl\. ~2 ADA network costs/) as unknown,
+    );
+    const own = r.find((x) => x.textContent.includes("Yours"));
     expect(
-      own && within(own).getByRole("link", { name: /^Open the/ }),
+      own && within(own).getByRole("link", { name: /^Your offer\. Open the/ }),
     ).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/positions\//) as unknown,
@@ -214,7 +218,7 @@ describe("Borrow: the offer book (only waiting offers)", () => {
       ).length,
     ).toBeGreaterThan(0);
     await waitFor(async () => {
-      expect((await rows())[0]).toHaveTextContent("Loans paused");
+      expect((await rows())[0]).toHaveTextContent("Paused");
     });
   });
 
@@ -368,5 +372,14 @@ describe("Borrow: UC2 take, end to end against the mocks", () => {
     expect(
       within(sheet).getByRole("button", { name: "Connect wallet" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("compactAda (one-line shortfall pill)", () => {
+  it("keeps small numbers whole and rounds thousands up to one decimal", () => {
+    expect(compactAda(950_000_000n)).toBe("950");
+    expect(compactAda(8_786_000_000n)).toBe("8.8k");
+    expect(compactAda(12_012_000_000n)).toBe("12.1k");
+    expect(compactAda(250_400_000_000n)).toBe("251k");
   });
 });

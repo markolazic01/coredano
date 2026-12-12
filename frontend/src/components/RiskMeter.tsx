@@ -8,8 +8,9 @@ export const riskLevel = (risk: RiskView | null): 0 | 1 | 2 | 3 =>
   risk === null ? 0 : LEVEL[risk.label];
 
 /**
- * Risk as three ink bars and a word (Safe / Balanced / Aggressive, from the back-test,
- * spec/v1.md section 5). Monochrome on purpose: the word carries it, the bars only scan.
+ * Risk as three bars and a word (Safe / Balanced / Aggressive, from the back-test,
+ * spec/v1.md section 5), coloured by level (green / amber / red); the word carries it for
+ * colour-blind readers, the bars only scan.
  */
 export function RiskMeter({ risk }: { risk: RiskView | null }) {
   const level = riskLevel(risk);

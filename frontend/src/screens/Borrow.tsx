@@ -368,36 +368,52 @@ function PriceRow({
 }
 
 /** Why a row cannot be taken now, in a few words (and a tip for the detail). */
-export function reasonOf(f: Fillability): { text: string; tip?: string } {
+/** "8.8k" / "950": a shortfall short enough for a one-line pill. */
+export function compactAda(lovelace: bigint): string {
+  const ada = Number(adaCeil(lovelace));
+  if (ada < 1000) return ada.toLocaleString("en-US");
+  const k = ada / 1000;
+  return `${k >= 100 ? Math.ceil(k).toString() : (Math.ceil(k * 10) / 10).toString()}k`;
+}
+
+/** Why a row cannot be taken now: a one-line pill (short), its full words (text) and detail (tip). */
+export function reasonOf(f: Fillability): {
+  short: string;
+  text: string;
+  tip?: string;
+} {
   switch (f.kind) {
     case "fillable":
-      return { text: "You can take this" };
+      return { short: "Take", text: "You can take this" };
     case "no-wallet":
-      return { text: "Connect to check" };
+      return { short: "Connect", text: "Connect to check" };
     case "wrong-network":
-      return { text: "Wrong network" };
+      return { short: "Wrong network", text: "Wrong network" };
     case "paused":
-      return { text: "Loans paused" };
+      return { short: "Paused", text: "Loans paused" };
     case "price-stale":
       return {
+        short: "Price updating",
         text: "Price updating",
         tip: "The price is being updated. Try again in a minute.",
       };
     case "expiring":
-      return { text: "Expiring, too late to take" };
+      return { short: "Expiring", text: "Expiring, too late to take" };
     case "own":
-      return { text: "Your offer" };
+      return { short: "Yours", text: "Your offer" };
     case "pending":
-      return { text: "Being taken…" };
+      return { short: "Being taken…", text: "Being taken…" };
     case "need-ada": {
       const ada = (l: bigint) => formatWhole(l, 6);
       return {
+        short: `Short ${compactAda(f.shortLovelace)} ADA`,
         text: `Need ${adaCeil(f.shortLovelace).toLocaleString("en-US")} more ADA`,
         tip: `Needs ${ada(f.needLovelace)} incl. ~2 ADA network costs. You have ${ada(f.haveLovelace)}.`,
       };
     }
     case "no-collateral":
       return {
+        short: "Needs collateral",
         text: "Needs a 5 ADA collateral coin",
         tip: "Eternl / Lace: Settings → Collateral.",
       };
@@ -516,23 +532,17 @@ function OfferTable({
                     </Button>
                   ) : (
                     // Not takeable now: the position page says why and what else is possible.
-                    <span className="borrow-why">
-                      <span className="borrow-why-text" aria-live="polite">
-                        {why.text}
+                    <Link
+                      className="borrow-status"
+                      to={`/positions/${o.id}`}
+                      title={why.tip ? `${why.text}. ${why.tip}` : why.text}
+                      aria-label={`${why.text}${why.tip ? `. ${why.tip}` : ""}. Open the ${amount} ${ticker} offer for ${term}`}
+                    >
+                      <span aria-live="polite">{why.short}</span>
+                      <span className="borrow-status-chev" aria-hidden="true">
+                        ›
                       </span>
-                      {why.tip && (
-                        <InfoTooltip label={why.text} align="end">
-                          {why.tip}
-                        </InfoTooltip>
-                      )}
-                      <Link
-                        className="yl-btn yl-btn--quiet yl-btn--sm"
-                        to={`/positions/${o.id}`}
-                        aria-label={`Open the ${amount} ${ticker} offer for ${term}`}
-                      >
-                        Open
-                      </Link>
-                    </span>
+                    </Link>
                   )}
                 </td>
               </tr>

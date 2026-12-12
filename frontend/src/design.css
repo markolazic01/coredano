@@ -632,10 +632,21 @@ body {
 .yl-risk-meter i:nth-child(3) {
   height: 12px;
 }
+/* The level colours the word and its bars (owner, 13 Dec): Safe green, Balanced amber,
+   Aggressive red. Status tokens are AA as text in light and dark; the word still carries it. */
+.yl-risk--1 {
+  color: var(--success);
+}
+.yl-risk--2 {
+  color: var(--warning);
+}
+.yl-risk--3 {
+  color: var(--danger);
+}
 .yl-risk--1 .yl-risk-meter i:nth-child(-n + 1),
 .yl-risk--2 .yl-risk-meter i:nth-child(-n + 2),
 .yl-risk--3 .yl-risk-meter i:nth-child(-n + 3) {
-  background: var(--ink);
+  background: currentColor;
 }
 
 /* ---------- Amount input ---------- */
