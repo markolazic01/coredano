@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { borrowerAddress, deployment } from "../yieldloan/test/fixtures.js";
+import { addresses, deployment } from "../yieldloan/test/fixtures.js";
 import { DEVNET_LOW_WATER_LOVELACE, fundOnDevnet, type Deployer } from "./deploy.js";
 import { faucet } from "./faucet.js";
 
@@ -59,7 +59,7 @@ describe("faucet", () => {
       keyHash: "ab".repeat(28),
       builder: { build },
     } as unknown as Deployer;
-    await expect(faucet(deployment, borrowerAddress, { usdc: 1n }, deployer)).rejects.toThrow(
+    await expect(faucet(deployment, addresses.borrower, { usdc: 1n }, deployer)).rejects.toThrow(
       "stop after the top-up",
     );
     expect(provider.addressTopup).toHaveBeenCalledOnce();

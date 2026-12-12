@@ -1,15 +1,40 @@
-// Node-only command line for the Justfile: keygen, deploy, faucet.
+// Node-only command line for the Justfile: keygen, deploy, faucet, price.
 import { readFileSync } from "node:fs";
 
-import type { Deployment } from "../yieldloan/types.js";
-import { deploy, deploymentPath } from "./deploy.js";
-import { loadEnv } from "./env.js";
+import { nowOf } from "../yieldloan/chain.js";
+import { recordFromUsd } from "../yieldloan/updater.js";
+import type { Deployment, Network } from "../yieldloan/types.js";
+import { confirmed, deploy, deploymentPath, TUSDC } from "./deploy.js";
+import { createProvider, loadEnv, walletFrom, type Env } from "./env.js";
 import { faucet } from "./faucet.js";
 import { keygen } from "./keygen.js";
+import { fetchAdaUsd, updatePriceOnce } from "./price.js";
 
 const print = (line: string) => process.stdout.write(`${line}\n`);
 
+const NETWORKS: Network[] = ["devnet", "preview", "preprod"];
+
+export function networkArg(arg: string | undefined, fallback: Network): Network {
+  if (arg === undefined || arg === "") return fallback;
+  const found = NETWORKS.find((n) => n === arg);
+  if (found === undefined)
+    throw new Error(`network must be devnet, preview or preprod, not ${arg}`);
+  return found;
+}
+
+/** The ADA price in USD: PRICE_FIXED_USD, else the median of the sources. */
+async function adaUsd(env: Env): Promise<number> {
+  if (env.priceFixedUsd !== null) return env.priceFixedUsd;
+  const usd = await fetchAdaUsd(env.priceSources);
+  if (usd === null) throw new Error("fewer than two price sources answered: set PRICE_FIXED_USD");
+  return usd;
+}
+
+const readDeployment = (network: Network): Deployment =>
+  JSON.parse(readFileSync(deploymentPath(network), "utf8")) as Deployment;
+
 async function main([command = "", ...args]: string[]): Promise<void> {
+  const env = loadEnv();
   switch (command) {
     case "keygen":
       print(
@@ -17,27 +42,61 @@ async function main([command = "", ...args]: string[]): Promise<void> {
       );
       return;
     case "deploy": {
-      const network = args[0] === "preprod" ? "preprod" : "devnet";
-      const deployment = await deploy(network);
-      print(`deployed to ${deploymentPath(network)}: script ${deployment.yieldloan.scriptHash}`);
+      const network = networkArg(args[0], env.network);
+      const price = recordFromUsd(await adaUsd(env), TUSDC.decimals, Date.now() - 30_000);
+      const admin =
+        env.adminMembers.length > 0
+          ? { members: env.adminMembers, threshold: env.adminThreshold }
+          : undefined;
+      const deployment = await deploy(network, {
+        env,
+        price,
+        ...(admin === undefined ? {} : { admin }),
+      });
+      print(`deployed to ${deploymentPath(network)}: loan ${deployment.loan.scriptHash}`);
       return;
     }
     case "faucet": {
       const [address = "", usdc = "0", lovelace = "0"] = args;
-      const { network } = loadEnv();
-      const deployment = JSON.parse(readFileSync(deploymentPath(network), "utf8")) as Deployment;
       const extra = BigInt(lovelace) > 0n ? { lovelace: BigInt(lovelace) } : {};
-      print(await faucet(deployment, address, { usdc: BigInt(usdc), ...extra }));
+      print(await faucet(readDeployment(env.network), address, { usdc: BigInt(usdc), ...extra }));
+      return;
+    }
+    case "price": {
+      // One updater round; run it from cron or a loop (`watch -n 60`).
+      const provider = createProvider(env);
+      const wallet = await walletFrom(env.priceSignerMnemonic, provider);
+      const ctx = {
+        deployment: readDeployment(env.network),
+        fetcher: provider,
+        network: env.network,
+      };
+      const result = await updatePriceOnce({
+        ctx,
+        wallet,
+        decimals: TUSDC.decimals,
+        quote: () => adaUsd(env).catch(() => null),
+        submit: async (tx) => {
+          const signed = await wallet.signTx(tx.cbor, true);
+          const hash = await provider.submitTx(signed);
+          await confirmed(provider, hash);
+          return hash;
+        },
+      });
+      const hash = result.txHash === undefined ? "" : ` ${result.txHash}`;
+      print(`price: ${result.action}${hash} at ${new Date(nowOf(ctx)).toISOString()}`);
       return;
     }
     default:
       throw new Error(
-        "usage: cli.ts keygen | deploy [devnet|preprod] | faucet <address> <usdc> [lovelace]",
+        "usage: cli.ts keygen | deploy [devnet|preview|preprod] | faucet <address> <usdc> [lovelace] | price",
       );
   }
 }
 
-main(process.argv.slice(2)).catch((error: unknown) => {
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
-  process.exitCode = 1;
-});
+if (process.argv[1]?.endsWith("cli.ts") === true) {
+  main(process.argv.slice(2)).catch((error: unknown) => {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exitCode = 1;
+  });
+}
