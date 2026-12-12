@@ -149,9 +149,20 @@ test.describe("with the Mock wallet", () => {
     await page
       .getByLabel("Keep lending until", { exact: true })
       .fill("2027-06-30");
-    await page.getByText("Advanced").click();
+    await page.getByText("Advanced · payouts").click();
+    await page
+      .getByRole("combobox", { name: "Rewards go to" })
+      .selectOption("A fixed address");
     await page.getByLabel("Send rewards to").fill("addr_test1nope");
     await shot(page, "lend-keep-lending-advanced");
+  });
+
+  test("lend, amount error", async ({ page }) => {
+    await page.goto("/lend");
+    await page.getByRole("textbox", { name: "Amount" }).fill("0.5");
+    await expect(page.getByRole("alert")).toHaveText(/^Minimum is /);
+    await expect(page.getByTestId("post-offer")).toBeDisabled();
+    await shot(page, "lend-amount-error");
   });
 
   test("lend, review and post", async ({ page }) => {

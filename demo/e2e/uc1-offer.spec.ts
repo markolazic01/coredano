@@ -12,6 +12,7 @@ import {
   fillLend,
   nav,
   offerPanel,
+  postButton,
   ACTIONS,
   tip,
 } from "./ui.js";
@@ -139,9 +140,12 @@ test("UC1 fails: more tUSDC than the wallet holds is refused before signing", as
     ratioPct: 300,
     end: "Pay back",
   });
-  // Refused before signing: Post stays disabled and the panel says why.
-  await expect(offerPanel(lender).getByRole("button", { name: ACTIONS.post })).toBeDisabled();
-  await expect(offerPanel(lender).getByText(ERRORS.notEnough)).toBeVisible();
+  // Refused before signing: the button is disabled and says why; the amount field says how much.
+  await expect(postButton(lender)).toBeDisabled();
+  await expect(postButton(lender)).toHaveText(/^Not enough tUSDC$/);
+  await expect(lender.getByRole("form", { name: "New offer" }).getByRole("alert")).toHaveText(
+    ERRORS.notEnough,
+  );
 });
 
 test("@full UC1 SM-C03 fails: an amount under the minimum principal is outside the allowed range", async ({
@@ -154,11 +158,11 @@ test("@full UC1 SM-C03 fails: an amount under the minimum principal is outside t
     end: "Pay back",
   });
   // Either the form refuses it, or the SDK does at signing: never a transaction.
-  const post = offerPanel(lender).getByRole("button", { name: ACTIONS.post });
+  const post = postButton(lender);
   if (await post.isEnabled()) {
     await post.click();
     await confirmSheetFails(lender, ACTIONS.post, ERRORS.badTerms);
   } else {
-    await expect(form.getByText(ERRORS.badTerms).first()).toBeVisible();
+    await expect(form.getByRole("alert")).toHaveText(ERRORS.belowMin);
   }
 });

@@ -76,7 +76,15 @@ describe("axe: no violations", () => {
     renderApp("/lend", { wallet: richWallet(100, 2000) });
     await settle(/^~[\d,]+ ADA$/);
     await userEvent.click(screen.getByRole("radio", { name: "Keep lending" }));
-    await userEvent.click(screen.getByText("Advanced"));
+    await userEvent.click(screen.getByText("Advanced · payouts"));
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Rewards go to" }),
+      "A fixed address",
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Send rewards to" }),
+      "addr1nope",
+    );
     // An info tip open: the popover is part of the page axe checks.
     await userEvent.click(
       screen.getByRole("button", { name: "About the yield" }),

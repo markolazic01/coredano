@@ -93,7 +93,9 @@ export const ERRORS = {
   tooEarly: /Repayment opens on /,
   tooLate: /Repayment closed; the lender may claim\./,
   claimFrom: /You can claim on /,
-  notEnough: /You have [\d,.]+ tUSDC\. Lower the amount/,
+  // The Lend amount field's one-line error (frontend lib/amountInput.ts amountMessage).
+  notEnough: /^More than your wallet \([\d,.]+ tUSDC\)$/,
+  belowMin: /^Minimum is [\d,.]+ tUSDC$/,
   badTerms: /outside the allowed range/,
 } as const;
 
@@ -289,6 +291,9 @@ const END_HINT: Record<LendForm["end"], RegExp> = {
 /** The Lend screen's summary next to the form: the risk line, the refusals and "Post offer". */
 export const offerPanel = (page: Page): Locator => page.getByRole("region", { name: "Your offer" });
 
+/** The summary's one button: "Post offer", or, disabled, why not ("Not enough tUSDC"). */
+export const postButton = (page: Page): Locator => offerPanel(page).getByTestId("post-offer");
+
 /** The value of a label / value row (frontend components/ui.tsx Facts: dt, then dd). */
 export const fact = (scope: Locator, label: string): Locator =>
   scope
@@ -328,12 +333,19 @@ export async function fillLend(page: Page, f: LendForm): Promise<Locator> {
         .fill(new Date(Date.now() + f.untilDays * 86_400_000).toISOString().slice(0, 10));
   }
   if (f.rewardsTo !== undefined || f.proceedsTo !== undefined) {
-    // "Advanced" is a disclosure (<details>), not a button.
-    await form.getByText("Advanced", { exact: true }).click();
-    if (f.rewardsTo !== undefined)
+    // "Advanced · payouts" is a disclosure (<details>), not a button. Each payout is a choice
+    // (the lender token's holder, or a fixed address) and the address when fixed.
+    await form.getByText("Advanced · payouts", { exact: true }).click();
+    if (f.rewardsTo !== undefined) {
+      await form.getByRole("combobox", { name: "Rewards go to" }).selectOption("A fixed address");
       await form.getByRole("textbox", { name: "Send rewards to" }).fill(f.rewardsTo);
-    if (f.proceedsTo !== undefined)
+    }
+    if (f.proceedsTo !== undefined) {
+      await form
+        .getByRole("combobox", { name: "Repayment goes to" })
+        .selectOption("A fixed address");
       await form.getByRole("textbox", { name: "Send repayments to" }).fill(f.proceedsTo);
+    }
   }
   return form;
 }

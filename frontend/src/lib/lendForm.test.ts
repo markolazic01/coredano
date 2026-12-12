@@ -4,6 +4,7 @@ import {
   earliestUntil,
   lendCheck,
   lendMessage,
+  postBlockedLabel,
   quotedPrincipal,
   type LendCheck,
   type LendInput,
@@ -176,5 +177,56 @@ describe("the sentence under Post", () => {
   it("quotes the principal only once it parses", () => {
     expect(quotedPrincipal({ kind: "checking", principal: 7n })).toBe(7n);
     expect(quotedPrincipal({ kind: "invalid" })).toBeNull();
+  });
+});
+
+describe("the disabled Post button says why, short (approved Lend design)", () => {
+  const T = "tUSDC";
+  const label = (
+    c: LendCheck,
+    amount: Parameters<typeof postBlockedLabel>[1] = null,
+  ) => postBlockedLabel(c, amount, T, 6);
+  it("acts when ready, and connects without a wallet", () => {
+    expect(
+      label({ kind: "ready", principal: 1n, end: { kind: "payBack" } }),
+    ).toBeNull();
+    expect(label({ kind: "no-wallet", principal: 1n })).toBeNull();
+  });
+  it("a pause wins over everything, then the amount's own problem", () => {
+    expect(label({ kind: "paused" }, { kind: "empty" })).toBe(
+      "New loans are paused",
+    );
+    expect(
+      label(
+        { kind: "bad-until", earliest: NOW },
+        { kind: "above-max", max: 1_000_000n },
+      ),
+    ).toBe("Not enough tUSDC");
+    expect(
+      label(
+        { kind: "no-wallet", principal: 1n },
+        { kind: "below-min", min: 10_000_000n },
+      ),
+    ).toBe("Enter at least 10 tUSDC");
+  });
+  it("names every other blocked state", () => {
+    expect(label({ kind: "empty" })).toBe("Enter an amount");
+    expect(label({ kind: "invalid" })).toBe("Enter a number");
+    expect(label({ kind: "below-min", min: 10_000_000n })).toBe(
+      "Enter at least 10 tUSDC",
+    );
+    expect(label({ kind: "exceeds-balance", principal: 2n, have: 1n })).toBe(
+      "Not enough tUSDC",
+    );
+    expect(label({ kind: "bad-until", earliest: NOW })).toBe(
+      "Pick a later date",
+    );
+    expect(label({ kind: "bad-address", field: "rewardsTo", why: "x" })).toBe(
+      "Check the payout address",
+    );
+    expect(label({ kind: "no-pool" })).toBe("Loading…");
+    expect(label({ kind: "checking", principal: 1n })).toBe(
+      "Checking your wallet…",
+    );
   });
 });
