@@ -1,7 +1,13 @@
 import { BlockfrostProvider } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { BLOCKFROST_PREPROD_URL, createProvider, loadEnv, type Env } from "./env.js";
+import {
+  BLOCKFROST_PREPROD_URL,
+  BLOCKFROST_PREVIEW_URL,
+  createProvider,
+  loadEnv,
+  type Env,
+} from "./env.js";
 
 const preprod = (keys: Partial<Env>): Env => ({
   network: "preprod",
@@ -9,6 +15,11 @@ const preprod = (keys: Partial<Env>): Env => ({
   blockfrostProjectId: "",
   yaciAdminUrl: "",
   deployerMnemonic: [],
+  priceSignerMnemonic: [],
+  priceFixedUsd: null,
+  priceSources: [],
+  adminMembers: [],
+  adminThreshold: 1,
   ...keys,
 });
 
@@ -33,6 +44,42 @@ describe("loadEnv", () => {
       BLOCKFROST_PROJECT_ID: "preprodKEY",
     });
     expect(env.indexerUrl).toBe(BLOCKFROST_PREPROD_URL);
+  });
+
+  it("on preview, a project id alone means Blockfrost's preview API", () => {
+    const env = loadEnv({ CARDANO_NETWORK: "preview", BLOCKFROST_PROJECT_ID: "previewKEY" });
+    expect(env.indexerUrl).toBe(BLOCKFROST_PREVIEW_URL);
+  });
+
+  it("refuses an unknown network", () => {
+    expect(() => loadEnv({ CARDANO_NETWORK: "mainnet" })).toThrow(/devnet, preview or preprod/);
+  });
+
+  it("devnet never falls back to Blockfrost", () => {
+    expect(loadEnv({ BLOCKFROST_PROJECT_ID: "key" }).indexerUrl).toBe("");
+  });
+
+  it("the price signer falls back to the deployer; price and admin keys parse", () => {
+    const env = loadEnv({
+      DEPLOYER_MNEMONIC: "a b c",
+      PRICE_FIXED_USD: "0.5",
+      PRICE_SOURCES: "binance, kraken",
+      ADMIN_MEMBERS: "aa,bb cc",
+      ADMIN_THRESHOLD: "2",
+    });
+    expect(env.priceSignerMnemonic).toEqual(["a", "b", "c"]);
+    expect(env.priceFixedUsd).toBe(0.5);
+    expect(env.priceSources).toEqual(["binance", "kraken"]);
+    expect(env.adminMembers).toEqual(["aa", "bb", "cc"]);
+    expect(env.adminThreshold).toBe(2);
+    const other = loadEnv({
+      DEPLOYER_MNEMONIC: "a",
+      PRICE_SIGNER_MNEMONIC: "x y",
+      PRICE_FIXED_USD: "-1",
+    });
+    expect(other.priceSignerMnemonic).toEqual(["x", "y"]);
+    expect(other.priceFixedUsd).toBeNull();
+    expect(other.priceSources).toEqual(["coingecko", "binance", "kraken"]);
   });
 
   it("keeps an explicit INDEXER_URL", () => {

@@ -14,8 +14,9 @@ export const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), ".."
 export const ROOT_DIR = resolve(PACKAGE_DIR, "..");
 export const SECRETS_FILE = resolve(PACKAGE_DIR, ".env");
 
-/** Where a preprod project id points when INDEXER_URL is blank; the backend applies the same rule. */
+/** Where a project id points when INDEXER_URL is blank; the backend applies the same rule. */
 export const BLOCKFROST_PREPROD_URL = "https://cardano-preprod.blockfrost.io/api/v0";
+export const BLOCKFROST_PREVIEW_URL = "https://cardano-preview.blockfrost.io/api/v0";
 
 export interface Env {
   network: Network;
@@ -23,6 +24,14 @@ export interface Env {
   blockfrostProjectId: string;
   yaciAdminUrl: string;
   deployerMnemonic: string[];
+  /** Admin member key that signs price propose / apply; falls back to the deployer. */
+  priceSignerMnemonic: string[];
+  /** A fixed ADA price in USD (devnet / offline), or null to fetch quotes. */
+  priceFixedUsd: number | null;
+  priceSources: string[];
+  /** Admin members (key hashes) and threshold for deploy; empty: the deployer key, 1-of-1. */
+  adminMembers: string[];
+  adminThreshold: number;
 }
 
 const readEnvFile = (path: string): Record<string, string> =>
@@ -33,17 +42,37 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   const merged = { ...readEnvFile(resolve(ROOT_DIR, ".env")), ...readEnvFile(SECRETS_FILE) };
   const get = (key: string) => (source[key] ?? merged[key] ?? "").trim();
   const network = get("CARDANO_NETWORK") || "devnet";
-  if (network !== "devnet" && network !== "preprod") {
-    throw new Error(`CARDANO_NETWORK must be devnet or preprod, not ${network}`);
+  if (network !== "devnet" && network !== "preprod" && network !== "preview") {
+    throw new Error(`CARDANO_NETWORK must be devnet, preview or preprod, not ${network}`);
   }
   const blockfrostProjectId = get("BLOCKFROST_PROJECT_ID");
-  const defaultUrl = network === "preprod" && blockfrostProjectId ? BLOCKFROST_PREPROD_URL : "";
+  const defaultUrl =
+    network === "devnet" || !blockfrostProjectId
+      ? ""
+      : network === "preprod"
+        ? BLOCKFROST_PREPROD_URL
+        : BLOCKFROST_PREVIEW_URL;
+  const words = (key: string) => get(key).split(/\s+/).filter(Boolean);
+  const deployerMnemonic = words("DEPLOYER_MNEMONIC");
+  const signer = words("PRICE_SIGNER_MNEMONIC");
+  const fixed = Number(get("PRICE_FIXED_USD"));
+  const sources = get("PRICE_SOURCES") || "coingecko,binance,kraken";
   return {
     network,
     indexerUrl: get("INDEXER_URL") || defaultUrl,
     blockfrostProjectId,
     yaciAdminUrl: get("YACI_ADMIN_URL"),
-    deployerMnemonic: get("DEPLOYER_MNEMONIC").split(/\s+/).filter(Boolean),
+    deployerMnemonic,
+    priceSignerMnemonic: signer.length > 0 ? signer : deployerMnemonic,
+    priceFixedUsd: get("PRICE_FIXED_USD") !== "" && fixed > 0 ? fixed : null,
+    priceSources: sources
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean),
+    adminMembers: get("ADMIN_MEMBERS")
+      .split(/[\s,]+/)
+      .filter(Boolean),
+    adminThreshold: Number(get("ADMIN_THRESHOLD") || "1"),
   };
 }
 

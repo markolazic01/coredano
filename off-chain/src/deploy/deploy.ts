@@ -1,10 +1,12 @@
-// Node-only: deploy(network). Mints the Settings NFT into its UTxO, fixes the
-// tUSDC policy, publishes the YieldLoan reference script and writes
-// deployments/<network>.json (INTERFACES.md section 2).
+// Node-only: deploy(network) in the order of INTERFACES.md section 1.1: admin
+// (registered, reference script) → principal token policy → price record
+// (admin) → Settings (admin, price NFT) → stake template → loan validator
+// (reference script). Writes deployments/<network>.json (section 2).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import {
+  certificate,
   deserializeAddress,
   guard,
   mConStr0,
@@ -14,16 +16,47 @@ import {
   spend,
   stringToHex,
   TxBuilder,
+  withdrawal,
   type BuiltTx,
   type MeshWallet,
   type NativeScript,
   type NetworkInput,
+  type PlutusScript,
   type TxPart,
+  type UTxO,
 } from "@meshsdk/core";
 
 import { networkFor } from "../yieldloan/chain.js";
-import { encodeSettingsDatum, type ProtocolSettings } from "../yieldloan/datum.js";
-import type { Deployment, DeploymentParams, Network } from "../yieldloan/types.js";
+import {
+  encodePriceRecord,
+  encodeProtocolSettings,
+  encodeSettingsDatum,
+} from "../yieldloan/codec.js";
+import { bech32Address, builderData, type PlutusJson } from "../yieldloan/data.js";
+import { NETWORK_PARAMS, settingsFromParams } from "../yieldloan/presets.js";
+import { priceRecordProblem, settingsProblem } from "../yieldloan/rules.js";
+import {
+  adminParams,
+  applyParams,
+  compiledCode,
+  loanParams,
+  settingsLikeParams,
+  stakeTemplateOf,
+  TITLES,
+  rewardAddressOf,
+  UNIT_REDEEMER,
+} from "../yieldloan/scripts.js";
+import { dayMs } from "../yieldloan/time.js";
+import type {
+  AssetId,
+  Blueprint,
+  Deployment,
+  DeploymentParams,
+  Hex,
+  Network,
+  PriceRecord,
+  UtxoRef,
+} from "../yieldloan/types.js";
 import {
   createProvider,
   loadEnv,
@@ -32,47 +65,7 @@ import {
   type ChainProvider,
   type Env,
 } from "./env.js";
-import { settingsScript, SETTINGS_TOKEN_NAME, yieldloanScript } from "./scripts.js";
-
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
-// The Settings validator's bounds (on-chain/validators/settings.ak).
-const PPM = 1_000_000;
-const MIN_REPAY_WINDOW_MS = 60_000;
-const MAX_VALIDITY_CAP_MS = 3 * HOUR;
-
-/**
- * The Settings values per network. Devnet allows loans of a few minutes.
- * Preprod terms run from 14 days (the 7-day repay window always opens after
- * the loan does) up to 12 months.
- */
-export const SETTINGS: Record<
-  Network,
-  DeploymentParams & { maxValidityMs: number; applyDelayMs: number }
-> = {
-  devnet: {
-    minDurationMs: 2 * 60_000,
-    maxDurationMs: 365 * DAY,
-    repayWindowMs: 60_000,
-    graceMs: 60_000,
-    feeFixedPpm: 0,
-    feePerYearPpm: 0,
-    minPrincipal: 1_000_000,
-    maxValidityMs: 10 * 60_000,
-    applyDelayMs: 60_000,
-  },
-  preprod: {
-    minDurationMs: 14 * DAY,
-    maxDurationMs: 365 * DAY,
-    repayWindowMs: 7 * DAY,
-    graceMs: 3 * DAY,
-    feeFixedPpm: 0,
-    feePerYearPpm: 0,
-    minPrincipal: 1_000_000,
-    maxValidityMs: HOUR,
-    applyDelayMs: DAY,
-  },
-};
+import { loadBlueprint, PRICE_TOKEN_NAME, SETTINGS_TOKEN_NAME } from "./scripts.js";
 
 export const TUSDC = { assetName: stringToHex("tUSDC"), ticker: "tUSDC", decimals: 6 };
 
@@ -82,8 +75,8 @@ export const tusdcPolicy = (deployerKeyHash: string): NativeScript => ({
   keyHash: deployerKeyHash,
 });
 
-/** Holds the reference script; a different script from the tUSDC policy, spendable by the deployer. */
-const referenceHolder = (deployerKeyHash: string): NativeScript => ({
+/** Holds reference scripts; spendable by the deployer, a different script from the tUSDC policy. */
+export const referenceHolder = (deployerKeyHash: string): NativeScript => ({
   type: "all",
   scripts: [{ type: "sig", keyHash: deployerKeyHash }],
 });
@@ -115,6 +108,26 @@ export async function connectDeployer(env: Env = loadEnv()): Promise<Deployer> {
   };
 }
 
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/**
+ * Wait until the indexer serves the transaction's outputs. Yaci Store does not report
+ * `validContract`, which `BuiltTx.awaitInclusion` needs.
+ */
+export async function confirmed(
+  provider: Pick<ChainProvider, "fetchUTxOs">,
+  txHash: string,
+  tries = 120,
+  pollMs = 1_000,
+): Promise<void> {
+  for (let i = 0; i < tries; i++) {
+    const utxos = await provider.fetchUTxOs(txHash).catch(() => []);
+    if (utxos.length > 0) return;
+    await sleep(pollMs);
+  }
+  throw new Error(`transaction ${txHash} was not confirmed`);
+}
+
 /** Sign with the deployer, submit and wait until the indexer sees the transaction. */
 export async function submit(deployer: Deployer, built: BuiltTx): Promise<string> {
   await built.sign({ signers: deployer.wallet });
@@ -123,26 +136,7 @@ export async function submit(deployer: Deployer, built: BuiltTx): Promise<string
   return built.txHash;
 }
 
-const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-/**
- * Wait until the indexer serves the transaction's outputs. Yaci Store does not
- * report `validContract`, which `BuiltTx.awaitInclusion` needs.
- */
-export async function confirmed(
-  provider: ChainProvider,
-  txHash: string,
-  tries = 120,
-): Promise<void> {
-  for (let i = 0; i < tries; i++) {
-    const utxos = await provider.fetchUTxOs(txHash).catch(() => []);
-    if (utxos.length > 0) return;
-    await sleep(1_000);
-  }
-  throw new Error(`transaction ${txHash} was not confirmed`);
-}
-
-/** Below this the deployer asks the Yaci faucet for more; one faucet call sends 1,000 ADA. */
+/** Below this the deployer asks the Yaci faucet for more. */
 export const DEVNET_LOW_WATER_LOVELACE = 5_000_000_000n;
 const DEVNET_TOP_UP_ADA = "20000";
 
@@ -152,10 +146,7 @@ const lovelaceIn = (utxos: { output: { amount: { unit: string; quantity: string 
     return sum + BigInt(ada?.quantity ?? "0");
   }, 0n);
 
-/**
- * On a devnet, fund the deployer from the Yaci faucet when it runs low. Called
- * at deploy and before every faucet send, so the faucet never runs dry.
- */
+/** On a devnet, fund the deployer from the Yaci faucet when it runs low. */
 export async function fundOnDevnet(
   deployer: Pick<Deployer, "env" | "provider" | "address">,
   pollMs = 1_000,
@@ -171,86 +162,158 @@ export async function fundOnDevnet(
   throw new Error("the devnet faucet did not fund the deployer");
 }
 
-/**
- * The ranges the Settings validator admits (on-chain/validators/settings.ak),
- * checked before deploying so a bad value fails here and not on chain. Null when admissible.
- */
-export function settingsProblem(s: ProtocolSettings): string | null {
-  const rules: [boolean, string][] = [
-    [s.minPrincipal > 0n, "min_principal must be positive"],
-    [s.minDurationMs > s.repayWindowMs, "the shortest term must be longer than the repay window"],
-    [s.minDurationMs <= s.maxDurationMs, "min_duration_ms is above max_duration_ms"],
-    [s.feeFixedPpm >= 0 && s.feePerYearPpm >= 0, "fees cannot be negative"],
-    [s.feeFixedPpm <= PPM && s.feePerYearPpm <= PPM, "a fee rate cannot be above 100%"],
-    [s.repayWindowMs > 0, "the repay window must not be empty"],
-    [s.repayWindowMs >= MIN_REPAY_WINDOW_MS, "the repay window must be at least a minute"],
-    [s.graceMs >= 0, "grace cannot be negative"],
-    [s.maxValidityMs > 0, "max_validity_ms must be positive"],
-    [s.maxValidityMs <= MAX_VALIDITY_CAP_MS, "max_validity_ms cannot be above three hours"],
-    [
-      /^[0-9a-f]{56}$/.test(s.principal.policyId) && s.principal.assetName.length <= 64,
-      "the principal asset needs a 28-byte policy id and a name of at most 32 bytes",
-    ],
-  ];
-  return rules.find(([ok]) => !ok)?.[1] ?? null;
+/** A ref to the output with `label` of a submitted transaction. */
+function refOf(built: BuiltTx, label: string): UtxoRef {
+  const outputIndex = built.outputs.findIndex((o) => o.label === label);
+  if (outputIndex < 0) throw new Error(`no output ${label}`);
+  return { txHash: built.txHash, outputIndex };
 }
 
-async function deploySettings(
+function utxoOf(built: BuiltTx, label: string): UTxO {
+  const found = built.outputs.find((o) => o.label === label);
+  if (found === undefined) throw new Error(`no output ${label}`);
+  return {
+    input: { txHash: built.txHash, outputIndex: found.outputIndex },
+    output: {
+      address: found.address,
+      amount: Object.entries(found.value).map(([unit, q]) => ({ unit, quantity: String(q) })),
+    },
+  };
+}
+
+const plutus = (cbor: Hex): PlutusScript => ({ code: cbor, version: "V3" });
+
+interface Admin {
+  hash: Hex;
+  cbor: Hex;
+  rewardAddress: string;
+  members: Hex[];
+  threshold: number;
+  referenceScript: UtxoRef;
+}
+
+/** The admin's approval: its withdraw-zero (by reference) and the deployer's signature. */
+function adminApproval(deployer: Deployer, admin: Admin): TxPart[] {
+  return [
+    withdrawal.plutus({
+      script: { reference: admin.referenceScript, scriptHash: admin.hash, version: "V3" },
+      redeemer: { data: builderData(UNIT_REDEEMER) },
+      amount: 0n,
+      rewardAddress: admin.rewardAddress,
+      label: "admin",
+    }),
+    guard.pubKey({ keyHash: deployer.keyHash, label: "admin member" }),
+  ];
+}
+
+/** Step 1: the M-of-N admin, registered (its `publish` accepts registration) and published. */
+async function deployAdmin(
   deployer: Deployer,
-  settings: ProtocolSettings,
-  applyDelayMs: number,
-) {
-  const problem = settingsProblem(settings);
-  if (problem !== null) throw new Error(`Settings: ${problem}`);
-  const [seed] = await deployer.wallet.getUtxos();
-  if (seed === undefined) throw new Error("the deployer has no UTxOs");
-  const { script, hash } = settingsScript(seed.input, deployer.keyHash, applyDelayMs);
-  const parts: TxPart[] = [
-    spend.pubKey({ utxo: seed, label: "seed" }),
-    mint.plutus({
-      script,
-      // ContractsLibrary MintRedeemer: Mint { out_ix }, the Settings output's index.
-      redeemer: { data: (tx) => mConStr0([BigInt(tx.output("settings"))]) },
-      assets: { [SETTINGS_TOKEN_NAME]: 1n },
-    }),
-    output({
-      address: deployer.builder.scriptAddress(script),
-      value: { [hash + SETTINGS_TOKEN_NAME]: 1n },
-      datum: { type: "inline", data: encodeSettingsDatum(settings) },
-      label: "settings",
-    }),
-    guard.pubKey({ keyHash: deployer.keyHash, label: "admin" }),
-  ];
-  const built = await deployer.builder.build(parts, { payer: deployer.wallet });
-  const txHash = await submit(deployer, built);
-  const outputIndex = built.outputs.findIndex((o) => o.label === "settings");
-  return { policyId: hash, tokenName: SETTINGS_TOKEN_NAME, utxo: { txHash, outputIndex } };
-}
-
-async function publishReferenceScript(deployer: Deployer, settingsPolicy: string) {
-  const { script, hash } = yieldloanScript(settingsPolicy);
+  blueprint: Blueprint,
+  members: Hex[],
+  threshold: number,
+): Promise<Admin> {
+  const { cbor, hash } = applyParams(
+    compiledCode(blueprint, TITLES.admin),
+    adminParams(members, threshold),
+  );
+  const rewardAddress = rewardAddressOf(hash);
+  const holder = deployer.builder.scriptAddress(referenceHolder(deployer.keyHash));
   const built = await deployer.builder.build(
     [
-      output({
-        address: deployer.builder.scriptAddress(referenceHolder(deployer.keyHash)),
-        value: {},
-        scriptRef: script,
-        label: "reference",
+      certificate.stakeRegistration({
+        stake: rewardAddress,
+        witness: { plutus: plutus(cbor), redeemer: { data: builderData(UNIT_REDEEMER) } },
       }),
+      output({ address: holder, value: {}, scriptRef: plutus(cbor), label: "reference" }),
     ],
     { payer: deployer.wallet },
   );
-  const txHash = await submit(deployer, built);
-  const outputIndex = built.outputs.findIndex((o) => o.label === "reference");
+  await submit(deployer, built);
+  return {
+    hash,
+    cbor,
+    rewardAddress,
+    members,
+    threshold,
+    referenceScript: refOf(built, "reference"),
+  };
+}
+
+/**
+ * Steps 3 and 4: a ContractsLibrary Settings instance (the price record or Settings): one-shot on a
+ * deployer UTxO, governed by the admin, its script published for later propose / apply.
+ */
+async function launchInstance(
+  deployer: Deployer,
+  blueprint: Blueprint,
+  admin: Admin,
+  title: string,
+  tokenName: Hex,
+  applyDelayMs: number,
+  current: PlutusJson,
+) {
+  const [seed] = await deployer.wallet.getUtxos();
+  if (seed === undefined) throw new Error("the deployer has no UTxOs");
+  const { cbor, hash } = applyParams(
+    compiledCode(blueprint, title),
+    settingsLikeParams(seed.input, admin.hash, tokenName, applyDelayMs),
+  );
+  const address = bech32Address({ type: "script", hash }, null);
+  const holder = deployer.builder.scriptAddress(referenceHolder(deployer.keyHash));
+  const built = await deployer.builder.build(
+    [
+      spend.pubKey({ utxo: seed, label: "seed" }),
+      mint.plutus({
+        script: plutus(cbor),
+        // ContractsLibrary MintRedeemer: Mint { out_ix }, the instance output's index.
+        redeemer: { data: (tx) => mConStr0([BigInt(tx.output("instance"))]) },
+        assets: { [tokenName]: 1n },
+      }),
+      output({
+        address,
+        value: { [hash + tokenName]: 1n },
+        datum: { type: "inline", data: builderData(encodeSettingsDatum(current)) },
+        label: "instance",
+      }),
+      output({ address: holder, value: {}, scriptRef: plutus(cbor), label: "reference" }),
+      ...adminApproval(deployer, admin),
+    ],
+    { payer: deployer.wallet },
+  );
+  await submit(deployer, built);
   return {
     scriptHash: hash,
-    address: deployer.builder.scriptAddress(script),
-    referenceScript: { txHash, outputIndex },
+    address,
+    policyId: hash,
+    tokenName,
+    referenceScript: refOf(built, "reference"),
+    utxo: utxoOf(built, "instance"),
   };
+}
+
+/** Step 6: the loan validator's reference script. */
+async function publishLoan(deployer: Deployer, cbor: Hex): Promise<UtxoRef> {
+  const holder = deployer.builder.scriptAddress(referenceHolder(deployer.keyHash));
+  const built = await deployer.builder.build(
+    [output({ address: holder, value: {}, scriptRef: plutus(cbor), label: "reference" })],
+    { payer: deployer.wallet },
+  );
+  await submit(deployer, built);
+  return refOf(built, "reference");
 }
 
 export interface DeployOptions {
   env?: Env;
+  /** Admin members (key hashes) and threshold; default: the deployer key, 1-of-1. */
+  admin?: { members: Hex[]; threshold: number };
+  params?: Partial<DeploymentParams>;
+  /** The first price record; required (the CLI fetches it or reads PRICE_FIXED_USD). */
+  price: PriceRecord;
+  /** The blueprint; default: `loadBlueprint()`. */
+  blueprint?: Blueprint;
+  /** Where the treasury share goes; default: the deployer. */
+  treasury?: string;
   /** Write deployments/<network>.json; true by default. */
   write?: boolean;
 }
@@ -259,33 +322,95 @@ export function deploymentPath(network: Network): string {
   return resolve(ROOT_DIR, "deployments", `${network}.json`);
 }
 
-export async function deploy(network: Network, options: DeployOptions = {}): Promise<Deployment> {
+export async function deploy(network: Network, options: DeployOptions): Promise<Deployment> {
   const env = { ...(options.env ?? loadEnv()), network };
+  const blueprint = options.blueprint ?? loadBlueprint();
+  const params: DeploymentParams = { ...NETWORK_PARAMS[network], ...options.params };
+  const problem = priceRecordProblem(options.price);
+  if (problem !== null) throw new Error(`price: ${problem}`);
   const deployer = await connectDeployer(env);
   await fundOnDevnet(deployer);
-  const { applyDelayMs, maxValidityMs, ...params } = SETTINGS[network];
-  const principal = { policyId: resolveNativeScriptHash(tusdcPolicy(deployer.keyHash)), ...TUSDC };
-  const settings = await deploySettings(
+  const members = options.admin?.members ?? [deployer.keyHash];
+  const threshold = options.admin?.threshold ?? 1;
+  const treasury = options.treasury ?? deployer.address;
+  const principal: AssetId & typeof TUSDC = {
+    policyId: resolveNativeScriptHash(tusdcPolicy(deployer.keyHash)),
+    ...TUSDC,
+  };
+  // Check Settings before spending anything: the price NFT is not known yet, so a placeholder.
+  const draft = settingsFromParams(params, {
+    principal,
+    priceNft: { policyId: "00".repeat(28), assetName: PRICE_TOKEN_NAME },
+    treasuryAddress: treasury,
+  });
+  const draftProblem = settingsProblem(draft);
+  if (draftProblem !== null) throw new Error(`Settings: ${draftProblem}`);
+
+  const admin = await deployAdmin(deployer, blueprint, members, threshold);
+  const applyDelayMs = 0;
+  const price = await launchInstance(
     deployer,
-    {
-      ...params,
-      version: 1,
-      principal: { policyId: principal.policyId, assetName: principal.assetName },
-      minPrincipal: BigInt(params.minPrincipal),
-      maxValidityMs,
-      treasuryAddress: deployer.address,
-      paused: false,
-    },
+    blueprint,
+    admin,
+    TITLES.price,
+    PRICE_TOKEN_NAME,
     applyDelayMs,
+    encodePriceRecord(options.price),
   );
-  const yieldloan = await publishReferenceScript(deployer, settings.policyId);
+  const settingsValue = {
+    ...draft,
+    priceNft: { policyId: price.policyId, assetName: PRICE_TOKEN_NAME },
+  };
+  const settings = await launchInstance(
+    deployer,
+    blueprint,
+    admin,
+    TITLES.settings,
+    SETTINGS_TOKEN_NAME,
+    applyDelayMs,
+    encodeProtocolSettings(settingsValue, network),
+  );
+  const settingsNft = { policyId: settings.policyId, assetName: SETTINGS_TOKEN_NAME };
+  const template = stakeTemplateOf(blueprint, settingsNft);
+  const loan = applyParams(compiledCode(blueprint, TITLES.loan), loanParams(settingsNft, template));
+  const referenceScript = await publishLoan(deployer, loan.cbor);
   const deployment: Deployment = {
+    version: 1,
     network,
     deployedAt: new Date().toISOString(),
-    yieldloan,
-    settings,
+    dayMs: dayMs(network),
+    loan: {
+      scriptHash: loan.hash,
+      policyId: loan.hash,
+      address: bech32Address({ type: "script", hash: loan.hash }, null),
+      referenceScript,
+    },
+    stake: { template },
+    settings: {
+      scriptHash: settings.scriptHash,
+      address: settings.address,
+      policyId: settings.policyId,
+      tokenName: settings.tokenName,
+      referenceScript: settings.referenceScript,
+    },
+    price: {
+      scriptHash: price.scriptHash,
+      address: price.address,
+      policyId: price.policyId,
+      tokenName: price.tokenName,
+      applyDelayMs,
+      referenceScript: price.referenceScript,
+    },
+    admin: {
+      scriptHash: admin.hash,
+      rewardAddress: admin.rewardAddress,
+      members,
+      threshold,
+      referenceScript: admin.referenceScript,
+    },
     principal,
-    params: { ...params, maxValidityMs },
+    treasury,
+    params,
   };
   if (options.write ?? true) {
     mkdirSync(resolve(ROOT_DIR, "deployments"), { recursive: true });
