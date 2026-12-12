@@ -1,0 +1,238 @@
+// The e2e UI contract: every role, accessible name and piece of copy the specs rely on is
+// here, nowhere else. The copy is spec/v1.md (sections 7 and 10) and INTERFACES.md 3.5; the
+// roles are the stage 1 app's (header wallet chip, sheets as dialogs). The frontend stream
+// gets this list as an interface request (docs/v1/status/demo.md), so one file changes if
+// the app names something differently.
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
+
+export type Side = "Lender side" | "Borrower side";
+
+/** Sheet titles = the button that opens them = the sheet's confirm button. */
+export const ACTIONS = {
+  post: "Post offer",
+  borrow: "Borrow",
+  repay: "Repay",
+  claim: "Claim",
+  close: "Close position",
+  notice: "Give notice",
+  payouts: "Change payouts",
+  pool: "Change pool",
+  vote: "Change vote",
+  withdraw: "Withdraw rewards",
+  transfer: "Transfer",
+} as const;
+export type ActionName = (typeof ACTIONS)[keyof typeof ACTIONS];
+
+/** Success headings inside a sheet (spec section 10 copy). */
+export const DONE = {
+  post: /^Offer live\. Waiting for a borrower\./,
+  borrow: /^Loan open\./,
+  repay: /^Repaid\./,
+  reposted: /^Repaid and reposted\. Waiting for the next borrower\./,
+  claim: /^Claimed\./,
+  close: /^Closed\./,
+  notice: /^Notice given\./,
+  withdraw: /^Rewards withdrawn\./,
+  done: /^Done\./,
+} as const;
+const ANY_DONE = new RegExp(
+  Object.values(DONE)
+    .map((r) => r.source)
+    .join("|"),
+);
+
+/** Error copy of INTERFACES.md section 3.5 the specs expect. */
+export const ERRORS = {
+  priceStale: /The price is being updated\. Try again in a minute\./,
+  gone: /This offer was taken by someone else\. Refresh\./,
+  expired: /This offer expired\./,
+  tooEarly: /Repayment opens on /,
+  tooLate: /Repayment closed; the lender may claim\./,
+  claimFrom: /You can claim on /,
+  notEnough: /Not enough tUSDC/,
+  badTerms: /outside the allowed range/,
+} as const;
+
+/** Phase and notice copy on cards and the position page (spec 7, INTERFACES.md 5). */
+export const COPY = {
+  waiting: /Waiting for a borrower/,
+  renews: /Renews on .+; give notice by /,
+  windowOpen: /Repayment window open/,
+  defaulted: /Defaulted/,
+  reposted: /Repaid and reposted/,
+  noticeGiven: /Notice given/,
+  customPayouts: /keeps paying the old address/,
+  permanent: /permanent/,
+  publishedPrice: /published by the protocol/,
+  summary: [
+    /You lock [\d,.]+ ADA/,
+    /you get [\d,.]+ tUSDC/,
+    /you repay [\d,.]+ tUSDC by /,
+    /no interest/,
+    /no liquidation/,
+    /your ADA keeps your vote/,
+    /miss the date and the ADA goes to the lender/,
+  ],
+} as const;
+
+/** A page for one demo wallet in its own browser context (two sides = two contexts). */
+export async function pageFor(browser: Browser, baseURL: string, label: string): Promise<Page> {
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await page.goto("/");
+  await connect(page, label);
+  return page;
+}
+
+/** Connects a demo wallet by its label, disconnecting any other first (stage 1 contract). */
+export async function connect(page: Page, label: string): Promise<void> {
+  const header = page.getByRole("banner");
+  const chip = header.getByRole("button", { name: /^Wallet / });
+  const connectButton = header.getByRole("button", { name: "Connect wallet" });
+  await page.waitForLoadState("networkidle");
+  await expect(chip.or(connectButton)).toBeVisible();
+  if (await chip.isVisible()) {
+    if (await header.getByRole("button", { name: `Wallet ${label}` }).isVisible()) return;
+    await chip.click();
+    await page
+      .getByRole("group", { name: "Wallet" })
+      .getByRole("button", { name: "Disconnect" })
+      .click();
+  }
+  await connectButton.click();
+  await page
+    .getByRole("dialog", { name: "Connect a wallet" })
+    .getByRole("button", { name: `${label} (demo)` })
+    .click();
+  await expect(header.getByRole("button", { name: `Wallet ${label}` })).toBeVisible();
+}
+
+export async function nav(page: Page, to: "Borrow" | "Lend" | "Portfolio"): Promise<void> {
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: to }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+/** Any card or row that shows a position carries `data-position-id` (the one test hook). */
+export const card = (page: Page, id: string): Locator => page.locator(`[data-position-id="${id}"]`);
+
+export async function gotoPosition(page: Page, id: string): Promise<void> {
+  await page.goto(`/positions/${id}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+export const side = (page: Page, s: Side): Locator => page.getByRole("region", { name: s });
+
+export const actionButton = (page: Page, s: Side, name: ActionName): Locator =>
+  side(page, s).getByRole("button", { name, exact: true });
+
+/** The action is not offered to this wallet: no button, or a disabled one. */
+export async function expectNoAction(page: Page, s: Side, name: ActionName): Promise<void> {
+  const button = actionButton(page, s, name);
+  if ((await button.count()) === 0) return;
+  await expect(button).toBeDisabled();
+}
+
+/** Signs the open sheet with its confirm button and waits for done (or throws the sheet text). */
+export async function confirmSheet(
+  page: Page,
+  title: string | RegExp,
+  done: RegExp = ANY_DONE,
+): Promise<string> {
+  const sheet = page.getByRole("dialog", { name: title });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: title, exact: true }).click();
+  const ok = sheet.getByRole("heading", { name: done });
+  const failed = sheet.getByRole("alert");
+  await expect(ok.or(failed).first()).toBeVisible({ timeout: 120_000 });
+  if (!(await ok.isVisible()))
+    throw new Error(`the transaction failed: ${await sheet.innerText()}`);
+  const text = await ok.innerText();
+  await sheet
+    .getByRole("button", { name: /^Close/ })
+    .first()
+    .click();
+  await expect(sheet).toBeHidden();
+  return text;
+}
+
+/** Signs the open sheet and expects it to fail with `error` (the chain or the SDK refused). */
+export async function confirmSheetFails(
+  page: Page,
+  title: string | RegExp,
+  error: RegExp,
+): Promise<void> {
+  const sheet = page.getByRole("dialog", { name: title });
+  await sheet.getByRole("button", { name: title, exact: true }).click();
+  await expect(sheet.getByText(error)).toBeVisible({ timeout: 120_000 });
+}
+
+/** Runs one action from the position page: open its sheet, fill it, sign, wait for done. */
+export async function act(
+  page: Page,
+  id: string,
+  s: Side,
+  name: ActionName,
+  opts: { fill?: (sheet: Locator) => Promise<void>; done?: RegExp } = {},
+): Promise<string> {
+  await gotoPosition(page, id);
+  await actionButton(page, s, name).click();
+  const sheet = page.getByRole("dialog", { name });
+  await expect(sheet).toBeVisible();
+  if (opts.fill !== undefined) await opts.fill(sheet);
+  return confirmSheet(page, name, opts.done);
+}
+
+export interface LendForm {
+  amount: number;
+  termDays: 30 | 90 | 180;
+  ratioPct: 250 | 300 | 400;
+  end: "Pay me back" | "Keep lending until" | "Renew with the same borrower";
+  /** For "Keep lending until": a `datetime-local` value. */
+  until?: string;
+  rewardsTo?: string;
+  proceedsTo?: string;
+}
+
+/** Fills the Lend form (spec section 7, Lend) without posting; returns the form. */
+export async function fillLend(page: Page, f: LendForm): Promise<Locator> {
+  await nav(page, "Lend");
+  const form = page.getByRole("form", { name: "New offer" });
+  await form.getByRole("textbox", { name: "Amount" }).fill(String(f.amount));
+  await form
+    .getByRole("radiogroup", { name: "Term" })
+    .getByRole("radio", { name: `${String(f.termDays)} days` })
+    .check();
+  await form
+    .getByRole("radiogroup", { name: "Collateral" })
+    .getByRole("radio", { name: `${String(f.ratioPct)}%` })
+    .check();
+  await form
+    .getByRole("radiogroup", { name: "At the end" })
+    .getByRole("radio", { name: f.end })
+    .check();
+  if (f.until !== undefined)
+    await form.getByLabel("Keep lending until", { exact: true }).fill(f.until);
+  if (f.rewardsTo !== undefined || f.proceedsTo !== undefined) {
+    await form.getByRole("button", { name: "Advanced" }).click();
+    if (f.rewardsTo !== undefined)
+      await form.getByRole("textbox", { name: "Send rewards to" }).fill(f.rewardsTo);
+    if (f.proceedsTo !== undefined)
+      await form.getByRole("textbox", { name: "Send repayments to" }).fill(f.proceedsTo);
+  }
+  return form;
+}
+
+/** Opens the Borrow sheet of one offer from the book; returns the sheet. */
+export async function openBorrow(page: Page, id: string): Promise<Locator> {
+  await nav(page, "Borrow");
+  const row = card(page, id);
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  await row.getByRole("button", { name: ACTIONS.borrow }).click();
+  const sheet = page.getByRole("dialog", { name: /^Borrow/ });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+export async function pickDrep(sheet: Locator, option: "Abstain" | "No confidence"): Promise<void> {
+  await sheet.getByRole("combobox", { name: "Vote (DRep)" }).selectOption({ label: option });
+}
