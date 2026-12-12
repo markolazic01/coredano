@@ -174,7 +174,7 @@ test.describe("with the Mock wallet", () => {
   test("portfolio, both sides", async ({ page }) => {
     await page.goto("/portfolio");
     await expect(
-      page.getByRole("region", { name: "Needs action" }),
+      page.getByRole("region", { name: /^Needs you/ }),
     ).toBeVisible();
     await shot(page, "portfolio");
   });
@@ -213,12 +213,14 @@ test.describe("with the Mock wallet", () => {
     await page.goto(`/positions/${fixtureId("lender-lent")}`);
     const panel = page.getByRole("region", { name: "Your lender side" });
     await panel.getByRole("button", { name: "Change payouts" }).click();
-    await shot(page, "position-form-payouts");
+    await shot(page, "position-form-payouts", { fullPage: false });
+    // the forms open in a sheet: close it before the next one
+    await page.keyboard.press("Escape");
     await panel.getByRole("button", { name: "Transfer" }).click();
     await panel
       .getByPlaceholder("addr_test1…")
       .fill(`addr_test1qz${"payee".padEnd(101, "q")}`);
-    await shot(page, "position-form-transfer");
+    await shot(page, "position-form-transfer", { fullPage: false });
     await panel.getByRole("button", { name: "Review transfer" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await shot(page, "position-transfer-review", { fullPage: false });

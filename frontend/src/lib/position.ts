@@ -726,3 +726,156 @@ export function viewerOf(items: { side: Side; current: boolean }[]): Viewer {
     oldBorrower: items.some((i) => i.side === "borrower" && !i.current),
   };
 }
+
+// ---------------------------------------------------------------------------
+// The redesign (docs/v1/design/README.md, frames Portfolio and Position): a status chip,
+// the short reference, the four-step timeline.
+
+/** The chip tones of components/Chip.tsx: active, repay (needs you), claim, offer, ended. */
+export type ChipTone = "active" | "repay" | "claim" | "offer" | "ended";
+
+export interface ChipView {
+  word: string;
+  tone: ChipTone;
+}
+
+/**
+ * The status chip of a token: one or two words ("Repay open", "Claimable", "Offer"). The
+ * tone is "repay" only when this holder must act; a lender's collect or claim is "claim".
+ */
+export function chipOf(
+  v: PositionView,
+  side: Side | null,
+  current: boolean,
+  now: number,
+  dayMs: number,
+  events: EventView[] | null = null,
+): ChipView {
+  if (side === "borrower" && !current)
+    return { word: "Defaulted", tone: "ended" };
+  const phase = phaseAt(v, now);
+  const kinds = new Set(noticesOf(v, now, dayMs, events).map((n) => n.kind));
+  const mine = (tone: ChipTone, who: Side): ChipTone =>
+    side === who ? tone : "active";
+  switch (phase) {
+    case "waiting":
+      return {
+        word: kinds.has("reposted")
+          ? "Reposted"
+          : kinds.has("still-waiting")
+            ? "Still waiting"
+            : "Offer",
+        tone: "offer",
+      };
+    case "expired":
+      return { word: "Expired", tone: side === "lender" ? "repay" : "ended" };
+    case "running":
+      return { word: "Renewing", tone: "active" };
+    case "before-window":
+      return kinds.has("due-soon")
+        ? { word: "Due soon", tone: mine("repay", "borrower") }
+        : kinds.has("notice-given")
+          ? { word: "Notice given", tone: "active" }
+          : { word: "Active", tone: "active" };
+    case "repay-window":
+      return { word: "Repay open", tone: mine("repay", "borrower") };
+    case "grace":
+      return { word: "Past due", tone: mine("repay", "borrower") };
+    case "claimable":
+      return side === "lender" || (side === null && v.terms.proceedsTo !== null)
+        ? { word: "Claimable", tone: "claim" }
+        : { word: "Not repaid", tone: "ended" };
+    case "ended":
+      return {
+        word: v.outcome === "defaulted" ? "Defaulted" : "Repaid",
+        tone:
+          side === "lender" &&
+          (v.holds === "proceeds" || v.holds === "collateral")
+            ? "claim"
+            : "ended",
+      };
+    case "closed":
+      return { word: "Closed", tone: "ended" };
+  }
+}
+
+/** "Loan #A7F3" / "Offer #D9A0": the first four hex digits of the position id. */
+export function refOf(v: Pick<PositionView, "id" | "state">): string {
+  return `${v.state === "offer" ? "Offer" : "Loan"} #${v.id.slice(0, 4).toUpperCase()}`;
+}
+
+export interface Step {
+  label: string;
+  /** a date, or a span for the repay window */
+  when: string;
+  done: boolean;
+}
+
+export interface Steps {
+  steps: Step[];
+  /** 0..1 along the bar: where today sits (the four steps are evenly spaced) */
+  today: number;
+}
+
+/**
+ * The four steps of a dated loan (frame Position): offer posted, taken, the repay window, the
+ * claim. Today sits between the steps it falls between, so the bar reads like the steps.
+ */
+export function stepsOf(
+  v: PositionView,
+  events: EventView[],
+  side: Side | null,
+  now: number,
+  dayMs: number,
+): Steps | null {
+  const { openedAt, repayFrom, due, claimFrom } = v;
+  if (
+    openedAt === null ||
+    repayFrom === null ||
+    due === null ||
+    claimFrom === null
+  )
+    return null;
+  const posted =
+    events
+      .filter((e) => e.type === "created" || e.type === "reposted")
+      .filter((e) => e.time <= openedAt)
+      .at(-1)?.time ?? null;
+  const when = (t: number) => formatWhen(t, dayMs);
+  const knots = [posted ?? openedAt, openedAt, repayFrom, claimFrom];
+  let today = 0.75;
+  for (let i = 0; i < 3; i++) {
+    const a = knots[i] ?? 0;
+    const b = knots[i + 1] ?? 0;
+    if (now < b) {
+      today = (i + (b > a ? Math.max(0, now - a) / (b - a) : 1)) / 4;
+      break;
+    }
+  }
+  return {
+    today: Math.min(1, Math.max(0, today)),
+    steps: [
+      {
+        label: "Offer posted",
+        when: posted === null ? "—" : when(posted),
+        done: true,
+      },
+      { label: "Taken", when: when(openedAt), done: now >= openedAt },
+      {
+        label: "Repay window",
+        when: formatSpan(repayFrom, due, dayMs),
+        done: now >= repayFrom,
+      },
+      {
+        label:
+          side === "lender"
+            ? "Claim if unpaid"
+            : side === "borrower"
+              ? "Lender may claim"
+              : "Claimable",
+        when: `from ${when(claimFrom)}`,
+        done: now >= claimFrom,
+      },
+    ],
+  };
+}

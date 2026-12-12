@@ -32,7 +32,13 @@ const head = () => screen.getByRole("region", { name: "Position" });
 const enabledButtons = (region: HTMLElement) =>
   within(region)
     .queryAllByRole("button")
-    .filter((b) => !b.hasAttribute("disabled") && b.closest(".action-grid"))
+    .filter(
+      (b) =>
+        !b.hasAttribute("disabled") &&
+        b.hasAttribute("data-action") &&
+        // "Anyone can" sits in the side's column but is not the side's own
+        b.closest('[aria-label="Anyone can"]') === null,
+    )
     .map((b) => b.textContent);
 const labelsOf = (key: FixtureKey, list: ActionState[]) =>
   enabledIds(list).map((id) =>
@@ -50,7 +56,7 @@ describe("every state renders, never blank (spec 7)", () => {
       renderApp(at(key), { wallet: richWallet(4120) });
       const h = await screen.findByRole("region", { name: "Position" });
       expect(within(h).getByRole("heading", { level: 1 })).toHaveTextContent(
-        /^[\d,]+ tUSDC (offer|loan)$/,
+        /^[\d,]+ tUSDC (offer|loan|lent|borrowed)$/,
       );
       expect(within(h).getByRole("status").textContent.length).toBeGreaterThan(
         3,
@@ -98,8 +104,8 @@ describe("lender side (UC1, UC3, UC7, UC8)", () => {
   it("shows rewards so far and withdrawable; no pool copy (owner decision, 12 Dec)", async () => {
     renderApp(at("lender-running"), { wallet: richWallet(4120) });
     const r = await panel("Your lender side");
-    expect(r).toHaveTextContent("Rewards so far9.4 ADA");
-    expect(r).toHaveTextContent("Ready to withdraw9.4 ADA");
+    expect(r).toHaveTextContent(/Rewards so far.*9\.4 ADA/);
+    expect(r).toHaveTextContent("Ready to withdraw 9.4 ADA");
     expect(r).not.toHaveTextContent(/pool/i);
   });
 
@@ -126,7 +132,7 @@ describe("lender side (UC1, UC3, UC7, UC8)", () => {
     renderApp(at("lender-proceeds"), { wallet: richWallet(4120) });
     expect(await panel("Your lender side")).toBeInTheDocument();
     expect(head()).toHaveTextContent("Close to collect");
-    expect(head()).toHaveTextContent("Waiting for you500 tUSDC");
+    expect(head()).toHaveTextContent("Repaid");
     await userEvent.click(
       within(await panel("Your lender side")).getByRole("button", {
         name: "Close",
@@ -214,11 +220,11 @@ describe("borrower side (UC2, UC4, UC6)", () => {
     expect(
       within(r).getByRole("button", { name: "Repay 620 tUSDC" }),
     ).toBeEnabled();
-    expect(head()).toHaveTextContent(/Due in \d+ d/);
+    expect(head()).toHaveTextContent(/Due.*in \d+ days?$/);
     expect(within(head()).getByRole("status")).toHaveTextContent(
       "Repay 620 tUSDC",
     );
-    expect(head()).toHaveTextContent("You get back3,000 ADA");
+    expect(r).toHaveTextContent(/You get back\s*3,000\s*ADA/);
     expect(
       screen.getByRole("img", {
         name: /^Opened .* repay from .* due .* the lender may claim from/,
@@ -234,7 +240,7 @@ describe("borrower side (UC2, UC4, UC6)", () => {
     expect(repay).toHaveAccessibleDescription(
       /Repayment opens on 3 May 2027\. There is no early repayment\./,
     );
-    expect(head()).toHaveTextContent(/Repayment opens in \d+ d/);
+    expect(head()).toHaveTextContent(/Repayment opens.*in \d+ days?$/);
   });
 
   it("after the grace: repayment closed, the lender may claim", async () => {
@@ -275,11 +281,19 @@ describe("UC9 transfer (Sell)", () => {
     const r = await panel("Your lender side");
     await userEvent.click(within(r).getByRole("button", { name: "Transfer" }));
     const form = within(r).getByRole("form", { name: "Transfer" });
-    expect(form).toHaveTextContent("Sending to a wrong address is permanent.");
+    expect(
+      screen.getByRole("dialog", { name: "Transfer lender side" }),
+    ).toContainElement(form);
+    expect(form).toHaveTextContent("Sending it is permanent.");
     expect(form).toHaveTextContent(
       "Custom payouts keep paying the old address.",
     );
-    expect(form).toHaveTextContent("Marketplace: on the roadmap.");
+    expect(
+      within(form).getByRole("button", { name: "About selling" }),
+    ).toHaveAccessibleDescription(/marketplace in the app is on the roadmap/);
+    // what moves with the token
+    expect(form).toHaveTextContent("You send1 lender token");
+    expect(form).toHaveTextContent("Repayment of620 tUSDC");
     const to = within(form).getByPlaceholderText("addr_test1…");
     await userEvent.type(to, "nope");
     expect(

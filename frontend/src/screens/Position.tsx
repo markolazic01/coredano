@@ -5,20 +5,17 @@ import { useApi } from "../app/useApi";
 import { useConfig, usePrice } from "../app/useMarket";
 import { useNow } from "../app/useNow";
 import { useWallet } from "../app/wallet";
+import { Button, type Importance } from "../components/Button";
+import { Card } from "../components/Card";
+import { Dot, StatusChip } from "../components/Chip";
+import { CountUp } from "../components/CountUp";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { CalendarButton } from "../components/TxSheet";
-import {
-  Countdown,
-  Facts,
-  InfoTip,
-  Load,
-  Notices,
-  Pill,
-  RiskBadge,
-  Skeleton,
-  pillTone,
-  WarnLine,
-} from "../components/ui";
+import { InfoTooltip } from "../components/InfoTooltip";
+import { LabelValues, type LabelValueRow } from "../components/LabelValue";
+import { Ribbon } from "../components/Ribbon";
+import { RiskMeter } from "../components/RiskMeter";
+import { Sheet } from "../components/Sheet";
+import { Load, Skeleton } from "../components/ui";
 import { ApiError } from "../lib/api/client";
 import type {
   ActionId,
@@ -30,33 +27,43 @@ import type {
 } from "../lib/api/schemas";
 import {
   formatAda,
+  formatDate,
+  formatIn,
   formatToken,
   formatWhen,
   formatWhole,
   shortAddress,
 } from "../lib/format";
+import { repayIcs } from "../lib/ics";
 import { addressProblem } from "../lib/lendForm";
 import {
   collateralFor,
   coverage,
   formatPct,
   ratioText,
+  RISK_TEXT,
   riskLine,
 } from "../lib/loan";
 import {
   ACTION_LABEL,
   actionsFor,
+  chipOf,
   NEEDS_FORM,
   noticesOf,
   phaseAt,
+  primaryAction,
+  refOf,
   statusOf,
-  timelineOf,
+  stepsOf,
   viewerOf,
   type ActionState,
+  type Notice,
   type Side,
   type Viewer,
 } from "../lib/position";
 import { END_TEXT, termWords } from "../lib/terms";
+import { RoleToken } from "./Portfolio";
+import "./Position.css";
 
 /** ROUTE-2: a shareable position page; every state of spec 4.1 renders, a 404 says so plainly. */
 export default function Position() {
@@ -71,13 +78,13 @@ export default function Position() {
     pos.error.status === 404
   ) {
     return (
-      <section className="card empty">
-        <h1 className="display">No such position yet.</h1>
-        <p className="muted">Just created? It shows up within a minute.</p>
-        <Link className="btn btn-secondary" to="/portfolio">
+      <Card className="ps-missing">
+        <h1>No such position yet.</h1>
+        <p className="ps-muted">Just created? It shows up within a minute.</p>
+        <Link className="yl-btn yl-btn--quiet" to="/portfolio">
           Back to portfolio
         </Link>
-      </section>
+      </Card>
     );
   }
   if (config.state === "error")
@@ -113,6 +120,8 @@ function useViewer(id: string): { viewer: Viewer; items: PortfolioItem[] } {
   return { viewer: viewerOf(items), items };
 }
 
+const ACCRUING = new Set(["running", "before-window", "repay-window", "grace"]);
+
 function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
   const now = useNow();
   const { wallet } = useWallet();
@@ -127,20 +136,17 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
     : viewer.borrower || viewer.oldBorrower
       ? "borrower"
       : null;
-  const sctx = {
+  const current = !viewer.oldBorrower || viewer.borrower;
+  const tok = (n: bigint) => formatToken(n, decimals, ticker);
+  const status = statusOf(p, side, current, {
     now,
     dayMs,
     ticker,
     decimals,
-    tok: (n: bigint) => formatToken(n, decimals, ticker),
+    tok,
     ada: (n: bigint) => `${formatWhole(n, 6)} ADA`,
-  };
-  const status = statusOf(
-    p,
-    side,
-    !viewer.oldBorrower || viewer.borrower,
-    sctx,
-  );
+  });
+  const chip = chipOf(p, side, current, now, dayMs, p.events);
   const phase = phaseAt(p, now);
   const acts = actionsFor(p, viewer, {
     now,
@@ -151,224 +157,531 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
   const unitOf = (s: Side) =>
     items.find((i) => i.side === s && (s === "lender" || i.current))?.unit ??
     null;
+  const amount = formatWhole(p.terms.principalAmount, decimals);
   const title =
     p.state === "offer"
-      ? `${formatWhole(p.terms.principalAmount, decimals)} ${ticker} offer`
-      : `${formatWhole(p.terms.principalAmount, decimals)} ${ticker} loan`;
+      ? `${amount} ${ticker} offer`
+      : side === "lender" && viewer.lender && !viewer.borrower
+        ? `${amount} ${ticker} lent`
+        : side === "borrower" && viewer.borrower && !viewer.lender
+          ? `${amount} ${ticker} borrowed`
+          : `${amount} ${ticker} loan`;
+  const notices = noticesOf(p, now, dayMs, p.events).filter(
+    (n) => n.text !== chip.word && CHIP_SAYS[n.kind] !== chip.word,
+  );
+  const ref = refOf(p);
+  const both = viewer.lender && viewer.borrower;
+  const mainSide: Side | null = both
+    ? "lender"
+    : viewer.lender
+      ? "lender"
+      : viewer.borrower
+        ? "borrower"
+        : null;
+
+  const lenderHero = viewer.lender && (
+    <LenderHero
+      p={p}
+      accruing={ACCRUING.has(phase)}
+      withdraw={acts.lender.find((a) => a.id === "withdraw") ?? null}
+    />
+  );
+  const borrowerHero = viewer.borrower && (
+    <BorrowerHero
+      p={p}
+      tok={tok}
+      repay={acts.borrower.find((a) => a.id === "repay") ?? null}
+      phase={phase}
+      extra={
+        both ? (
+          <ActionList
+            side="borrower"
+            acts={acts.borrower.filter((a) => a.id !== "repay")}
+            p={p}
+            config={config}
+            unit={unitOf("borrower")}
+          />
+        ) : null
+      }
+    />
+  );
+  const anyoneCard = acts.anyone.length > 0 && (
+    <ActionsCard
+      title={side === null ? "What you can do" : "Anyone can"}
+      region
+      side={null}
+      acts={acts.anyone}
+      p={p}
+      config={config}
+      unit={null}
+      price={quotePrice}
+    />
+  );
+
+  const grid = (
+    <div className="ps-grid">
+      <div className="ps-main">
+        {lenderHero}
+        {both ? (
+          <section aria-label="Your borrower side">{borrowerHero}</section>
+        ) : (
+          borrowerHero
+        )}
+        {viewer.oldBorrower && !viewer.borrower && (
+          <Card className="ps-old" aria-label="Your old borrower token">
+            <p>
+              Old borrower token: no longer does anything.
+              <InfoTooltip label="the old borrower token">
+                It is from an earlier loan of this position, which defaulted.
+              </InfoTooltip>
+            </p>
+          </Card>
+        )}
+        {phase !== "ended" && phase !== "closed" && p.state === "active" && (
+          <LoanClock p={p} now={now} config={config} side={side} />
+        )}
+        {p.state === "active" && p.collateralLovelace !== null && (
+          <Gauge
+            p={p}
+            price={price.state === "ready" ? price.data : null}
+            config={config}
+          />
+        )}
+        <History p={p} config={config} open={side === null} />
+      </div>
+      <aside className="ps-aside">
+        <Details p={p} config={config} side={side} />
+        {mainSide !== null && (
+          <ActionsCard
+            title={both ? "Lender actions" : "Actions"}
+            side={mainSide}
+            acts={(mainSide === "lender" ? acts.lender : acts.borrower).filter(
+              (a) => !HERO.has(a.id),
+            )}
+            p={p}
+            config={config}
+            unit={unitOf(mainSide)}
+          />
+        )}
+        {anyoneCard}
+      </aside>
+    </div>
+  );
 
   return (
-    <>
-      <Link to="/portfolio" className="btn-link back-link">
-        ← Portfolio
-      </Link>
-      <section className="card stack position-head" aria-label="Position">
-        <div className="card-top">
-          <h1 className="display">{title}</h1>
-          <Pill tone={pillTone(status.tone)}>{status.pill}</Pill>
-        </div>
-        <div className="badges">
-          <span className="badge">{termWords(p.terms.termMs, dayMs)}</span>
-          <span className="badge">
-            {ratioText(p.terms.ratioBps)} collateral
-          </span>
-          <span className="badge">
-            {p.terms.end.kind === "keepLending"
-              ? `Keep lending until ${formatWhen(p.terms.end.until, dayMs)}`
-              : END_TEXT[p.terms.end.kind]}
-          </span>
-          <RiskBadge risk={p.risk} />
-          {viewer.lender && (
-            <span className="tag-caps">You hold the lender token</span>
-          )}
-          {viewer.borrower && (
-            <span className="tag-caps">You hold the borrower token</span>
-          )}
-        </div>
-        <div className="headline-row">
-          <p className="lede position-headline" role="status">
+    <div className="ps">
+      <nav aria-label="Breadcrumb" className="ps-crumbs">
+        <Link to="/portfolio">Portfolio</Link> <span aria-hidden="true">/</span>{" "}
+        <span>{ref}</span>
+      </nav>
+      <section className="ps-head" aria-label="Position">
+        {side !== null && <RoleToken side={side} big />}
+        <div className="ps-head-main">
+          <p className="ps-role">
+            <b>
+              {side === "lender"
+                ? "Lender side"
+                : side === "borrower"
+                  ? "Borrower side"
+                  : ref}
+            </b>
+            <StatusChip tone={chip.tone}>{chip.word}</StatusChip>
+          </p>
+          <h1 className="num">{title}</h1>
+          <p className="ps-headline" role="status">
             {status.headline}
+            {status.tip && (
+              <InfoTooltip label={status.headline}>{status.tip}</InfoTooltip>
+            )}
           </p>
-          {status.tip && (
-            <InfoTip label={status.headline}>{status.tip}</InfoTip>
-          )}
+          <Notices list={notices} />
         </div>
-        <Facts rows={status.rows} label="Status" />
         {status.next && (
-          <Countdown at={status.next.at} now={now} label={status.next.label} />
+          <div className="ps-next">
+            <h2>{status.next.label}</h2>
+            <p className="ps-next-date num">
+              {formatWhen(status.next.at, dayMs)}
+            </p>
+            <p className="ps-next-rel num">
+              {status.next.at <= now ? "now" : formatIn(status.next.at, now)}
+            </p>
+          </div>
         )}
-        <Notices
-          list={noticesOf(p, now, dayMs, p.events).filter(
-            (n) => n.text !== status.pill,
-          )}
-        />
       </section>
-
-      {phase !== "ended" && phase !== "closed" && p.state === "active" && (
-        <LoanClock p={p} now={now} config={config} />
-      )}
-      {p.state === "active" && p.collateralLovelace !== null && (
-        <Gauge
-          p={p}
-          price={price.state === "ready" ? price.data : null}
-          config={config}
-        />
-      )}
-
-      {viewer.lender && (
-        <SidePanel
-          title="Your lender side"
-          side="lender"
-          acts={acts.lender}
-          p={p}
-          config={config}
-          unit={unitOf("lender")}
+      {mainSide === null ? (
+        grid
+      ) : (
+        <section
+          className="ps-side"
+          aria-label={
+            mainSide === "lender" ? "Your lender side" : "Your borrower side"
+          }
         >
-          <Facts
-            rows={[
-              {
-                label: "Rewards so far",
-                value: formatAda(p.stake.earnedLovelace),
-              },
-              {
-                label: "Ready to withdraw",
-                value: formatAda(p.stake.withdrawableLovelace),
-              },
-              {
-                label: "Withdrawn",
-                value: formatAda(p.stake.withdrawnLovelace),
-              },
-              ...(p.estYieldPct === null
-                ? []
-                : [
-                    {
-                      label: "Est. yield",
-                      value: `~${formatPct(p.estYieldPct)} /yr`,
-                      tip: "In ADA, only while lent. An estimate, never a promise.",
-                    },
-                  ]),
-            ]}
-          />
-        </SidePanel>
-      )}
-      {viewer.borrower && (
-        <SidePanel
-          title="Your borrower side"
-          side="borrower"
-          acts={acts.borrower}
-          p={p}
-          config={config}
-          unit={unitOf("borrower")}
-        >
-          <Facts
-            rows={[
-              {
-                label: "You repay",
-                value: formatToken(p.terms.principalAmount, decimals, ticker),
-              },
-              {
-                label: "You get back",
-                value:
-                  p.collateralLovelace === null
-                    ? "—"
-                    : formatAda(p.collateralLovelace),
-              },
-              {
-                label: "Interest",
-                value: "None",
-                tip: "The staking rewards of the locked ADA go to the lender.",
-              },
-            ]}
-          />
-        </SidePanel>
-      )}
-      {viewer.oldBorrower && !viewer.borrower && (
-        <section className="card notice" aria-label="Your old borrower token">
-          <p>
-            Old borrower token: no longer does anything.
-            <InfoTip label="the old borrower token">
-              It is from an earlier loan of this position, which defaulted.
-            </InfoTip>
-          </p>
+          {grid}
         </section>
       )}
-      {acts.anyone.length > 0 && (
-        <SidePanel
-          title={side === null ? "What you can do" : "Anyone can"}
-          side={null}
-          acts={acts.anyone}
-          p={p}
-          config={config}
-          unit={null}
-          price={quotePrice}
-        ></SidePanel>
-      )}
+    </div>
+  );
+}
 
-      <details className="card details" open={side === null}>
-        <summary className="strong">Terms and history</summary>
-        <Facts
-          label="Terms"
-          rows={[
+/** The hero cards carry these; the actions card lists the rest. */
+const HERO: ReadonlySet<ActionId> = new Set<ActionId>(["withdraw", "repay"]);
+
+/** A notice the chip already says in its own word. */
+const CHIP_SAYS: Partial<Record<Notice["kind"], string>> = {
+  reposted: "Reposted",
+  "still-waiting": "Still waiting",
+  "due-soon": "Due soon",
+  "notice-given": "Notice given",
+};
+
+/** The notices of spec 7 that the chip does not already say; a live region. */
+function Notices({ list }: { list: Notice[] }) {
+  if (list.length === 0) return null;
+  const loud = new Set<Notice["kind"]>([
+    "window-open",
+    "due-soon",
+    "defaulted",
+  ]);
+  return (
+    <ul className="ps-notices" aria-label="Notices" aria-live="polite">
+      {list.map((n) => (
+        <li key={n.kind}>
+          {loud.has(n.kind) && <Dot />}
+          {n.text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Rewards so far, with the one light loop while rewards accrue (frame Position lender). */
+function LenderHero({
+  p,
+  accruing,
+  withdraw,
+}: {
+  p: PositionDetail;
+  accruing: boolean;
+  withdraw: ActionState | null;
+}) {
+  const { start, pending } = useTx();
+  const busy = pending.has(p.id);
+  const ready = formatAda(p.stake.withdrawableLovelace);
+  return (
+    <Card raised flush className="ps-rewards" aria-labelledby={`${p.id}-rw`}>
+      <div className="ps-rewards-top">
+        <div>
+          <h2 id={`${p.id}-rw`} className="ps-label">
+            Rewards so far
+            <InfoTooltip label="rewards">
+              ADA staking rewards from the locked ADA, your share after the
+              treasury. Paid every epoch. Variable, not guaranteed.
+            </InfoTooltip>
+          </h2>
+          <p className="ps-fig">
+            <CountUp
+              className="yl-fig num yl-kv--accent"
+              value={p.stake.earnedLovelace}
+              from={0n}
+              duration={1000}
+              format={(n) => formatAda(n).replace(/ ADA$/, "")}
+            />{" "}
+            <span className="yl-unit">ADA</span>
+          </p>
+          <p className="ps-muted num">
+            Ready to withdraw {ready}
+            {p.estYieldPct !== null && accruing && (
+              <> · ~{formatPct(p.estYieldPct)} /yr while lent</>
+            )}
+          </p>
+        </div>
+        {withdraw && (
+          <ActionButton
+            a={withdraw}
+            p={p}
+            sideKey="lender"
+            importance="quiet"
+            busy={busy}
+            onRun={() => {
+              start({ kind: "withdraw", position: p });
+            }}
+          />
+        )}
+      </div>
+      <div className="ps-rewards-ribbon" aria-hidden="true">
+        <Ribbon height={120} strokeWidth={1.6} flow={accruing} />
+      </div>
+    </Card>
+  );
+}
+
+/** You repay / you get back, the one warning line and the one solid Repay (frame Position borrower). */
+function BorrowerHero({
+  p,
+  tok,
+  repay,
+  phase,
+  extra,
+}: {
+  p: PositionDetail;
+  tok: (n: bigint) => string;
+  repay: ActionState | null;
+  phase: string;
+  extra: ReactNode;
+}) {
+  const { start, pending } = useTx();
+  const busy = pending.has(p.id);
+  const [amount = "", unit = ""] = splitUnit(tok(p.terms.principalAmount));
+  const live = phase === "repay-window" || phase === "grace";
+  return (
+    <Card raised className="ps-repay" aria-labelledby={`${p.id}-rp`}>
+      <div className="ps-repay-figs">
+        <div>
+          <h2 id={`${p.id}-rp`} className="ps-label">
+            You repay
+          </h2>
+          <p className="ps-fig">
+            <span className="yl-fig num">{amount}</span>{" "}
+            <span className="yl-unit">{unit}</span>
+          </p>
+        </div>
+        <div className="ps-repay-back">
+          <h3 className="ps-label">You get back</h3>
+          <p>
+            <span className="ps-fig-md num">
+              {p.collateralLovelace === null
+                ? "—"
+                : formatWhole(p.collateralLovelace, 6)}
+            </span>{" "}
+            <span className="yl-unit">ADA</span>
+          </p>
+        </div>
+      </div>
+      {live && (
+        <p className="ps-warn">
+          <WarnIcon />
+          Miss the window and the ADA goes to the lender.
+        </p>
+      )}
+      {repay && (
+        <ActionButton
+          a={repay}
+          p={p}
+          sideKey="borrower"
+          importance={repay.enabled ? "primary" : "quiet"}
+          wide
+          busy={busy}
+          label={`Repay ${tok(p.terms.principalAmount)}`}
+          onRun={() => {
+            start({ kind: "repay", position: p });
+          }}
+        />
+      )}
+      {extra}
+    </Card>
+  );
+}
+
+const splitUnit = (s: string): string[] => {
+  const i = s.lastIndexOf(" ");
+  return i < 0 ? [s, ""] : [s.slice(0, i), s.slice(i + 1)];
+};
+
+function WarnIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+      <path
+        d="M9 2l7.5 13h-15z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9 7v3.5M9 12.6v.1"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/** The facts of the loan: about five label / value rows for the viewer's side. */
+function Details({
+  p,
+  config,
+  side,
+}: {
+  p: PositionDetail;
+  config: AppConfig;
+  side: Side | null;
+}) {
+  const { decimals, ticker } = config.principal;
+  const dayMs = config.dayMs;
+  const locked =
+    p.collateralLovelace === null
+      ? null
+      : `${formatWhole(p.collateralLovelace, 6)} ADA`;
+  const collateral = `${ratioText(p.terms.ratioBps)}${p.risk ? ` · ${RISK_TEXT[p.risk.label]}` : ""}`;
+  const end =
+    p.terms.end.kind === "keepLending"
+      ? `Keep lending to ${formatWhen(p.terms.end.until, dayMs)}`
+      : END_TEXT[p.terms.end.kind];
+  const term = termWords(p.terms.termMs, dayMs);
+  const rows: LabelValueRow[] =
+    side === "borrower"
+      ? [
+          ...(locked === null ? [] : [{ label: "ADA locked", value: locked }]),
+          {
+            label: "Borrowed",
+            value: formatToken(p.terms.principalAmount, decimals, ticker),
+          },
+          {
+            label: "Interest",
+            value: "None",
+            tip: "The staking rewards of the locked ADA go to the lender.",
+          },
+          {
+            label: "Liquidation",
+            value: "None",
+            tip: "Nothing is ever sold, whatever the price of ADA does.",
+          },
+          { label: "Term", value: term },
+        ]
+      : side === "lender"
+        ? [
+            ...(locked === null
+              ? []
+              : [{ label: "Borrower locked", value: locked }]),
+            { label: "Collateral", value: collateral },
+            { label: "Term", value: term },
+            { label: "At the end", value: end },
+            {
+              label: "Payouts go to",
+              value:
+                p.terms.rewardsTo === null && p.terms.proceedsTo === null
+                  ? "Token holder"
+                  : "Custom",
+              tip:
+                p.terms.rewardsTo === null && p.terms.proceedsTo === null
+                  ? undefined
+                  : payoutsTip(p.terms.rewardsTo, p.terms.proceedsTo),
+            },
+            {
+              label: "Withdrawn",
+              value: formatAda(p.stake.withdrawnLovelace),
+            },
+          ]
+        : [
             {
               label: "Amount",
               value: formatToken(p.terms.principalAmount, decimals, ticker),
             },
             { label: "Collateral", value: ratioText(p.terms.ratioBps) },
-            {
-              label: "Least ADA locked",
-              value: formatAda(p.terms.minCollateralLovelace),
-            },
-            { label: "Term", value: termWords(p.terms.termMs, dayMs) },
-            {
-              label: "Rewards to",
-              value:
-                p.terms.rewardsTo === null
-                  ? "Lender token holder"
-                  : shortAddress(p.terms.rewardsTo),
-            },
-            {
-              label: "Repayments to",
-              value:
-                p.terms.proceedsTo === null
-                  ? "Lender token holder"
-                  : shortAddress(p.terms.proceedsTo),
-            },
-            { label: "Loan number", value: String(p.cycle + 1) },
-            {
-              label: "Reserve",
-              value: formatAda(p.reserveLovelace),
-              tip: "A little ADA kept at the position; it comes back on close.",
-            },
-            ...(p.risk
-              ? [
-                  {
-                    label: "Back-test",
-                    value: `${formatPct(p.risk.defaultPct)} defaulted`,
-                    tip: `Since Apr 2018: ${riskLine(p.risk)}.`,
-                  },
-                ]
-              : []),
-            {
-              label: "Stake account",
-              value: shortAddress(p.stake.rewardAddress),
-            },
-          ]}
-        />
-        <h2 className="display small-head">History</h2>
-        <ol className="events">
-          {p.events
-            .filter((e) => e.type !== "vote")
-            .map((e) => (
-              <li key={e.txHash + e.type} className="num">
-                <span>{eventText(e)}</span>{" "}
-                <span className="muted small">{formatWhen(e.time, dayMs)}</span>{" "}
-                <span className="muted small mono">
-                  {e.txHash.slice(0, 8)}…
-                </span>
-              </li>
-            ))}
-        </ol>
-      </details>
-    </>
+            { label: "Term", value: term },
+            { label: "At the end", value: end },
+            ...(locked === null
+              ? []
+              : [{ label: "ADA locked", value: locked }]),
+          ];
+  return (
+    <Card className="ps-details" aria-label="Details">
+      {p.risk !== null && (
+        <p className="ps-risk">
+          <RiskMeter risk={p.risk} />
+          <InfoTooltip label="the risk" align="end">
+            {`Since Apr 2018: ${riskLine(p.risk)}.`}
+          </InfoTooltip>
+        </p>
+      )}
+      <LabelValues rows={rows} />
+    </Card>
+  );
+}
+
+const payoutsTip = (rewardsTo: string | null, proceedsTo: string | null) =>
+  [
+    `Rewards to ${rewardsTo === null ? "the lender token holder" : shortAddress(rewardsTo)}`,
+    `repayments to ${proceedsTo === null ? "the lender token holder" : shortAddress(proceedsTo)}`,
+  ].join("; ") + ".";
+
+/** Terms and history (the facts behind the card, every event). */
+function History({
+  p,
+  config,
+  open,
+}: {
+  p: PositionDetail;
+  config: AppConfig;
+  open: boolean;
+}) {
+  const { decimals, ticker } = config.principal;
+  const dayMs = config.dayMs;
+  return (
+    <details className="yl-card ps-history" open={open}>
+      <summary>Terms and history</summary>
+      <LabelValues
+        label="Terms"
+        rows={[
+          {
+            label: "Amount",
+            value: formatToken(p.terms.principalAmount, decimals, ticker),
+          },
+          { label: "Collateral", value: ratioText(p.terms.ratioBps) },
+          {
+            label: "Least ADA locked",
+            value: formatAda(p.terms.minCollateralLovelace),
+          },
+          {
+            label: "Rewards to",
+            value:
+              p.terms.rewardsTo === null
+                ? "Lender token holder"
+                : shortAddress(p.terms.rewardsTo),
+          },
+          {
+            label: "Repayments to",
+            value:
+              p.terms.proceedsTo === null
+                ? "Lender token holder"
+                : shortAddress(p.terms.proceedsTo),
+          },
+          { label: "Loan number", value: String(p.cycle + 1) },
+          {
+            label: "Reserve",
+            value: formatAda(p.reserveLovelace),
+            tip: "A little ADA kept at the position; it comes back on close.",
+          },
+          ...(p.risk
+            ? [
+                {
+                  label: "Back-test",
+                  value: `${formatPct(p.risk.defaultPct)} defaulted`,
+                  tip: `Since Apr 2018: ${riskLine(p.risk)}.`,
+                },
+              ]
+            : []),
+          {
+            label: "Stake account",
+            value: shortAddress(p.stake.rewardAddress),
+          },
+        ]}
+      />
+      <h2 className="ps-label ps-events-h">History</h2>
+      <ol className="ps-events">
+        {p.events
+          .filter((e) => e.type !== "vote")
+          .map((e) => (
+            <li key={e.txHash + e.type} className="num">
+              <span>{eventText(e)}</span>
+              <span className="ps-muted">{formatWhen(e.time, dayMs)}</span>
+              <span className="ps-muted ps-mono">{e.txHash.slice(0, 8)}…</span>
+            </li>
+          ))}
+      </ol>
+    </details>
   );
 }
 
@@ -391,34 +704,36 @@ export function eventText(e: EventView): string {
   return `${EVENT_TEXT[e.type]}${e.cycle > 0 ? ` (loan ${String(e.cycle + 1)})` : ""}`;
 }
 
-/** Opened → repay window → due → grace → claimable (spec 4.1); renewable: the period and the notice. */
+/** Offer posted → taken → repay window → claim (frame Position); renewable: the period and the notice. */
 function LoanClock({
   p,
   now,
   config,
+  side,
 }: {
   p: PositionDetail;
   now: number;
   config: AppConfig;
+  side: Side | null;
 }) {
-  const t = timelineOf(p, now);
   const dayMs = config.dayMs;
-  if (t === null) {
+  const s = stepsOf(p, p.events, side, now, dayMs);
+  if (s === null) {
     const r = p.renewal;
     return (
-      <section className="card stack" aria-label="Renewal">
-        <h2 className="display">
+      <Card className="ps-renew" aria-label="Renewal">
+        <h2 className="ps-h2">
           Renews every {termWords(p.terms.termMs, dayMs)}
-          <InfoTip label="renewal">
+          <InfoTooltip label="renewal">
             No transaction is needed to renew. Without notice there is no due
             date and no repayment.
-          </InfoTip>
+          </InfoTooltip>
         </h2>
         {r && (
-          <Facts
+          <LabelValues
             rows={[
               {
-                label: "Next renewal",
+                label: "Renews on",
                 value: formatWhen(r.nextPeriodEnd, dayMs),
               },
               {
@@ -429,45 +744,81 @@ function LoanClock({
             ]}
           />
         )}
-      </section>
+      </Card>
     );
   }
   const repayFrom = p.repayFrom ?? 0;
   const claimFrom = p.claimFrom ?? 0;
-  const pct = (x: number) => `${String(x * 100)}%`;
+  const pct = `${String(Math.round(s.today * 1000) / 10)}%`;
   return (
-    <section className="card stack" aria-label="Loan timeline">
+    <Card className="ps-clock" aria-labelledby={`${p.id}-tl`}>
+      <div className="ps-clock-head">
+        <h2 id={`${p.id}-tl`} className="ps-h2">
+          Timeline
+        </h2>
+        <Button
+          size="sm"
+          onClick={() => {
+            downloadIcs({
+              uid: p.id,
+              from: repayFrom,
+              to: claimFrom,
+              now,
+              title: `Repay ${formatToken(p.terms.principalAmount, config.principal.decimals, config.principal.ticker)}`,
+            });
+          }}
+        >
+          Add to calendar
+        </Button>
+      </div>
       <div
-        className="timeline"
+        className="ps-tl"
         role="img"
-        aria-label={`Opened ${formatWhen(t.start, dayMs)}; repay from ${formatWhen(repayFrom, dayMs)}; due ${formatWhen(p.due ?? 0, dayMs)}; the lender may claim from ${formatWhen(claimFrom, dayMs)}`}
+        aria-label={`Opened ${formatWhen(p.openedAt ?? 0, dayMs)}; repay from ${formatWhen(repayFrom, dayMs)}; due ${formatWhen(p.due ?? 0, dayMs)}; the lender may claim from ${formatWhen(claimFrom, dayMs)}`}
       >
-        <div className="timeline-bar">
-          <div className="timeline-done" style={{ width: pct(t.today) }} />
-          <div
-            className="timeline-window"
-            style={{ left: pct(t.window), width: pct(t.due - t.window) }}
-          />
-          <div className="timeline-grace" style={{ left: pct(t.due) }} />
-          <div className="timeline-today" style={{ left: pct(t.today) }} />
-        </div>
-        <div className="timeline-labels small muted num">
-          <span>Opened {formatWhen(t.start, dayMs)}</span>
-          <span>Due {formatWhen(p.due ?? 0, dayMs)}</span>
-          <span>Claimable {formatWhen(claimFrom, dayMs)}</span>
-        </div>
-      </div>
-      <div className="row-actions">
-        <CalendarButton
-          uid={p.id}
-          from={repayFrom}
-          to={claimFrom}
-          title={`Repay ${formatToken(p.terms.principalAmount, config.principal.decimals, config.principal.ticker)}`}
-          now={now}
+        <span
+          className="ps-tl-fill"
+          style={{ width: `calc((100% - 16px) * ${String(s.today)})` }}
         />
+        <span
+          className="ps-tl-now"
+          style={{ left: `calc(8px + (100% - 16px) * ${String(s.today)})` }}
+        />
+        <span className="ps-tl-today num" style={{ left: pct }}>
+          Today · {formatWhen(now, dayMs).replace(/ \d{4}$/, "")}
+        </span>
+        {s.steps.map((st) => (
+          <div
+            key={st.label}
+            className={`ps-step${st.done ? " ps-step--done" : ""}`}
+          >
+            <i />
+            <b>{st.label}</b>
+            <span className="num">{st.when}</span>
+          </div>
+        ))}
       </div>
-    </section>
+    </Card>
   );
+}
+
+function downloadIcs(props: {
+  uid: string;
+  from: number;
+  to: number;
+  title: string;
+  now: number;
+}) {
+  const ics = repayIcs({
+    ...props,
+    description: `YieldLoan repay window: ${formatDate(props.from)} to ${formatDate(props.to)}.`,
+  });
+  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "yieldloan-repay.ics";
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 /** The locked ADA against the loan at the published price; informational, nothing is ever sold. */
@@ -493,15 +844,15 @@ function Gauge({
   const tone =
     cover >= 1.5 ? "comfortable" : cover >= 1 ? "tight" : "under-water";
   return (
-    <section className="card stack" aria-label="Collateral">
-      <div className="card-top">
-        <h2 className="display">Collateral</h2>
-        <span className={`strong health health--${tone}`}>
+    <Card className="ps-gauge" aria-label="Collateral">
+      <div className="ps-clock-head">
+        <h2 className="ps-h2">Collateral</h2>
+        <span className={`ps-gauge-word ps-gauge-word--${tone} num`}>
           ADA worth {cover.toFixed(1)}× the loan
         </span>
       </div>
       <div
-        className="gauge"
+        className="ps-meter"
         role="meter"
         aria-label="Locked ADA value as a multiple of the loan"
         aria-valuemin={0}
@@ -510,55 +861,96 @@ function Gauge({
         aria-valuetext={`${cover.toFixed(1)} times the loan`}
       >
         <div
-          className={`gauge-fill gauge-fill--${tone}`}
+          className={`ps-meter-fill ps-meter-fill--${tone}`}
           style={{ width: `${String(at * 100)}%` }}
         />
         <div
-          className="gauge-mark"
+          className="ps-meter-mark"
           style={{ left: `${String((1 / max) * 100)}%` }}
           aria-hidden="true"
         />
       </div>
-      <p className="small muted">
+      <p className="ps-muted ps-inline num">
         {formatAda(p.collateralLovelace, 0)} at 1 ADA ={" "}
         {price.adaPrice.toFixed(2)} {ticker}
-        <InfoTip label="the gauge">
+        <InfoTooltip label="the gauge">
           The protocol's published price, for information only. The mark is 1×:
           below it the ADA is worth less than the repayment. Nothing is ever
           sold; there is no liquidation.
-        </InfoTip>
+        </InfoTooltip>
       </p>
-    </section>
+    </Card>
   );
 }
 
 type FormId = "setPayouts" | "transfer";
 
-/** One side's buttons; disabled ones say why (INTERFACES.md 5). */
-function SidePanel({
-  title,
-  side,
-  acts,
+/** One button; a disabled one says why, next to it (INTERFACES.md 5). */
+function ActionButton({
+  a,
   p,
-  config,
-  unit,
-  price = null,
-  children,
+  sideKey,
+  importance,
+  wide = false,
+  busy,
+  label,
+  note,
+  expanded,
+  onRun,
 }: {
-  title: string;
-  side: Side | null;
-  acts: ActionState[];
+  a: ActionState;
   p: PositionDetail;
-  config: AppConfig;
-  unit: string | null;
-  /** a fresh published price, to quote a Take from this page */
-  price?: PriceView | null;
-  children?: ReactNode;
+  sideKey: string;
+  importance: Importance;
+  wide?: boolean;
+  busy: boolean;
+  label?: string;
+  note?: string | undefined;
+  expanded?: boolean | undefined;
+  onRun: () => void;
 }) {
-  const { start, pending } = useTx();
-  const [form, setForm] = useState<FormId | null>(null);
-  const busy = pending.has(p.id);
-  const run = (id: ActionId) => {
+  const reasonId = `${p.id}-${sideKey}-${a.id}-why`;
+  return (
+    <div className={`ps-action${wide ? " ps-action--wide" : ""}`}>
+      <Button
+        importance={importance}
+        wide={wide}
+        disabled={!a.enabled || busy}
+        aria-describedby={a.reason ? reasonId : undefined}
+        aria-expanded={expanded}
+        data-action={a.id}
+        onClick={onRun}
+      >
+        {label ??
+          (a.id === "close" && p.state === "offer"
+            ? "Close offer"
+            : ACTION_LABEL[a.id])}
+      </Button>
+      {note && a.enabled && (
+        <span className="ps-note" aria-hidden="true">
+          {note}
+        </span>
+      )}
+      {a.reason && (
+        <span id={reasonId} className="ps-reason">
+          {a.reason}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const NOTE: Partial<Record<ActionId, string>> = { transfer: "send or sell" };
+
+/** The run of each action: a sheet for the transaction, or a small form first. */
+function useRun(
+  p: PositionDetail,
+  side: Side | null,
+  price: PriceView | null,
+  open: (f: FormId) => void,
+) {
+  const { start } = useTx();
+  return (id: ActionId) => {
     switch (id) {
       case "take":
         start({
@@ -591,7 +983,7 @@ function SidePanel({
         return;
       case "setPayouts":
       case "transfer":
-        setForm((f) => (f === id ? null : id));
+        open(id);
         return;
       case "changePool":
       case "changeVote":
@@ -599,68 +991,129 @@ function SidePanel({
         return;
     }
   };
-  const danger = (id: ActionId) => id === "claim";
+}
+
+/** A side's buttons: the one solid action first, the rest quiet; forms open in a sheet. */
+function ActionList({
+  side,
+  acts,
+  p,
+  config,
+  unit,
+  price = null,
+}: {
+  side: Side | null;
+  acts: ActionState[];
+  p: PositionDetail;
+  config: AppConfig;
+  unit: string | null;
+  price?: PriceView | null;
+}) {
+  const { start, pending } = useTx();
+  const [form, setForm] = useState<FormId | null>(null);
+  const busy = pending.has(p.id);
+  const run = useRun(p, side, price, setForm);
+  const solid = primaryAction(acts);
+  // The solid one first, then what can run now, then the disabled ones with their reason.
+  const rank = (a: ActionState) => (a.id === solid ? 0 : a.enabled ? 1 : 2);
+  const sorted = [...acts].sort((a, b) => rank(a) - rank(b));
   return (
-    <section className="card stack side-panel" aria-label={title}>
-      <h2 className="display">{title}</h2>
-      {children}
+    <>
       {busy && (
-        <p className="pill pill--neutral shimmer" role="status">
+        <p className="ps-busy shimmer" role="status">
           Confirming a transaction…
         </p>
       )}
-      <div className="action-grid">
-        {acts.map((a) => {
-          const reasonId = `${p.id}-${side ?? "any"}-${a.id}-why`;
-          const primary =
-            a.enabled && !NEEDS_FORM.has(a.id) && a.id !== "withdraw";
-          return (
-            <div key={a.id} className="action">
-              <button
-                type="button"
-                className={`btn ${primary ? (danger(a.id) ? "btn-danger" : "btn-primary") : "btn-secondary"}`}
-                disabled={!a.enabled || busy}
-                aria-describedby={a.reason ? reasonId : undefined}
-                aria-expanded={NEEDS_FORM.has(a.id) ? form === a.id : undefined}
-                onClick={() => {
-                  run(a.id);
-                }}
-              >
-                {a.id === "close" && p.state === "offer"
-                  ? "Close offer"
-                  : ACTION_LABEL[a.id]}
-                {a.id === "repay" &&
-                  ` ${formatToken(p.terms.principalAmount, config.principal.decimals, config.principal.ticker)}`}
-              </button>
-              {a.reason && (
-                <span id={reasonId} className="small muted">
-                  {a.reason}
-                </span>
-              )}
-            </div>
-          );
-        })}
+      <div className="ps-actions">
+        {sorted.map((a) => (
+          <ActionButton
+            key={a.id}
+            a={a}
+            p={p}
+            sideKey={side ?? "any"}
+            importance={
+              a.id === solid ? (a.id === "claim" ? "ink" : "primary") : "quiet"
+            }
+            wide
+            busy={busy}
+            note={NOTE[a.id]}
+            expanded={NEEDS_FORM.has(a.id) ? form === a.id : undefined}
+            onRun={() => {
+              run(a.id);
+            }}
+          />
+        ))}
       </div>
       {form === "setPayouts" && (
-        <PayoutsForm
-          p={p}
-          loanAddress={config.deployment.loan.address}
-          onReview={(rewardsTo, proceedsTo) => {
-            start({ kind: "setPayouts", position: p, rewardsTo, proceedsTo });
+        <Sheet
+          title="Change payouts"
+          onClose={() => {
+            setForm(null);
           }}
-        />
+        >
+          <PayoutsForm
+            p={p}
+            loanAddress={config.deployment.loan.address}
+            onReview={(rewardsTo, proceedsTo) => {
+              setForm(null);
+              start({ kind: "setPayouts", position: p, rewardsTo, proceedsTo });
+            }}
+          />
+        </Sheet>
       )}
       {form === "transfer" && side !== null && unit !== null && (
-        <TransferForm
-          p={p}
-          side={side}
-          loanAddress={config.deployment.loan.address}
-          onReview={(to) => {
-            start({ kind: "transfer", position: p, side, unit, to });
+        <Sheet
+          title={`Transfer ${side} side`}
+          onClose={() => {
+            setForm(null);
           }}
-        />
+        >
+          <TransferForm
+            p={p}
+            side={side}
+            ticker={config.principal.ticker}
+            decimals={config.principal.decimals}
+            loanAddress={config.deployment.loan.address}
+            onReview={(to) => {
+              setForm(null);
+              start({ kind: "transfer", position: p, side, unit, to });
+            }}
+          />
+        </Sheet>
       )}
-    </section>
+    </>
+  );
+}
+
+function ActionsCard({
+  title,
+  region = false,
+  ...rest
+}: {
+  title: string;
+  /** a landmark of its own (anyone's actions); a side's card sits in the side's region */
+  region?: boolean;
+  side: Side | null;
+  acts: ActionState[];
+  p: PositionDetail;
+  config: AppConfig;
+  unit: string | null;
+  price?: PriceView | null;
+}) {
+  if (rest.acts.length === 0) return null;
+  const id = `${rest.p.id}-${rest.side ?? "any"}-acts`;
+  return (
+    <Card
+      className="ps-act-card"
+      {...(region
+        ? { "aria-label": title }
+        : { "aria-labelledby": id, role: "group" })}
+    >
+      <h2 id={id} className="ps-label">
+        {title}
+      </h2>
+      <ActionList {...rest} />
+    </Card>
   );
 }
 
@@ -684,7 +1137,7 @@ function PayoutsForm({
     (proceeds.trim() || null) === p.terms.proceedsTo;
   return (
     <form
-      className="inline-form"
+      className="ps-form"
       aria-label="Change payouts"
       onSubmit={(e) => {
         e.preventDefault();
@@ -692,54 +1145,78 @@ function PayoutsForm({
           onReview(rewards.trim() || null, proceeds.trim() || null);
       }}
     >
-      <label className="stack-tight">
-        <span className="strong small">Send rewards to</span>
-        <input
-          className="text-input mono"
-          placeholder="Whoever holds the lender token"
-          value={rewards}
-          aria-invalid={rp !== null}
-          spellCheck={false}
-          onChange={(e) => {
-            setRewards(e.target.value);
-          }}
-        />
-        {rp && <span className="field-error">{rp}</span>}
-      </label>
-      <label className="stack-tight">
-        <span className="strong small">Send repayments to</span>
-        <input
-          className="text-input mono"
-          placeholder="Whoever holds the lender token"
-          value={proceeds}
-          aria-invalid={pp !== null}
-          spellCheck={false}
-          onChange={(e) => {
-            setProceeds(e.target.value);
-          }}
-        />
-        {pp && <span className="field-error">{pp}</span>}
-      </label>
-      <p className="small muted">Empty pays the lender token holder.</p>
-      <button
+      <AddressField
+        label="Send rewards to"
+        value={rewards}
+        problem={rp}
+        placeholder="Whoever holds the lender token"
+        onChange={setRewards}
+      />
+      <AddressField
+        label="Send repayments to"
+        value={proceeds}
+        problem={pp}
+        placeholder="Whoever holds the lender token"
+        onChange={setProceeds}
+      />
+      <p className="ps-muted">Empty pays the lender token holder.</p>
+      <Button
         type="submit"
-        className="btn btn-primary"
+        importance="primary"
+        wide
         disabled={rp !== null || pp !== null || same}
       >
         Review
-      </button>
+      </Button>
     </form>
   );
 }
 
+function AddressField({
+  label,
+  value,
+  problem,
+  placeholder,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  problem: string | null;
+  placeholder: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="ps-field">
+      <span>{label}</span>
+      <input
+        className={`ps-input${problem ? " ps-input--err" : ""}`}
+        placeholder={placeholder}
+        value={value}
+        aria-invalid={problem !== null}
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+      />
+      {problem && <span className="yl-errline">{problem}</span>}
+    </label>
+  );
+}
+
+/** Transfer (frame Transfer): the token, the address, what moves with it, one warning. */
 function TransferForm({
   p,
   side,
+  ticker,
+  decimals,
   loanAddress,
   onReview,
 }: {
   p: PositionDetail;
   side: Side;
+  ticker: string;
+  decimals: number;
   loanAddress: string;
   onReview: (to: string) => void;
 }) {
@@ -748,54 +1225,93 @@ function TransferForm({
   const custom =
     side === "lender" &&
     (p.terms.rewardsTo !== null || p.terms.proceedsTo !== null);
+  const principal = formatToken(p.terms.principalAmount, decimals, ticker);
+  const moves: LabelValueRow[] =
+    side === "lender"
+      ? [
+          { label: "You send", value: "1 lender token" },
+          ...(p.terms.rewardsTo === null
+            ? [
+                {
+                  label: "Rewards not withdrawn",
+                  value: formatAda(p.stake.withdrawableLovelace),
+                },
+              ]
+            : []),
+          ...(p.state === "active"
+            ? [{ label: "Repayment of", value: principal }]
+            : []),
+        ]
+      : [
+          { label: "You send", value: "1 borrower token" },
+          { label: "Right to repay", value: principal },
+          ...(p.collateralLovelace === null
+            ? []
+            : [
+                {
+                  label: "ADA you get back",
+                  value: `${formatWhole(p.collateralLovelace, 6)} ADA`,
+                },
+              ]),
+        ];
   return (
     <form
-      className="inline-form"
+      className="ps-form"
       aria-label="Transfer"
       onSubmit={(e) => {
         e.preventDefault();
         if (to.trim() !== "" && problem === null) onReview(to.trim());
       }}
     >
-      <p className="small muted">
+      <div className="ps-tokenwell">
+        <RoleToken side={side} />
+        <div>
+          <b>
+            {side === "lender" ? "Lender side token" : "Borrower side token"}
+          </b>
+          <p className="ps-muted num">
+            {refOf(p)} · {principal}
+          </p>
+        </div>
+      </div>
+      <p className="ps-muted">
         The new holder gets the {side} side at once.
+        <InfoTooltip label="selling" align="end">
+          Whoever holds the token holds the side. To sell, send it to the buyer,
+          or list it on any Cardano marketplace yourself. A marketplace in the
+          app is on the roadmap.
+        </InfoTooltip>
       </p>
-      <label className="stack-tight">
-        <span className="strong small">To address</span>
-        <input
-          className="text-input mono"
-          placeholder="addr_test1…"
-          value={to}
-          aria-invalid={problem !== null}
-          spellCheck={false}
-          onChange={(e) => {
-            setTo(e.target.value);
-          }}
-        />
-        {problem && <span className="field-error">{problem}</span>}
-      </label>
-      <WarnLine text="Sending to a wrong address is permanent." />
+      <AddressField
+        label="To address"
+        value={to}
+        problem={problem}
+        placeholder="addr_test1…"
+        onChange={setTo}
+      />
+      <LabelValues rows={moves} closed />
+      <p className="ps-warn ps-warn--line">
+        <WarnIcon />
+        Sending it is permanent.
+      </p>
       {custom && (
-        <WarnLine
-          text="Custom payouts keep paying the old address."
-          tipLabel="custom payouts"
-          tip="This position has a custom payout address: it keeps paying the old address until the new holder changes it."
-        />
+        <p className="ps-warn ps-warn--line">
+          <WarnIcon />
+          Custom payouts keep paying the old address.
+          <InfoTooltip label="custom payouts" align="end">
+            This position has a custom payout address: it keeps paying the old
+            address until the new holder changes it.
+          </InfoTooltip>
+        </p>
       )}
-      <p className="small muted">
-        Marketplace: on the roadmap.
-        <InfoTip label="selling">
-          For now, send the token to the buyer, or list it on any Cardano
-          marketplace yourself.
-        </InfoTip>
-      </p>
-      <button
+      <Button
         type="submit"
-        className="btn btn-primary"
+        importance="primary"
+        wide
         disabled={to.trim() === "" || problem !== null}
       >
         Review transfer
-      </button>
+      </Button>
     </form>
   );
 }

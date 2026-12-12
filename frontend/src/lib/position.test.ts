@@ -16,6 +16,9 @@ import {
   ACTION_LABEL,
   actionsFor,
   anyoneActions,
+  chipOf,
+  refOf,
+  stepsOf,
   borrowerActions,
   enabledIds,
   lenderActions,
@@ -709,5 +712,115 @@ describe("buttons", () => {
       oldBorrower: true,
     });
     expect(viewerOf([{ side: "borrower", current: true }]).borrower).toBe(true);
+  });
+});
+
+describe("redesign: the status chip (frame Portfolio)", () => {
+  const chip = (k: FixtureKey, side: "lender" | "borrower" | null, now = NOW) =>
+    chipOf(view(k), side, true, now, DAY, null);
+  it("names each state in a word or two, with a tone", () => {
+    expect(chip("lender-lent", "lender")).toEqual({
+      word: "Active",
+      tone: "active",
+    });
+    expect(chip("lender-claimable", "lender")).toEqual({
+      word: "Claimable",
+      tone: "claim",
+    });
+    expect(chip("borrower-claimable", "borrower")).toEqual({
+      word: "Not repaid",
+      tone: "ended",
+    });
+    expect(chip("borrower-window", "borrower")).toEqual({
+      word: "Repay open",
+      tone: "repay",
+    });
+    expect(chip("borrower-grace", "borrower")).toEqual({
+      word: "Past due",
+      tone: "repay",
+    });
+    expect(chip("borrower-soon", "borrower")).toEqual({
+      word: "Due soon",
+      tone: "repay",
+    });
+    expect(chip("borrower-noticed", "borrower")).toEqual({
+      word: "Notice given",
+      tone: "active",
+    });
+    expect(chip("lender-running", "lender")).toEqual({
+      word: "Renewing",
+      tone: "active",
+    });
+    expect(chip("lender-reposted", "lender").word).toBe("Reposted");
+    expect(chip("lender-expired", "lender")).toEqual({
+      word: "Expired",
+      tone: "repay",
+    });
+    expect(chip("closed", null)).toEqual({ word: "Closed", tone: "ended" });
+  });
+  it("the repay tone is only for the holder who must act", () => {
+    expect(chip("borrower-window", "lender").tone).toBe("active");
+    expect(chip("borrower-window", null).tone).toBe("active");
+    expect(chip("lender-expired", null).tone).toBe("ended");
+  });
+  it("collect after the end is the claim tone for the lender only", () => {
+    expect(chip("lender-proceeds", "lender")).toEqual({
+      word: "Repaid",
+      tone: "claim",
+    });
+    expect(chip("lender-proceeds", null)).toEqual({
+      word: "Repaid",
+      tone: "ended",
+    });
+    expect(chip("lender-paid-out", "lender").tone).toBe("ended");
+  });
+  it("an orphaned borrower token is Defaulted, whatever the position does now", () => {
+    expect(
+      chipOf(view("borrower-defaulted"), "borrower", false, NOW, DAY),
+    ).toEqual({
+      word: "Defaulted",
+      tone: "ended",
+    });
+  });
+  it("the reference: Loan or Offer and four hex digits", () => {
+    expect(refOf({ id: "a7f3deadbeef", state: "active" })).toBe("Loan #A7F3");
+    expect(refOf({ id: "d9a0", state: "offer" })).toBe("Offer #D9A0");
+  });
+});
+
+describe("redesign: the four steps of a dated loan (frame Position)", () => {
+  it("none for an offer or a renewable loan without notice", () => {
+    expect(stepsOf(view("lender-waiting"), [], "lender", NOW, DAY)).toBeNull();
+    expect(stepsOf(view("lender-running"), [], "lender", NOW, DAY)).toBeNull();
+  });
+  it("posted, taken, the window, the claim; done up to today", () => {
+    const v = view("borrower-window");
+    const s = stepsOf(v, [], "borrower", NOW, DAY);
+    expect(s?.steps.map((x) => x.label)).toEqual([
+      "Offer posted",
+      "Taken",
+      "Repay window",
+      "Lender may claim",
+    ]);
+    expect(s?.steps.map((x) => x.done)).toEqual([true, true, true, false]);
+    // inside the window: between the third and the fourth step
+    expect(s?.today).toBeGreaterThanOrEqual(0.5);
+    expect(s?.today).toBeLessThan(0.75);
+  });
+  it("today moves with the clock and stays on the bar", () => {
+    const v = view("lender-lent");
+    const at = (now: number) => stepsOf(v, [], "lender", now, DAY)?.today ?? -1;
+    const opened = v.openedAt ?? 0;
+    const claim = v.claimFrom ?? 0;
+    expect(at(opened)).toBe(0.25);
+    expect(at(v.repayFrom ?? 0)).toBe(0.5);
+    expect(at(claim)).toBe(0.75);
+    expect(at(claim + 100 * DAY)).toBe(0.75);
+    expect(at(opened + 1)).toBeGreaterThan(0.25);
+    expect(at(opened + 1)).toBeLessThan(0.5);
+    expect(stepsOf(v, [], "lender", NOW, DAY)?.steps[3]?.label).toBe(
+      "Claim if unpaid",
+    );
+    expect(stepsOf(v, [], null, NOW, DAY)?.steps[3]?.label).toBe("Claimable");
   });
 });

@@ -87,7 +87,7 @@ describe("axe: no violations", () => {
 
   it("Portfolio", async () => {
     renderApp("/portfolio", { wallet: richWallet(4120) });
-    await screen.findByRole("region", { name: "Needs action" });
+    await screen.findByRole("region", { name: /^Needs you/ });
     expect(await violations()).toEqual([]);
   });
 

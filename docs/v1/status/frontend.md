@@ -123,3 +123,32 @@ Done on `v1/integration`: tokens (light + dark, AA pairs tested), Inter Tight, `
 `just check` (frontend), tail: prettier, eslint, tsc clean; vitest 39 files, 697 tests; coverage lines 99.09%; npm audit 0; bundle-check "preprod bundle has no demo wallets".
 
 Interface requests: none (no API, SDK or backend change). The ADA history is a static frontend asset, context only; the current price stays the protocol price from the API.
+
+## Redesign C: Portfolio and Position (13 Dec)
+
+Done (branch `v1/ui-portfolio`): Portfolio (totals, "Needs you" strip with one solid action
+per row, Lending / Borrowing with counts hidden when one side only, status chips All / Active /
+Offers / Ended with counts, sort Most urgent / Newest / Largest, porcelain cards with the role
+token, one figure, two rows, the flowing ribbon only on accruing lender loans) and Position in
+every state (head with role token, chip, title, next date; lender rewards card with the ribbon;
+borrower repay card with the solid Repay; four-step timeline with today; collateral gauge;
+details; actions card with disabled reasons; terms and history). Transfer and Change payouts open
+in a sheet (frame Transfer); the forms keep their names, so `demo/e2e/ui.ts` still finds them
+inside the side's region. Pure logic in `lib/portfolio.ts` (`faceOf`, `groupOf`, `needsYou`,
+`sortCards`, `totalsOf`) and `lib/position.ts` (`chipOf`, `refOf`, `stepsOf`), all tested.
+Legacy Portfolio / position rules removed from `styles.css` (only these screens used them).
+
+Deviations: the status headline stays under the title (it is the page's live status); the
+collateral gauge and "Terms and history" stay (spec 7 data paths, not in the frames); notices
+the chip already says are not repeated. The region "Your lender side" / "Your borrower side" now
+wraps the side's whole page body (hero card, timeline, details, actions), because the frames put
+the side's buttons in two cards (Withdraw / Repay in the hero, the rest in the aside).
+
+Interface requests:
+- To A (TxSheet): the repay / claim / close / notice sheets are rendered by `TxSheet`; C did
+  not edit it. Copy C would like there, if A agrees: Claim's sign button in ink (the frame's
+  "Claim the ADA solid ink"), Repay's in primary.
+- Shared: `RoleToken` (`screens/Portfolio.tsx`, CSS `.yl-tok` in `Portfolio.css`) is used by
+  Portfolio and Position; worth moving to `components/` with the foundation.
+
+`just check` (frontend): green; vitest 717 passed; coverage statements 98.42%, branches 92.64%.
