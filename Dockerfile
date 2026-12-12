@@ -21,6 +21,10 @@ RUN cd frontend && npm ci --no-fund --no-audit
 COPY off-chain off-chain
 COPY backend backend
 COPY frontend frontend
+# Two files outside those folders are imported at build time: the SDK's test fixtures read the
+# blueprint, and the frontend's mock API reads the back-test table.
+COPY blueprint blueprint
+COPY docs/v1/backtest docs/v1/backtest
 
 # The SDK first: the backend loads off-chain/dist and the frontend bundles it.
 RUN cd off-chain && npx tsc -p tsconfig.build.json
