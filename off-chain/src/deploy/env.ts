@@ -99,6 +99,51 @@ export function createProvider(env: Env): ChainProvider {
   return provider;
 }
 
+type ReadsTx = Pick<ChainProvider, "fetchUTxOs">;
+type ReadTx = ReadsTx["fetchUTxOs"];
+
+/** The un-retried read of every provider `withReadRetry` wrapped. */
+const singleReads = new WeakMap<object, ReadTx>();
+
+/** A read the provider may answer differently a moment later: not found, rate limit, server error. */
+const isTransient = (error: unknown): boolean =>
+  /status\\*":(404|429|5\d\d)\b/.test(typeof error === "string" ? error : JSON.stringify(error));
+
+/**
+ * A hosted Blockfrost-compatible provider answers from several caches: a transaction one read
+ * confirmed can be "not found" on the next for some seconds, which stopped a testnet deploy
+ * between two of its own transactions. Reads of a transaction's outputs are retried in place (the
+ * wallet and the builder must keep sharing one provider object); any other error is thrown at once.
+ */
+export function withReadRetry<P extends ReadsTx>(
+  provider: P,
+  tries = 36,
+  pauseMs = 5_000,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)),
+): P {
+  if (singleReads.has(provider)) return provider;
+  const target: ReadsTx = provider;
+  const once = target.fetchUTxOs.bind(provider);
+  singleReads.set(provider, once);
+  target.fetchUTxOs = async (hash, index) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await once(hash, index);
+      } catch (error) {
+        if (attempt >= tries || !isTransient(error)) throw error;
+        await sleep(pauseMs);
+      }
+    }
+  };
+  return provider;
+}
+
+/** One read of a transaction's outputs, never retried: for a loop that polls on its own. */
+export function readTxOnce(provider: ReadsTx, txHash: string): ReturnType<ReadTx> {
+  const once = singleReads.get(provider);
+  return once === undefined ? provider.fetchUTxOs(txHash) : once(txHash);
+}
+
 /**
  * Mesh's BlockfrostProvider takes a URL or a key, never both; a plain Blockfrost URL needs the
  * key as a header, as the backend sends it. Mesh 2.0.1 keeps its axios instance private.

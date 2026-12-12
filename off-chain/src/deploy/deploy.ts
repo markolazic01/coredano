@@ -60,8 +60,10 @@ import type {
 import {
   createProvider,
   loadEnv,
+  readTxOnce,
   ROOT_DIR,
   walletFrom,
+  withReadRetry,
   type ChainProvider,
   type Env,
 } from "./env.js";
@@ -92,7 +94,9 @@ export interface Deployer {
 }
 
 export async function connectDeployer(env: Env = loadEnv()): Promise<Deployer> {
-  const provider = createProvider(env);
+  // A hosted testnet provider may answer "not found" for a transaction it just confirmed.
+  const provider =
+    env.network === "devnet" ? createProvider(env) : withReadRetry(createProvider(env));
   const wallet = await walletFrom(env.deployerMnemonic, provider);
   const address = await wallet.getChangeAddress();
   const network = await networkFor(env.network, provider);
@@ -121,7 +125,7 @@ export async function confirmed(
   pollMs = 1_000,
 ): Promise<void> {
   for (let i = 0; i < tries; i++) {
-    const utxos = await provider.fetchUTxOs(txHash).catch(() => []);
+    const utxos = await readTxOnce(provider, txHash).catch(() => []);
     if (utxos.length > 0) return;
     await sleep(pollMs);
   }
