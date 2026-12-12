@@ -1,3 +1,5 @@
+> **Archived.** This is the stage 1 board. The v1 plan is `spec/v1.md` section 11; shapes and ownership: `docs/v1/INTERFACES.md`; status: `docs/v1/status/`.
+
 # Stage 1 tickets
 
 The board for the stage-1 demo. Plan: `docs/stage1/PLAN.md`. Shared shapes: `docs/stage1/INTERFACES.md`. Done means `just check` is green: `docs/stage1/QUALITY.md`.

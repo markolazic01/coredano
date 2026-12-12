@@ -12,7 +12,7 @@ use contracts_library/settings/types.{
   MintRedeemer, SettingsDatum, SpendRedeemer,
 } as library
 use yieldloan/guard.{is_payable}
-use yieldloan/types.{Asset, ProtocolSettings}
+use yieldloan/types.{Asset, Fraction, ProtocolSettings}
 
 /// One million parts per million: a fee rate of 100%.
 pub const ppm = 1_000_000
@@ -32,8 +32,8 @@ pub const max_validity_cap_ms = 10_800_000
 /// term is longer than the window), the window is long enough to hit, and
 /// default comes after it. The fee rates, the accept range, the treasury and
 /// the principal asset are bounded too, so the admin cannot set a value that
-/// traps or overcharges the loans opened under it. See `spec/yieldloan.md`,
-/// Settings value.
+/// traps or overcharges the loans opened under it. See `spec/v1.md` 4.4 and
+/// `spec/yieldloan.md`, Settings value.
 pub fn is_protocol_settings(data: Data) -> Bool {
   expect s: ProtocolSettings = data
   and {
@@ -119,6 +119,20 @@ fn sample() -> ProtocolSettings {
       stake_credential: None,
     },
     paused: False,
+    // v1 additions (spec/v1.md 4.4). Their admissible ranges are stream 1b's
+    // (docs/v1/status/onchain-stake.md); these are the devnet values of
+    // docs/v1/INTERFACES.md section 6.
+    min_ratio_bps: 25_000,
+    max_ratio_bps: 50_000,
+    price_nft: Asset {
+      policy_id: #"00000000000000000000000000000000000000000000000000000002",
+      asset_name: "price",
+    },
+    max_price_age_ms: 900_000,
+    min_price: Fraction { num: 10_000, den: 1 },
+    max_price: Fraction { num: 100_000_000, den: 1 },
+    notice_ms: 120_000,
+    treasury_share_bps: 1_000,
   }
 }
 

@@ -1,6 +1,6 @@
 # Reward router
 
-Status: draft. Build step 3 in [`yieldloan.md`](yieldloan.md#layers-and-build-order).
+Status: roadmap, after v1 ([`v1.md`](v1.md) section 9). Written for the stage 1 design, where the lender supplied a stake credential; v1 gives each position its own stake script (`yieldloan.md`, Validators), which already splits rewards between the lender side and the treasury.
 
 ## Overview
 

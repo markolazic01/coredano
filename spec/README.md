@@ -21,9 +21,13 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [`yieldloan.md`](yieldloan.md): the YieldLoan protocol, its peer to peer
-  core and the build order of its layers.
+- [`v1.md`](v1.md): **the source of truth for v1**: the product, the state
+  machines, the app, the use cases and the build plan. Shapes:
+  `docs/v1/INTERFACES.md`; test checklist: `docs/v1/STATE_MACHINES.md`.
+- [`yieldloan.md`](yieldloan.md): the YieldLoan protocol reference (actors,
+  assets, validators, invariants), in agreement with `v1.md`.
 - [`reward-router.md`](reward-router.md): the reward router, a stake script
-  that forwards a lender's staking rewards to a fixed address (draft).
+  that forwards a lender's staking rewards to a fixed address (roadmap; v1's
+  per-position stake script covers the same need).
 - [`ylpool.md`](ylpool.md): the minimal USDCx pool that lends through the
-  peer to peer core (draft).
+  peer to peer core (roadmap).

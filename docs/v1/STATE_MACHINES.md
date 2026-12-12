@@ -1,0 +1,287 @@
+# YieldLoan v1 state machines and test checklist
+
+Every rule of spec/v1.md sections 4.1 to 4.4, every "never possible" item and every edge case of section 10, as a numbered checklist. Step 3 (verify) audits this file: each id must have a **passing and a failing test** in each layer named on its row, and the test's name must contain the id (Aiken: `sm_t04_...`; Vitest / Playwright: a title starting `SM-T04`). Transaction shapes: `docs/v1/INTERFACES.md` section 1.6.
+
+Contents: [1 Diagrams](#1-diagrams) · [2 Test files](#2-test-files-per-layer) · [3 Position rules SM-*](#3-position-loan-validator-sm) · [4 Stake, price, Settings SM-S / SM-PR / SM-ST](#4-stake-script-price-record-settings) · [5 Never possible NP-*](#5-never-possible-np) · [6 Edge cases EC-*](#6-edge-cases-ec) · [7 Use cases UC1-UC10](#7-use-cases-end-to-end) · [8 Vote trial lessons](#8-lessons-from-the-vote-trial-trialvote-split)
+
+## 1. Diagrams
+
+### 1.1 Position (spec 4.1)
+
+```mermaid
+stateDiagram-v2
+  [*] --> Offer: Create (mint state + lender, register + delegate stake)
+  Offer --> Active: Take (before expires_at, fresh price, not paused; mint borrower token c)
+  Offer --> Offer: SetPayouts (lender)
+  Offer --> [*]: Close (lender; burn state + lender; deregister)
+  Active --> Active: GiveNotice (Renewable, due None; lender or borrower) / SetPayouts (lender)
+  Active --> Offer: Repay, KeepLending and upper < until (cycle + 1)
+  Active --> Ended: Repay (otherwise) / ClaimDefault (at or after due + grace)
+  Ended --> Ended: SetPayouts (lender)
+  Ended --> [*]: Close (lender)
+```
+
+### 1.2 Inside Active: time
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "running (Renewable, due None)" as running
+  state "before window" as before
+  state "repay window [due - window, due)" as window
+  state "grace [due, due + grace)" as grace
+  state "claimable [due + grace, ...)" as claimable
+  running --> before: GiveNotice sets due = first period end >= upper + notice
+  [*] --> running: Take, Renewable
+  [*] --> before: Take, PayBack / KeepLending (due = opened_at + term)
+  before --> window: time
+  window --> grace: time
+  grace --> claimable: time
+  window --> [*]: Repay
+  grace --> [*]: Repay
+  claimable --> [*]: ClaimDefault
+```
+
+```
+ opened_at ───────────── term ───────────── due ───── grace ─────►
+                         [ repay_window_ms )[ grace_ms )
+                         ▲ Repay allowed here           ▲ ClaimDefault from here (inclusive)
+ Renewable: period k ends at opened_at + k × term_ms; no transaction renews it.
+```
+
+### 1.3 Who may do what
+
+| Action | Lender token | Borrower token (current cycle) | Anyone |
+|---|---|---|---|
+| Create | becomes lender (minted) | | |
+| Take | | becomes borrower (minted) | ✓ |
+| Repay | | ✓ (burned) | |
+| ClaimDefault | ✓ | | only if `proceeds_to = Some(a)` |
+| GiveNotice | ✓ | ✓ | |
+| SetPayouts | ✓ | | |
+| Close | ✓ (burned) | | |
+| Withdraw rewards | ✓ (`rewards_to = None`) | | only if `rewards_to = Some(a)` |
+| Change pool | ✓ | | |
+| Change vote | | ✓ | |
+| Vote → AlwaysAbstain | | a borrower token of this position burned (Repay) | |
+| Deregister | ✓ and state token burned (Close) | | |
+| Transfer a token | holder of that token | holder of that token | |
+
+Settings `paused` blocks only Create and Take.
+
+## 2. Test files per layer
+
+| Alias | File | Owner |
+|---|---|---|
+| `oc/create` `oc/take` `oc/repay` `oc/claim` `oc/notice` `oc/payouts` `oc/close` `oc/mint` `oc/general` `oc/props` | `on-chain/lib/yieldloan/tests/<name>.ak` | 1a |
+| `oc/stake-register` `oc/stake-delegate` `oc/stake-withdraw` `oc/stake-deregister` | `on-chain/lib/stake/tests/<name minus "stake-">.ak` | 1b |
+| `oc/price` `oc/admin` | `on-chain/lib/price/tests/<name>.ak` | 1b |
+| `oc/settings` | `on-chain/validators/settings.ak` (inline tests) | 1b |
+| `sdk/model` | `off-chain/src/yieldloan/lifecycle.model.test.ts`: an executable model of 4.1 / 4.2 with a clock; every builder's guard is checked against it (pass and refuse) | 1c |
+| `sdk/stake` | `off-chain/src/yieldloan/stake.model.test.ts` | 1c |
+| `sdk/codec` | `off-chain/src/yieldloan/codec.test.ts` (round trips + byte vectors shared with `oc/general`) | 1c |
+| `dn/neg` | `off-chain/test/v1/negative.integration.test.ts`: adversarial transactions on the devnet, expected to be refused by the node (as the vote trial did) | 1c |
+| `dn/flows` | `off-chain/test/v1/lifecycle.integration.test.ts`: every flow through the SDK on the devnet | 1c |
+| `e2e/ucN` | `demo/e2e/ucN-<name>.spec.ts` (Playwright on the running v1 demo, section 7) | 1f |
+| `e2e/edge` | `demo/e2e/edge.spec.ts` | 1f |
+
+A row's "e2e" column names the devnet layer: `e2e/*` (through the app) or `dn/*` (through the SDK) when the app cannot express the transaction. "—" means the layer cannot build it at all (for example an on-chain-only malformed datum); the on-chain and SDK columns are then mandatory.
+
+## 3. Position (loan validator), SM-*
+
+### Create, SM-C
+
+| Id | Rule (passes) | Must fail | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| SM-C01 | `Create { seed }` mints exactly +1 state (`00 ++ id`) and +1 lender (`01 ++ id`), `id = blake2b_224(cbor(seed))`, seed spent | seed not spent; other names; a second token of either; any other token of the policy | oc/create | sdk/model | e2e/uc1 |
+| SM-C02 | Exactly one output at the loan payment credential: enterprise address, inline `Offer { terms, cycle: 0, expires_at }`, value exactly state + `principal_amount` of the principal + lovelace, no reference script | two outputs; stake credential set; datum hash; cycle ≠ 0; principal short or over; foreign token; reference script | oc/create | sdk/model | e2e/uc1 |
+| SM-C03 | Terms inside Settings: `principal_asset` = Settings asset; `principal_amount >= min_principal`; `min_ratio_bps <= ratio_bps <= max_ratio_bps`; `min_duration_ms <= term_ms <= max_duration_ms`; `min_collateral_lovelace > 0`; each `Some(a)` payout address payable and not the loan script | each bound broken by one unit; unpayable or loan-script payout address | oc/create | sdk/model | dn/neg |
+| SM-C04 | Settings reference input holds the Settings NFT and is not paused | no Settings; fake Settings (no NFT); paused | oc/create | sdk/model | e2e/edge (EC-13) |
+| SM-C05 | The tx registers this position's stake script: `RegisterCredential(Script(stake_hash(loan_policy, id)))`, hash computed from `stake_template` | no registration; registration of another script | oc/create | sdk/model | dn/neg |
+
+### Take, SM-T
+
+| Id | Rule (passes) | Must fail | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| SM-T01 | Spends an `Offer` only | `Take` on Active or Ended | oc/take | sdk/model | dn/neg |
+| SM-T02 | `upper <= expires_at`, both bounds finite, `upper - lower <= max_validity_ms` | upper after expiry; infinite bound; range too wide | oc/take | sdk/model | e2e/uc2 |
+| SM-T03 | Settings authentic and not paused | paused; fake Settings | oc/take | sdk/model | e2e/edge (EC-13) |
+| SM-T04 | Price record: reference input holds `price_nft`; `num > 0`, `den > 0`; `as_of <= lower`; `lower - as_of <= max_price_age_ms`; `min_price <= num/den <= max_price` | no price input; fake price (no NFT); stale by 1 ms; future `as_of`; below min; above max; zero num or den | oc/take | sdk/model | e2e/edge (EC-01, EC-02) |
+| SM-T05 | `collateral_lovelace = max(min_collateral_lovelace, ceil(principal × ratio_bps × 1e6 × den / (10000 × num)))` | one lovelace less; floor rounding; ignoring the floor | oc/take, oc/props | sdk/model | e2e/uc2 |
+| SM-T06 | Mints exactly +1 borrower token named for the Offer's `cycle`; nothing else under the policy | no borrower token; name of another cycle; two; a second state token | oc/take | sdk/model | dn/neg |
+| SM-T07 | One Active output at `Address(Script(loan), Inline(Script(stake_hash)))`, value exactly state + `collateral + reserve` (reserve = the Offer's lovelace), inline `Active` with the same `terms` and `cycle`, `opened_at = upper`, `due = Some(opened_at + term_ms)` (None for Renewable), `clock` = Settings values | wrong stake credential (key, other script, none); collateral short; reserve taken; terms or cycle changed; wrong `opened_at` / `due` / `clock` | oc/take | sdk/model | e2e/uc2 |
+| SM-T08 | Open fee: `protocol_fee > 0` requires a treasury output with ≥ fee of the principal, tagged with the id (presets: fee 0, no output) | fee > 0 and no or short treasury output | oc/take | sdk/model | — |
+| SM-T09 | Principal and borrower token may go to any address | — (positive only: Take to a third address passes) | oc/take | sdk/model | e2e/uc2 |
+
+### Repay, SM-R
+
+| Id | Rule (passes) | Must fail | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| SM-R01 | Spends `Active` with `due = Some(d)` | Repay on Offer, Ended; Renewable with `due = None` | oc/repay | sdk/model | e2e/uc6 |
+| SM-R02 | `lower >= d - repay_window_ms` and `upper <= d + grace_ms` | lower 1 ms early; upper 1 ms late; infinite bounds | oc/repay | sdk/model | e2e/uc4 |
+| SM-R03 | Burns exactly −1 borrower token of the Active's `cycle`; nothing else under the policy | no burn; burn of another cycle's name; burn of the state or lender token | oc/repay | sdk/model | dn/neg |
+| SM-R04 | `KeepLending { until }` and `upper < until`: output `Offer { terms, cycle + 1, expires_at: until }` at the enterprise address, value state + `principal_amount` + reserve | wrong cycle; wrong `expires_at`; principal short; Ended instead; output at the base address | oc/repay | sdk/model | e2e/uc5 |
+| SM-R05 | Otherwise with `proceeds_to = Some(a)`: an output to `a` with ≥ `principal_amount` of the principal, only principal + ADA, tagged with the id; position `Ended { Nothing }` holding state + reserve | untagged; short; foreign token in the payout; principal also kept at the position | oc/repay | sdk/model | e2e/uc4 |
+| SM-R06 | Otherwise: `Ended { Proceeds }` holding state + principal + reserve at the base address | principal short; holds ≠ Proceeds | oc/repay | sdk/model | e2e/uc4 |
+| SM-R07 | The tx delegates the stake script's vote to `AlwaysAbstain` | missing cert; vote to a DRep | oc/repay | sdk/model | dn/neg |
+| SM-R08 | Collateral leaves to any address | — (positive: collateral to a third address passes) | oc/repay | sdk/model | e2e/uc4 |
+
+### ClaimDefault, SM-D
+
+| Id | Rule (passes) | Must fail | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| SM-D01 | Spends `Active` with `due = Some(d)` and `lower >= d + grace_ms` | 1 ms before; `due = None`; Offer or Ended | oc/claim | sdk/model | e2e/uc7 |
+| SM-D02 | `proceeds_to = None`: lender token present; `Ended { Collateral }` holding state + collateral + reserve | no lender token; collateral short; holds wrong | oc/claim | sdk/model | e2e/uc7 |
+| SM-D03 | `proceeds_to = Some(a)`: anyone; output to `a` with ≥ `collateral_lovelace`, ADA only, tagged; `Ended { Nothing }` holding state + reserve | untagged; short; foreign token in the payout | oc/claim | sdk/model | e2e/uc7 |
+| SM-D04 | Nothing minted or burned (the borrower token stays, inert) | any mint or burn under the policy | oc/claim | sdk/model | e2e/uc7 |
+
+### GiveNotice, SM-N
+
+| Id | Rule (passes) | Must fail | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| SM-N01 | Spends `Active`, `end = Renewable`, `due = None` | PayBack or KeepLending; `due` already set (NP-09); Offer, Ended | oc/notice | sdk/model | e2e/uc6 |
+| SM-N02 | Lender token or the current cycle's borrower token present | neither; an earlier cycle's borrower token | oc/notice | sdk/model | e2e/uc6 |
+| SM-N03 | Output at the same address, same value, datum equal except `due = Some(opened_at + k × term_ms)` with the least `k >= 1` such that it is `>= upper + clock.notice_ms` | wrong k (one period early or late); any other field changed (NP-08); value changed | oc/notice, oc/props | sdk/model | e2e/edge (EC-06) |
+
+### SetPayouts, SM-P
+
+| Id | Rule (passes) | Must fail | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| SM-P01 | Lender token present | no lender token; borrower token only | oc/payouts | sdk/model | e2e/uc3 |
+| SM-P02 | From Offer, Active or Ended: same address, same value, datum equal except `terms.rewards_to` and `terms.proceeds_to` | any other field, constructor, cycle or collateral changed (NP-08); value or address changed | oc/payouts | sdk/model | e2e/uc3 |
+| SM-P03 | Each new `Some(a)` is payable and not the loan script | unpayable address; the loan script | oc/payouts | sdk/model | dn/neg |
+
+### Close, SM-X
+
+| Id | Rule (passes) | Must fail | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| SM-X01 | Spends `Offer` or `Ended` | Close on Active | oc/close | sdk/model | e2e/uc8 |
+| SM-X02 | Lender token present; burns exactly −1 state and −1 lender | no lender token; state token kept (an output at the script); only one of the two burned | oc/close | sdk/model | e2e/uc8 |
+| SM-X03 | The tx deregisters this position's stake script (`UnregisterCredential(Script(stake_hash))`) | no deregistration; another script's | oc/close | sdk/model | e2e/uc8 |
+| SM-X04 | The whole value goes anywhere | — (positive: everything to a third address passes) | oc/close | sdk/model | e2e/uc8 |
+
+### General, SM-G
+
+| Id | Rule (passes) | Must fail | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| SM-G01 | A transaction spends at most one input at the loan payment credential | two positions in one tx | oc/general | sdk/model | dn/neg |
+| SM-G02 | A spend fails unless the input holds exactly one state token of the policy (value sent to the script without one is unspendable) | spending a stray UTxO at the script | oc/general | — | dn/neg |
+| SM-G03 | `ByPosition` mint passes only when a position UTxO is spent in the tx | mint or burn under the policy with no position spent | oc/mint | — | dn/neg |
+| SM-G04 | Spend without an inline `PositionDatum` fails | no datum; datum hash; malformed datum | oc/general | sdk/codec | — |
+| SM-G05 | Pause blocks only Create and Take (see EC-13) | — | oc/general | sdk/model | e2e/edge |
+| SM-G06 | Token names and ids match the SDK byte for byte (shared vectors) | — | oc/general | sdk/codec | — |
+| SM-G07 | Properties: for any admitted Settings and terms, a loan opened at `t` has `opened_at < due - window < due < due + grace`; claim and repay windows never overlap and leave no gap | — | oc/props | sdk/model | — |
+
+## 4. Stake script, price record, Settings
+
+### Stake script, SM-S (spec 4.2)
+
+| Id | Rule (passes) | Must fail | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| SM-S01 | Register (Conway cert with deposit): the lender token of this position is minted in the tx | no lender token; a lender token of another position; the borrower token instead | oc/stake-register | sdk/stake | e2e/uc1 |
+| SM-S02 | Pool delegation: lender token present (input or minted) | borrower token only; none | oc/stake-delegate | sdk/stake | e2e/uc3 |
+| SM-S03 | Vote delegation: the current borrower token present, the name computed from the Active datum found in the tx's outputs (Take) or reference inputs (later) | lender token only; an earlier cycle's borrower token; no Active found | oc/stake-delegate | sdk/stake | e2e/uc2, e2e/uc3 |
+| SM-S04 | Vote to `AlwaysAbstain` when a borrower token of this position is burned in the tx (Repay) | abstain with no burn by a non-holder; a burn plus a vote to a DRep | oc/stake-delegate | sdk/stake | e2e/uc4 |
+| SM-S05 | Combined pool + vote certificate: both rules | only one side present | oc/stake-delegate | sdk/stake | dn/flows |
+| SM-S06 | Withdraw, `rewards_to = None`: lender token present; the position UTxO is a reference input or spent | no lender token; position absent | oc/stake-withdraw | sdk/stake | e2e/uc3 |
+| SM-S07 | Withdraw, `rewards_to = Some(a)`: anyone; an output to `a` with ≥ `amount − treasury minimum`, tagged with the id | payee short; untagged | oc/stake-withdraw | sdk/stake | dn/flows |
+| SM-S08 | Treasury: an output at Settings `treasury_address` with ≥ `ceil(amount × treasury_share_bps / 10000)` lovelace, tagged with the stake script hash; Settings authentic; none needed when that is 0 | no output; 1 lovelace short; untagged; wrong address; fake Settings | oc/stake-withdraw | sdk/stake | e2e/uc3 |
+| SM-S09 | Deregister: lender token present and the state token burned in the tx | no burn; borrower token | oc/stake-deregister | sdk/stake | e2e/uc8 |
+| SM-S10 | Any other certificate refused (pool registration or retirement, DRep or committee certs, a vote-carrying registration from Create) | each kind | oc/stake-register | — | dn/neg |
+
+### Price record and admin, SM-PR (spec 4.3)
+
+| Id | Rule (passes) | Must fail | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| SM-PR01 | The price instance admits only a `PriceRecord` with `num > 0`, `den > 0`, `as_of >= 0` | other shape; zero or negative values | oc/price | sdk/model | — |
+| SM-PR02 | Propose and apply need the admin (`Script(admin)` withdraw-zero); apply only at or after `next_apply` | no admin withdrawal; apply early | oc/price | sdk/model | dn/flows |
+| SM-PR03 | Admin withdraw: `members_signed(members, threshold, extra_signatories)`; admin publish: registration only | threshold − 1 signatures; a non-member; deregistration | oc/admin | — | dn/neg |
+| SM-PR04 | Backend updater proposes then applies when the median of ≥ 2 sources moves > 0.5% or every refresh | one source only; no move and not due | — | sdk/model (updatePriceOnce) | dn/flows |
+
+### Settings, SM-ST (spec 4.4)
+
+| Id | Rule (passes) | Must fail | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| SM-ST01 | Stage 1 ranges hold (existing tests in `validators/settings.ak`) | existing failing tests | oc/settings | — | — |
+| SM-ST02 | v1 ranges: `10000 <= min_ratio_bps <= max_ratio_bps`; `price_nft` well formed; `max_price_age_ms > 0`; positive fractions, `min_price <= max_price`; `notice_ms >= 0`; `0 <= treasury_share_bps <= 10000` | each bound broken by one | oc/settings | sdk/codec | — |
+| SM-ST03 | The devnet, preview and preprod values of INTERFACES.md section 6 are admissible | — | oc/settings | sdk/model | — |
+
+## 5. Never possible, NP-*
+
+Spec 4.1 "Never possible" (NP-01 to NP-12), plus the stake and price negatives that are absolute (NP-13 to NP-19). Each must be a failing test in every listed layer.
+
+| Id | Never possible | Covered by | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| NP-01 | A second state token (at Create, Take, Repay, or minted later) | SM-C01, SM-T06, SM-G03 | oc/create, oc/take, oc/mint | sdk/model | dn/neg |
+| NP-02 | An Active without a borrower token minted for its cycle | SM-T06 | oc/take | sdk/model | dn/neg |
+| NP-03 | Repaying outside the repay window | SM-R02 | oc/repay | sdk/model | e2e/uc4 |
+| NP-04 | Repaying without burning the right borrower token | SM-R03 | oc/repay | sdk/model | dn/neg |
+| NP-05 | Repaying with a borrower token of an earlier cycle | SM-R03, EC-12 | oc/repay | sdk/model | e2e/edge |
+| NP-06 | Claiming before `due + grace` | SM-D01 | oc/claim | sdk/model | e2e/uc7 |
+| NP-07 | Claiming a Renewable loan with `due = None` | SM-D01 | oc/claim | sdk/model | e2e/uc6 |
+| NP-08 | Changing terms (other than the two payout fields), cycle or collateral on SetPayouts or GiveNotice | SM-N03, SM-P02 | oc/notice, oc/payouts, oc/props | sdk/model | dn/neg |
+| NP-09 | Giving notice twice | SM-N01 | oc/notice | sdk/model | e2e/uc6 |
+| NP-10 | KeepLending reposting after `until` (upper ≥ until must end, not repost) | SM-R04, EC-07 | oc/repay | sdk/model | e2e/edge |
+| NP-11 | Any action producing value at the script other than the state token, the principal asset and lovelace | SM-C02, SM-T07, SM-R04..06, SM-D02..03, SM-N03, SM-P02 | every oc/* transition file | sdk/model | dn/neg |
+| NP-12 | A reference script on the position UTxO | SM-C02 and every continuing output | every oc/* transition file | sdk/model | dn/neg |
+| NP-13 | A payout or treasury output counted for two positions (tags; one position per tx; two withdrawals in one tx each need their own tagged outputs) | SM-G01, SM-R05, SM-D03, SM-S07, SM-S08 | oc/general, oc/stake-withdraw | sdk/stake | dn/neg |
+| NP-14 | The lender side changing the vote | SM-S03 | oc/stake-delegate | sdk/stake | dn/neg |
+| NP-15 | The borrower side changing the pool, withdrawing (`rewards_to = None`) or deregistering | SM-S02, SM-S06, SM-S09 | oc/stake-delegate, oc/stake-withdraw, oc/stake-deregister | sdk/stake | dn/neg |
+| NP-16 | Deregistering the stake script while the position exists | SM-S09 | oc/stake-deregister | sdk/stake | dn/neg |
+| NP-17 | A reward withdrawal without the treasury share | SM-S08 | oc/stake-withdraw | sdk/stake | dn/neg |
+| NP-18 | Taking an offer against a price record without the `price_nft` | SM-T04 | oc/take | sdk/model | dn/neg |
+| NP-19 | The Settings admin changing a running loan's dates (window, grace, notice are copied into `clock`) | SM-T07, SM-R02, SM-N03 | oc/repay, oc/notice | sdk/model | — |
+
+## 6. Edge cases, EC-*
+
+Spec section 10, "Edge cases that must each have a test".
+
+| Id | Edge case | Expected | On-chain | SDK | e2e |
+|---|---|---|---|---|---|
+| EC-01 | Price stale | Take fails; SDK `price-stale` with `retryAt`; UI "retry in a minute"; passes again after the updater runs | oc/take | sdk/model | e2e/edge |
+| EC-02 | Price out of bounds (below `min_price`, above `max_price`) | Take fails; SDK `price-out-of-bounds` | oc/take | sdk/model | dn/neg |
+| EC-03 | Two borrowers race for one offer | the first confirms; the second is refused by the node (input spent); SDK of the second answers `gone`; UI "taken by someone else" | — | sdk/model | e2e/edge |
+| EC-04 | Repay in the last slot of the window (`upper = due + grace`) | passes; one slot later fails | oc/repay | sdk/model | dn/flows |
+| EC-05 | Claim in the first slot after grace (`lower = due + grace`) | passes; one slot earlier fails | oc/claim | sdk/model | dn/flows |
+| EC-06 | Renewable, notice given 1 ms too late for a period end | `due` lands on the next period end | oc/notice | sdk/model | e2e/edge |
+| EC-07 | KeepLending where `until` falls inside the repay window | repay with `upper < until` reposts; with `upper >= until` ends (Ended) | oc/repay | sdk/model | e2e/edge |
+| EC-08 | Tiny rewards below 1 ADA | on-chain minimum is `ceil(10%)`; the SDK pays the treasury 1 ADA and the lender side covers the difference; withdraw of 0 needs no treasury output | oc/stake-withdraw | sdk/stake | dn/flows |
+| EC-09 | Withdrawing twice in one epoch | the second withdraws 0 (or the new balance) and still passes the rules; no double treasury charge | oc/stake-withdraw | sdk/stake | dn/flows |
+| EC-10 | A reward withdrawal and a Close in one tx | passes (the position is spent, not referenced); Close always withdraws the whole balance before deregistering | oc/close, oc/stake-withdraw | sdk/model | e2e/uc8 |
+| EC-11 | Lender token transferred mid-loan; the new holder withdraws and claims | the new holder can; the old holder cannot | oc/claim, oc/stake-withdraw | sdk/model | e2e/uc9 |
+| EC-12 | An old borrower token tries to repay a later cycle (KeepLending repost, taken again) | fails | oc/repay | sdk/model | e2e/edge |
+| EC-13 | Settings paused during each state | Create and Take fail; Repay, ClaimDefault, GiveNotice, SetPayouts, Close, withdraw, pool and vote changes pass | oc/general | sdk/model | e2e/edge |
+
+## 7. Use cases end to end
+
+Each UC of spec section 10 is one Playwright spec on the running v1 demo (`demo/e2e/ucN-*.spec.ts`) and one `describe` in `sdk/model` and `dn/flows`. The spec covers what the user sees at each step, the transaction, and the state after.
+
+| UC | Flow | e2e file | Key checks |
+|---|---|---|---|
+| UC1 | Lender posts an offer | `uc1-offer.spec.ts` | "Offer live. Waiting for a borrower."; offer in the book with risk badge; Portfolio lender card; stake account registered and delegated (SM-C*, SM-S01) |
+| UC2 | Borrower takes an offer | `uc2-take.spec.ts` | pre-sign summary line (lock X, get Y, repay Y by D, no interest, no liquidation, ADA keeps your vote); optional DRep; "Loan open. Repay Y between D-w and D+g."; borrower card (SM-T*, SM-S03) |
+| UC3 | During the loan | `uc3-during.spec.ts` | rewards appear (~4 devnet epochs); lender withdraws with 10% to the treasury; change pool; borrower changes vote; SetPayouts (SM-P*, SM-S02, SM-S06, SM-S08) |
+| UC4 | Repay, Pay me back | `uc4-repay.spec.ts` | "Repayment opens on [date]" before the window; repay inside; Ended(Proceeds) then Close; `proceeds_to = Some(a)` variant pays `a` (SM-R*) |
+| UC5 | Repay with Keep lending until U | `uc5-keep-lending.spec.ts` | "Repaid and reposted. Waiting for the next borrower."; new cycle priced at the new price |
+| UC6 | Renewable | `uc6-renewable.spec.ts` | "Renews on [period end]; give notice by [...]"; no repay without notice; notice by either side; then UC4 (SM-N*, NP-07, NP-09) |
+| UC7 | Default | `uc7-default.spec.ts` | after grace the lender claims; borrower card says it plainly; orphaned borrower token inert (SM-D*) |
+| UC8 | Close | `uc8-close.spec.ts` | from Offer (cancel) and from Ended; rewards withdrawn with treasury share; deposit back (SM-X*, SM-S09, EC-10) |
+| UC9 | Transfer a side | `uc9-transfer.spec.ts` | the new holder acts at once; the old one cannot; warning about custom payouts (EC-11) |
+| UC10 | Protocol operations | `dn/flows` (no UI) | price propose and apply; pause blocks only Create and Take (SM-PR*, EC-13) |
+
+## 8. Lessons from the vote trial (`trial/vote-split`)
+
+Branch `trial/vote-split`, files `trial/vote-split/validators/vote_split.ak`, `lib.ts`, `trial.ts`, `results.jsonl` (39 recorded steps on the shared devnet, 12 Dec 2026). The trial proved one script stake credential can split powers between two parties and a treasury, first with signatures (`vote_split`) and then with tokens in the transaction's inputs (`vote_split_token`, the v1 model).
+
+What it proved (all on the node, not only in local evaluation):
+
+1. **Token-held powers work.** Register, pool delegation, vote delegation and withdrawal each passed with the right token in an input and were refused by the node with the wrong token or none (steps 7, 7n). v1 reuses the `powers(certificate)` split: register / deregister / pool = lender side, vote = borrower side, combined `DelegateBoth` = both, `RegisterAndDelegateCredential` with a vote = both.
+2. **Combined certificate.** `DelegateBoth` (pool + vote in one cert) passed only with both parties and failed with either alone (step "combined cert 10"). MeshJS 2.0.1 has no builder method for it: push `{ type: "ScriptCertificate", certType: { type: "StakeAndVoteDelegation", stakeKeyAddress, poolKeyHash, drep }, redeemer, scriptSource }` into `tx.meshTxBuilderBody.certificates` by hand.
+3. **Vote targets.** `AlwaysAbstain`, `AlwaysNoConfidence` and a registered key DRep all delegated (steps 3a to 3c). Registering a DRep needs the DRep key's witness: `wallet.signTxWitnesses(tx, [paymentKeyHash, drepKeyHash])` then `cst.addVKeyWitnessSetToTransaction`.
+4. **A script stake credential withdraws without any vote delegation** (step 6c: "withdraw from an account that never delegated its vote" passed; a 0 withdrawal before any vote also passed). The Plomin rule (a key credential must delegate its vote before withdrawing) does not block script credentials. v1 relies on this: a lender can withdraw before the borrower ever picks a DRep, and an Offer's account (no borrower yet) can still be withdrawn at Close.
+5. **Treasury split.** "≥ 10% of the withdrawal, rounded up" held on the node: no treasury output and one lovelace short were refused, exact 10% passed (step 6). The share was summed over outputs at the treasury address; v1 adds the stake-hash tag so one output cannot count for two positions (NP-13). When 10% is under min-ADA, pay 1 ADA (`share = max(ceil(10%), 1 ADA)` in the trial's `trial.ts`).
+6. **Deregistration** by the lender passed; by the borrower alone the node refused it (steps 1, 1n). v1 tightens it to "lender token present and state token burned".
+7. **Reward timing.** Collateral funded in epoch 69 earned its first rewards in epoch 73 (60 s epochs): plan e2e waits of about 4 to 5 minutes before the first withdrawal; on mainnet about 20 days.
+8. **Costs** (for budgets and fee estimates): token-variant certs used 51,742 to 61,656 mem / 15.0M to 17.6M steps; token-variant withdraw 81,026 mem / 29.5M steps; fees about 0.23 ADA per transaction at 1.4 to 1.6 kB. v1's stake script adds a Settings read and a position lookup, so expect roughly double; still far from limits.
+9. **Test method worth copying.** Each negative was tried twice: local evaluation (`evaluate: true`, fails at build) and the node itself with declared units (`evaluator: null`, fails at submit with `ValidationTagMismatch`). `dn/neg` uses the same method so a client-side check can never mask a missing on-chain rule.
+10. **Devnet hygiene.** The trial used fresh wallets (mnemonics in a gitignored state file), topped up through `http://localhost:10000/local-cluster/api/addresses/topup`, and never restarted the devnet. Streams do the same.
