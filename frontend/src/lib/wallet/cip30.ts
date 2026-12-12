@@ -119,7 +119,10 @@ async function connectCip30(
       pickCollateral(await wallet.getUtxos()),
     signTx: async (tx) => {
       try {
-        return await wallet.signTx(tx, false, true);
+        // Partial sign: most transactions carry certificates of a position's stake script, which
+        // the script witnesses, not the wallet. Without it Lace refuses to sign at all ("the
+        // wallet does not have the secret key associated with some of the inputs or certificates").
+        return await wallet.signTx(tx, true, true);
       } catch (e) {
         throw signError(e);
       }

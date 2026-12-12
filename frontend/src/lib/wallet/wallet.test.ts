@@ -117,6 +117,18 @@ describe("CIP-30 adapters", () => {
     await expect(a?.connect()).rejects.toMatchObject({ code: "refused" });
   });
 
+  it("asks for a partial signature and the whole transaction back", async () => {
+    // A Create registers the position's stake script: a certificate no wallet key signs.
+    const signTx = vi.fn((tx: string) => Promise.resolve(`${tx}signed`));
+    const [a] = await cip30Adapters(
+      "preview",
+      cip30Module(browserWallet({ signTx })),
+    );
+    const w = await a?.connect();
+    await expect(w?.signTx("84")).resolves.toBe("84signed");
+    expect(signTx).toHaveBeenCalledWith("84", true, true);
+  });
+
   it("maps a CIP-30 decline (code 2) to sign-declined", async () => {
     const [a] = await cip30Adapters(
       "preprod",
