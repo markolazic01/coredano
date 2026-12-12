@@ -1,25 +1,15 @@
-// UC2. Borrower takes an offer (spec 10, UC2): the pre-sign summary, the optional DRep, "Loan
-// open."; on chain the collateral is exactly the spec formula at the published price, due is
-// opened_at + term, and the vote is the borrower's choice.
+// UC2. Borrower takes an offer (spec 10, UC2): the pre-sign summary, "Loan open."; on chain the
+// collateral is exactly the spec formula at the published price and due is opened_at + term.
+// The app shows no voting (owner decision, 12 Dec), so its Take sets no vote certificate.
 import { collateralFor } from "../src/price.js";
 import { MIN_COLLATERAL_LOVELACE } from "../src/scenarios.js";
 import { chainFor, expect, specTest } from "./fixtures.js";
 import { MINUTE, rest, waitFor } from "./support.js";
-import {
-  card,
-  confirmSheet,
-  COPY,
-  DONE,
-  ERRORS,
-  gotoPosition,
-  nav,
-  openBorrow,
-  pickDrep,
-} from "./ui.js";
+import { card, confirmSheet, COPY, DONE, ERRORS, gotoPosition, nav, openBorrow } from "./ui.js";
 
 const test = specTest("uc2");
 
-test("UC2 SM-T05 SM-T07 SM-S03: the borrower sees the summary, picks a DRep and the loan opens", async ({
+test("UC2 SM-T05 SM-T07: the borrower sees the summary, with no vote, and the loan opens", async ({
   borrower,
   lender,
 }) => {
@@ -30,7 +20,7 @@ test("UC2 SM-T05 SM-T07 SM-S03: the borrower sees the summary, picks a DRep and 
   // The price line sits in the sheet's Details, next to the other numbers.
   await sheet.getByText("Details", { exact: true }).click();
   await expect(sheet.getByText(COPY.publishedPrice).first()).toBeVisible();
-  await pickDrep(sheet, "No confidence");
+  await expect(sheet.getByText(/vote|DRep/i)).toHaveCount(0);
   const price = await rest.price();
   if (price === null) throw new Error("no price");
   expect(await confirmSheet(borrower, /^Borrow/, DONE.borrow)).toMatch(DONE.borrow);
@@ -46,8 +36,8 @@ test("UC2 SM-T05 SM-T07 SM-S03: the borrower sees the summary, picks a DRep and 
   expect(v.due).toBe((v.openedAt ?? 0) + 30 * MINUTE);
   expect(v.cycle).toBe(0);
   expect(v.holders.borrower).toBe(chain.address("borrower"));
-  // SM-S03: the vote went with the Take.
-  expect(v.stake.drep).toBe("no-confidence");
+  // No vote certificate from the app's Take.
+  expect(v.stake.drep).toBeNull();
   expect(await chain.usdc("borrower")).toBeGreaterThanOrEqual(40_000_000n);
 
   await nav(borrower, "Portfolio");

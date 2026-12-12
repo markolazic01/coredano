@@ -14,7 +14,7 @@ void describe("DEMO.md scenarios table", () => {
     for (const s of SCENARIOS) assert.equal(table.split(`| \`${s.id}\` |`).length, 2, s.id);
     assert.match(
       table,
-      /\| `offer-pay-back` \| .+ \| 100 tUSDC · 300% · 30 days \(30 min\) · Pay me back \| Lender A \| offer \|/,
+      /\| `offer-pay-back` \| .+ \| 100 tUSDC · 300% · 30 days \(30 min\) · Pay back \| Lender A \| offer \|/,
     );
     assert.match(table, /\| `loan-sold` \| .+ \| Buyer \/ Borrower \| active \|/);
     assert.match(table, /\| `ended-defaulted` \| .+ \| ended, collateral \|/);

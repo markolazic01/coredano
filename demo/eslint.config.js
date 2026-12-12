@@ -3,7 +3,8 @@ import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["node_modules", "test-results", "playwright-report", ".run"] },
+  // .run-*: the gitignored run dirs of side stacks (DEMO_RUN_DIR), like .run.
+  { ignores: ["node_modules", "test-results", "playwright-report", ".run", ".run-*"] },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,

@@ -1,11 +1,12 @@
 // UC3. During the loan (spec 10, UC3): rewards accrue to the position's stake script about 4
 // devnet epochs after the collateral lands; the lender side withdraws them with 10% to the
-// treasury; the lender side changes the pool and the payouts; the borrower side changes the
-// vote. Each power belongs to one side only (NP-14, NP-15).
+// treasury; the lender side changes the payouts. The app shows no pool picker and no voting
+// (owner decision, 12 Dec): the pool and vote powers (SM-S02, SM-S03, NP-14, NP-15) are proven
+// on the devnet by off-chain/test/v1 (dn/flows, dn/neg) and by the stake script tests.
 import { treasuryMinimum } from "../src/checks.js";
 import { chainFor, expect, specTest } from "./fixtures.js";
-import { cfg, MINUTE, rest, waitFor } from "./support.js";
-import { act, ACTIONS, actionButton, DONE, expectNoAction, gotoPosition, side } from "./ui.js";
+import { MINUTE, rest, waitFor } from "./support.js";
+import { act, ACTIONS, DONE, expectNoAction, gotoPosition } from "./ui.js";
 
 const test = specTest("uc3");
 test.describe.configure({ mode: "serial" });
@@ -47,51 +48,6 @@ test("@full UC3 SM-P01 SM-P02: the lender side changes payouts; nothing else in 
   await gotoPosition(borrower, before.id);
   await expectNoAction(borrower, "Lender side", ACTIONS.payouts);
   await expectNoAction(borrower, "Borrower side", ACTIONS.payouts);
-});
-
-test("UC3 SM-S02 NP-15: the lender side changes the pool; the borrower side cannot", async ({
-  lender,
-  borrower,
-}) => {
-  const pools = (await (await fetch(`${cfg.backendUrl}/api/pools`)).json()) as {
-    pools?: { id: string }[];
-  };
-  const current = (await rest.position(rewarding))?.stake.pool ?? null;
-  const other = pools.pools?.find((p) => p.id !== current)?.id;
-  if (other === undefined) {
-    // A one-pool devnet (Yaci's default): the loan already delegates to the only pool, so the
-    // lender side is offered the form but nothing to change to. The pool change itself is
-    // proven on chain by the stake script tests and the SDK model (SM-S02).
-    await gotoPosition(lender, rewarding);
-    await actionButton(lender, "Lender side", ACTIONS.pool).click();
-    const form = side(lender, "Lender side").getByRole("form", { name: "Change pool" });
-    await expect(form.getByRole("combobox", { name: "Stake pool" })).toContainText("(current)");
-    await expect(form.getByRole("button", { name: /^Review/ })).toBeDisabled();
-  } else {
-    await act(lender, rewarding, "Lender side", ACTIONS.pool, {
-      fill: async (form) => {
-        await form.getByRole("combobox", { name: "Stake pool" }).selectOption(other);
-      },
-    });
-    const v = await waitFor(rewarding, (p) => p?.stake.pool === other, MINUTE, "the pool change");
-    expect(v.stake.pool).toBe(other);
-  }
-  await gotoPosition(borrower, rewarding);
-  await expectNoAction(borrower, "Borrower side", ACTIONS.pool);
-});
-
-test("UC3 SM-S03 NP-14: the borrower side changes the vote; the lender side cannot", async ({
-  lender,
-  borrower,
-}) => {
-  await act(borrower, rewarding, "Borrower side", ACTIONS.vote, {
-    fill: async (form) => {
-      await form.getByRole("radio", { name: /^Abstain/ }).check();
-    },
-  });
-  await waitFor(rewarding, (v) => v?.stake.drep === "abstain", MINUTE, "the vote change");
-  await gotoPosition(lender, rewarding);
-  await expectNoAction(lender, "Lender side", ACTIONS.vote);
 });
 
 test("UC3 SM-S06 SM-S08 NP-15: rewards arrive, the lender withdraws them, 10% goes to the treasury", async ({

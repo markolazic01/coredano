@@ -68,7 +68,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     ...base,
     id: "offer-pay-back",
-    story: "Offer, Pay me back: 100 tUSDC, 300%, 30 days (safe)",
+    story: "Offer, Pay back: 100 tUSDC, 300%, 30 days (safe)",
     lender: "Lender A",
     amountUsdc: 100,
     ratioBps: 30_000,
@@ -93,7 +93,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     ...base,
     id: "offer-renewable",
-    story: "Offer, Renew with the same borrower: 200 tUSDC, 400%, 180 days (balanced)",
+    story: "Offer, Auto-renew: 200 tUSDC, 400%, 180 days (balanced)",
     lender: "Lender C",
     amountUsdc: 200,
     ratioBps: 40_000,
@@ -105,7 +105,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     ...base,
     id: "offer-aggressive",
-    story: "Offer, Pay me back: 250 tUSDC, 250%, 180 days (aggressive)",
+    story: "Offer, Pay back: 250 tUSDC, 250%, 180 days (aggressive)",
     lender: "Lender A",
     amountUsdc: 250,
     ratioBps: 25_000,
@@ -133,7 +133,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     ...base,
     id: "loan-before-window",
-    story: "Loan, Pay me back in 180 days: repayment opens near the end",
+    story: "Loan, Pay back in 180 days: repayment opens near the end",
     lender: "Lender A",
     borrower: "Borrower",
     amountUsdc: 110,
@@ -146,7 +146,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     ...base,
     id: "loan-repay-soon",
-    story: "Loan, Pay me back in 30 days: the repay window opens about 29 minutes after setup",
+    story: "Loan, Pay back in 30 days: the repay window opens about 29 minutes after setup",
     lender: "Lender C",
     borrower: "Borrower",
     amountUsdc: 115,

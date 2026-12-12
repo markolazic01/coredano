@@ -25,8 +25,6 @@ export const ACTIONS = {
   close: "Close position",
   notice: "Give notice",
   payouts: "Change payouts",
-  pool: "Change pool",
-  vote: "Change vote",
   withdraw: "Withdraw rewards",
   transfer: "Transfer",
 } as const;
@@ -41,8 +39,6 @@ const BUTTON: Record<ActionName, RegExp> = {
   "Close position": /^Close( offer)?$/,
   "Give notice": /^Give notice$/,
   "Change payouts": /^Change payouts$/,
-  "Change pool": /^Change pool$/,
-  "Change vote": /^Change vote$/,
   "Withdraw rewards": /^Withdraw rewards$/,
   Transfer: /^Transfer$/,
 };
@@ -56,8 +52,6 @@ export const SHEET: Record<ActionName, RegExp> = {
   "Close position": /^Close (offer|position)$/,
   "Give notice": /^Give notice$/,
   "Change payouts": /^Change payouts$/,
-  "Change pool": /^Change stake pool$/,
-  "Change vote": /^Change vote$/,
   "Withdraw rewards": /^Withdraw /,
   Transfer: /^Transfer the (lender|borrower) token$/,
 };
@@ -65,8 +59,6 @@ export const SHEET: Record<ActionName, RegExp> = {
 /** Actions whose button opens a small form on the page first; the form's name (NEEDS_FORM). */
 const FORM: Partial<Record<ActionName, string>> = {
   "Change payouts": "Change payouts",
-  "Change pool": "Change pool",
-  "Change vote": "Change vote",
   Transfer: "Transfer",
 };
 
@@ -84,8 +76,6 @@ export const DONE = {
   notice: /^Notice given\./,
   withdraw: /^Rewards withdrawn\./,
   payouts: /^Payouts changed\./,
-  pool: /^Stake pool changed\./,
-  vote: /^Vote changed\./,
   transfer: /^Token sent\./,
   done: /^Done\./,
 } as const;
@@ -124,7 +114,6 @@ export const COPY = {
     /you repay [\d,.]+ tUSDC by /,
     /no interest/,
     /no liquidation/,
-    /your ADA keeps your vote/,
     /miss the date and the ADA goes to the lender/,
   ],
 } as const;
@@ -142,11 +131,13 @@ export async function pageFor(browser: Browser, baseURL: string, label: string):
 export async function connect(page: Page, label: string): Promise<void> {
   const header = page.getByRole("banner");
   const chip = header.getByRole("button", { name: /^Wallet / });
+  // QA-6: exact names, so "Lender A" never matches "Lender A2" or a longer label.
+  const mine = header.getByRole("button", { name: `Wallet ${label}`, exact: true });
   const connectButton = header.getByRole("button", { name: "Connect wallet" });
   await page.waitForLoadState("networkidle");
   await expect(chip.or(connectButton)).toBeVisible();
   if (await chip.isVisible()) {
-    if (await header.getByRole("button", { name: `Wallet ${label}` }).isVisible()) return;
+    if (await mine.isVisible()) return;
     await chip.click();
     await page
       .getByRole("group", { name: "Wallet" })
@@ -156,9 +147,9 @@ export async function connect(page: Page, label: string): Promise<void> {
   await connectButton.click();
   await page
     .getByRole("dialog", { name: "Connect a wallet" })
-    .getByRole("button", { name: `${label} (demo)` })
+    .getByRole("button", { name: `${label} (demo)`, exact: true })
     .click();
-  await expect(header.getByRole("button", { name: `Wallet ${label}` })).toBeVisible();
+  await expect(mine).toBeVisible();
 }
 
 export async function nav(page: Page, to: "Borrow" | "Lend" | "Portfolio"): Promise<void> {
@@ -275,12 +266,20 @@ export interface LendForm {
   amount: number;
   termDays: 30 | 90 | 180;
   ratioPct: 250 | 300 | 400;
-  end: "Pay me back" | "Keep lending until" | "Renew with the same borrower";
-  /** For "Keep lending until": how many network days from now (devnet: minutes). */
+  /** The three compact end-of-term choices (owner decision, 12 Dec). */
+  end: "Pay back" | "Keep lending" | "Auto-renew";
+  /** For "Keep lending": how many network days from now (devnet: minutes). */
   untilDays?: number;
   rewardsTo?: string;
   proceedsTo?: string;
 }
+
+/** The hint under the end-of-term choices (frontend Lend.tsx endHint). */
+const END_HINT: Record<LendForm["end"], RegExp> = {
+  "Pay back": /^The borrower repays and the loan ends\.$/,
+  "Keep lending": /^Repayments go back on offer until /,
+  "Auto-renew": /^Renews each term until either side gives notice\.$/,
+};
 
 /** The Lend screen's summary next to the form: the risk line, the refusals and "Post offer". */
 export const offerPanel = (page: Page): Locator => page.getByRole("region", { name: "Your offer" });
@@ -298,11 +297,10 @@ export async function fillLend(page: Page, f: LendForm): Promise<Locator> {
     .getByRole("radiogroup", { name: "Collateral" })
     .getByRole("radio", { name: `${String(f.ratioPct)}%` })
     .check();
-  await form
-    // A fieldset with a legend: role group (Term and Collateral are radiogroups).
-    .getByRole("group", { name: "At the end" })
-    .getByRole("radio", { name: f.end })
-    .check();
+  const end = form.getByRole("radiogroup", { name: "At the end of the term" });
+  await end.getByRole("radio", { name: f.end, exact: true }).check();
+  // One hint line, for the selected choice only.
+  await expect(form.getByTestId("end-hint")).toHaveText(END_HINT[f.end]);
   if (f.untilDays !== undefined) {
     // The devnet (1 day = 1 minute) asks for a count of days; a real network for a date.
     const days = form.getByRole("spinbutton", { name: /Keep lending for/ });
@@ -333,11 +331,4 @@ export async function openBorrow(page: Page, id: string): Promise<Locator> {
   const sheet = page.getByRole("dialog", { name: /^Borrow/ });
   await expect(sheet).toBeVisible();
   return sheet;
-}
-
-export async function pickDrep(sheet: Locator, option: "Abstain" | "No confidence"): Promise<void> {
-  const vote = sheet.getByText("Your vote (optional)");
-  if ((await sheet.getByRole("radio", { name: new RegExp(`^${option}`) }).count()) === 0)
-    await vote.click();
-  await sheet.getByRole("radio", { name: new RegExp(`^${option}`) }).check();
 }

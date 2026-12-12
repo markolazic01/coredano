@@ -109,9 +109,7 @@ test("@full EC-07 NP-10: Keep lending whose date has passed ends at repayment in
   expect(v.holds).toBe("proceeds");
 });
 
-test("@full EC-13 SM-G05: pause blocks only Create and Take", () => {
-  // Pausing Settings needs a Settings propose/apply builder that the frozen SDK API does not
-  // list (INTERFACES.md 3.4). Requested in docs/v1/status/demo.md (IR-3); covered by dn/flows
-  // until then. Fails loudly rather than passing silently.
-  test.fixme(true, "needs the SDK's Settings propose/apply (interface request IR-3)");
-});
+// EC-13 SM-G05 (pause blocks only Create and Take) is not an e2e spec: pausing the one Settings
+// that every spec shares would fail the specs running beside it. It runs on its own deployment in
+// off-chain/test/v1/flows.integration.test.ts (dn/flows); the app's paused copy is a unit test
+// (frontend lib/position.test.ts, F5).

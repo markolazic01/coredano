@@ -70,9 +70,9 @@ Time inside a loan. Repayment is only possible in the window; the lender can cla
 
 | Option (Lend screen) | On-chain `end` | What happens |
 |---|---|---|
-| Pay me back | `PayBack` | Repaid in the window, or the lender claims the ADA after grace. |
-| Keep lending until [date] | `KeepLending { until }` | Repaid before the date: the same position is an offer again (cycle + 1), priced at the next borrower's moment. After the date: as Pay me back. |
-| Renew with the same borrower | `Renewable` | No deadline and no repayment until either side gives notice; then due is the first period end at least the notice period away. |
+| Pay back | `PayBack` | Repaid in the window, or the lender claims the ADA after grace. |
+| Keep lending (until a date) | `KeepLending { until }` | Repaid before the date: the same position is an offer again (cycle + 1), priced at the next borrower's moment. After the date: as Pay back. |
+| Auto-renew | `Renewable` | No deadline and no repayment until either side gives notice; then due is the first period end at least the notice period away. |
 
 ## The flows, one by one
 
@@ -83,7 +83,7 @@ Each flow is an end-to-end test on the devnet (`demo/e2e/ucN-*.spec.ts`) and a m
 | UC1 | Post an offer | L | terms inside Settings; one state and one lender token, named from the spent seed; the stake script registered and delegated in the same transaction | [uc1](demo/e2e/uc1-offer.spec.ts) |
 | UC2 | Take an offer | B | before expiry; price fresh and in bounds; collateral = max(floor, ceil(principal × ratio / price)); borrower token for this cycle; collateral staked to this position's script; optional vote | [uc2](demo/e2e/uc2-take.spec.ts) |
 | UC3 | During the loan | L, B, K | withdraw: the whole balance, ≥ 10% to the treasury, the rest to the lender side (or to `rewards_to`, by anyone); pool: lender token; vote: current borrower token; payouts: lender token, nothing else changes | [uc3](demo/e2e/uc3-during.spec.ts) |
-| UC4 | Repay ("Pay me back") | B | inside the window; burns this cycle's borrower token; principal back to the position or tagged to `proceeds_to`; vote reset to abstain | [uc4](demo/e2e/uc4-repay.spec.ts) |
+| UC4 | Repay ("Pay back") | B | inside the window; burns this cycle's borrower token; principal back to the position or tagged to `proceeds_to`; vote reset to abstain | [uc4](demo/e2e/uc4-repay.spec.ts) |
 | UC5 | Repay ("Keep lending") | B | before the date: a new offer, cycle + 1, expiring at the date, holding the principal | [uc5](demo/e2e/uc5-keep-lending.spec.ts) |
 | UC6 | Renewable | L or B | notice once; due = first period end ≥ notice + notice period; no repayment or claim before | [uc6](demo/e2e/uc6-renewable.spec.ts) |
 | UC7 | Default | L (or K with `proceeds_to`) | at or after due + grace; collateral kept at the position or tagged to `proceeds_to`; nothing burned | [uc7](demo/e2e/uc7-default.spec.ts) |

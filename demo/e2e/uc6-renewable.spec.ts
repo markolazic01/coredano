@@ -70,7 +70,7 @@ test("@full UC6 SM-N02: the lender side can give notice too", async ({ lender })
   expect(v.actions.lender).not.toContain("giveNotice");
 });
 
-test("@full UC6 SM-N01 fails: a Pay me back loan never offers notice", async ({
+test("@full UC6 SM-N01 fails: a Pay back loan never offers notice", async ({
   borrower,
   lender,
 }) => {
