@@ -252,3 +252,26 @@ describe("wallet issues after connect (WAL-1)", () => {
     });
   });
 });
+
+describe("wallet menu closes on a click outside (owner, 13 Dec)", () => {
+  it("closes on an outside click, stays open on a click inside, and the chip still toggles", async () => {
+    renderApp("/portfolio", { wallet: richWallet(4120, 250) });
+    const chip = await screen.findByRole("button", {
+      name: /^Wallet Test wallet/,
+    });
+    await userEvent.click(chip);
+    const menu = screen.getByRole("group", { name: "Wallet" });
+    await userEvent.click(within(menu).getByText("ADA"));
+    expect(screen.getByRole("group", { name: "Wallet" })).toBeInTheDocument();
+    await userEvent.click(document.body);
+    expect(
+      screen.queryByRole("group", { name: "Wallet" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(chip);
+    expect(screen.getByRole("group", { name: "Wallet" })).toBeInTheDocument();
+    await userEvent.click(chip);
+    expect(
+      screen.queryByRole("group", { name: "Wallet" }),
+    ).not.toBeInTheDocument();
+  });
+});
