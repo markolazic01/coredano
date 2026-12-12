@@ -131,8 +131,12 @@ export async function pageFor(browser: Browser, baseURL: string, label: string):
 export async function connect(page: Page, label: string): Promise<void> {
   const header = page.getByRole("banner");
   const chip = header.getByRole("button", { name: /^Wallet / });
-  // QA-6: exact names, so "Lender A" never matches "Lender A2" or a longer label.
-  const mine = header.getByRole("button", { name: `Wallet ${label}`, exact: true });
+  // QA-6: the whole label, so "Lender A" never matches "Lender A2" or a longer label. The
+  // chip's name is "Wallet <label>[, needs attention: ...]: <balances>" (WalletButton).
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const mine = header.getByRole("button", {
+    name: new RegExp(`^Wallet ${escaped}(, needs attention: [^:]*)?:`),
+  });
   const connectButton = header.getByRole("button", { name: "Connect wallet" });
   await page.waitForLoadState("networkidle");
   await expect(chip.or(connectButton)).toBeVisible();
