@@ -1402,6 +1402,220 @@ details > summary {
 }
 
 /* Reduced motion: no transforms, no loops; only short opacity fades. */
+/* v1: badges, choices, position page (tokens only) */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.block {
+  display: block;
+}
+.stack-tight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.text-input {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 0 12px;
+  font-size: var(--fs-label);
+  color: var(--ink);
+  width: 100%;
+}
+.text-input.short {
+  width: 6em;
+}
+.text-input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+legend {
+  padding: 0;
+  margin-bottom: var(--sp-2);
+}
+.choice {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-1),
+    background-color var(--dur-1);
+}
+.choice + .choice {
+  margin-top: var(--sp-2);
+}
+.choice input {
+  margin-top: 4px;
+  accent-color: var(--accent);
+}
+.choice-body {
+  font-weight: 600;
+}
+.choice-body .block {
+  font-weight: 400;
+}
+.choice--on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.end-choice .custom-term {
+  margin-top: var(--sp-3);
+}
+.advanced[open] {
+  gap: var(--sp-4);
+}
+.risk-line {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.notices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.countdown {
+  font-size: var(--fs-label);
+}
+.card-headline {
+  font-size: 17px;
+  font-weight: 600;
+}
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: center;
+}
+.back-link {
+  align-self: flex-start;
+}
+.position-head h1 {
+  margin: 0;
+}
+.position-headline {
+  margin: 0;
+  color: var(--ink);
+}
+.position-head p {
+  margin: 0;
+}
+.timeline-grace {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  border-radius: 0 6px 6px 0;
+  background: var(--warning-soft);
+}
+.timeline-window {
+  right: auto;
+  border-radius: 0;
+}
+.gauge {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.gauge-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+  transition: width var(--dur-3) var(--ease-out);
+}
+.gauge-fill--comfortable {
+  background: var(--success);
+}
+.gauge-fill--tight {
+  background: var(--warning);
+}
+.gauge-fill--under-water {
+  background: var(--danger);
+}
+.gauge-mark {
+  position: absolute;
+  top: -5px;
+  width: 2px;
+  height: 22px;
+  background: var(--ink);
+}
+.side-panel h2,
+.side-panel p {
+  margin: 0;
+}
+.action-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-4);
+}
+.action {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  max-width: 280px;
+}
+.inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  border-top: 1px solid var(--surface-2);
+  padding-top: var(--sp-4);
+}
+.inline-form p {
+  margin: 0;
+}
+.inline-form .btn {
+  align-self: flex-start;
+}
+.drep-picker {
+  display: flex;
+  flex-direction: column;
+}
+.events {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-label);
+}
+.small-head {
+  font-size: 17px;
+  margin: var(--sp-4) 0 var(--sp-2);
+}
+.ask-foot {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1478,8 +1692,7 @@ details > summary {
     padding: 0 !important;
     border: 0;
   }
-  .book-table td[data-label="Loan size"],
-  .book-table td[data-label="You repay"],
+  .book-table td[data-label="Risk"],
   .book-table td[data-label="Expires"] {
     display: none;
   }
@@ -1579,7 +1792,11 @@ details > summary {
   .book-table td[data-label="Term"] {
     text-align: right;
   }
-  .book-table td[data-label="Term"] .tag {
-    display: block;
+  .book-table td[data-label="Term"] .badge {
+    margin-left: var(--sp-1);
+  }
+  .action {
+    max-width: none;
+    width: 100%;
   }
 }

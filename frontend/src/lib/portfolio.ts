@@ -1,105 +1,101 @@
-// Portfolio (UX_SPEC.md section 4): a loan's phase from the clock, not from the
-// last fetch (LOAN-1), and the four sections it lands in.
-import type { LoanView, OfferView } from "./api/schemas";
+// Portfolio (spec/v1.md 7): one card per token held, both sides, grouped by
+// what the holder should do. Phases come from the clock (LOAN-1).
+import type { Phase, PortfolioItem } from "./api/schemas";
+import { formatToken, formatWhole } from "./format";
+import { phaseAt, statusOf, type Status } from "./position";
 
-/** Repay is refused this close to default_from: the tx's validity must end before it (spec/yieldloan.md, Repay). */
-export const REPAY_MARGIN_MS = 10_000;
-
-export type LoanPhase =
-  | "before-window"
-  | "window-open"
-  /** inside the margin before default_from: too late to send a repay safely */
-  | "closing"
-  | "claimable"
-  | "repaid"
-  | "defaulted";
-
-export function loanPhase(
-  loan: Pick<LoanView, "status" | "repayFrom" | "defaultFrom">,
-  now: number,
-): LoanPhase {
-  if (loan.status === "repaid") return "repaid";
-  if (loan.status === "defaulted") return "defaulted";
-  if (now < loan.repayFrom) return "before-window";
-  if (now < loan.defaultFrom - REPAY_MARGIN_MS) return "window-open";
-  if (now < loan.defaultFrom) return "closing";
-  return "claimable";
+export interface Card {
+  item: PortfolioItem;
+  phase: Phase;
+  status: Status;
 }
-
-export type Card =
-  | { kind: "borrow"; loan: LoanView; phase: LoanPhase }
-  | { kind: "lend"; loan: LoanView; phase: LoanPhase }
-  | { kind: "offer"; offer: OfferView; expired: boolean };
 
 export interface Sections {
   needsAction: Card[];
   borrowing: Card[];
   lending: Card[];
-  history: Card[];
+  /** lender offers waiting for a borrower */
+  waiting: Card[];
+  /** settled: paid out, or an orphaned borrower token after a default */
+  done: Card[];
 }
 
-export const HISTORY_LIMIT = 20;
+export interface PortfolioCtx {
+  now: number;
+  dayMs: number;
+  ticker: string;
+  decimals: number;
+}
+
+export function cardOf(item: PortfolioItem, c: PortfolioCtx): Card {
+  const v = item.position;
+  return {
+    item,
+    phase: phaseAt(v, c.now),
+    status: statusOf(v, item.side, item.current, {
+      ...c,
+      tok: (n) => formatToken(n, c.decimals, c.ticker),
+      ada: (n) => `${formatWhole(n, 6)} ADA`,
+    }),
+  };
+}
+
+const nextAt = (c: Card) => c.status.next?.at ?? Number.MAX_SAFE_INTEGER;
 
 export function portfolioSections(
-  data: { asBorrower: LoanView[]; asLender: LoanView[]; offers: OfferView[] },
-  now: number,
+  items: PortfolioItem[],
+  c: PortfolioCtx,
 ): Sections {
   const s: Sections = {
     needsAction: [],
     borrowing: [],
     lending: [],
-    history: [],
+    waiting: [],
+    done: [],
   };
-  for (const loan of data.asBorrower) {
-    const phase = loanPhase(loan, now);
-    const card: Card = { kind: "borrow", loan, phase };
-    if (phase === "repaid" || phase === "defaulted") s.history.push(card);
-    else if (phase === "window-open") s.needsAction.push(card);
-    else s.borrowing.push(card);
-  }
-  for (const loan of data.asLender) {
-    const phase = loanPhase(loan, now);
-    const card: Card = { kind: "lend", loan, phase };
-    if (phase === "repaid" || phase === "defaulted") s.history.push(card);
-    else if (phase === "claimable") s.needsAction.push(card);
+  for (const item of items) {
+    const card = cardOf(item, c);
+    if (card.status.urgent) s.needsAction.push(card);
+    else if (item.side === "borrower")
+      (item.current && card.phase !== "ended" ? s.borrowing : s.done).push(
+        card,
+      );
+    else if (card.phase === "waiting") s.waiting.push(card);
+    else if (card.phase === "ended" || card.phase === "closed")
+      s.done.push(card);
     else s.lending.push(card);
   }
-  for (const offer of data.offers) {
-    const expired = offer.expiresAt !== null && offer.expiresAt <= now;
-    (expired ? s.needsAction : s.lending).push({
-      kind: "offer",
-      offer,
-      expired,
-    });
-  }
-  const closedAt = (c: Card) => (c.kind === "offer" ? 0 : c.loan.defaultFrom);
-  s.history = s.history
-    .sort((a, b) => closedAt(b) - closedAt(a))
-    .slice(0, HISTORY_LIMIT);
+  for (const list of [s.needsAction, s.borrowing, s.lending, s.waiting])
+    list.sort((a, b) => nextAt(a) - nextAt(b));
   return s;
 }
 
-/** The next repay window to open among the borrower's loans, if any. */
-export function nextWindow(asBorrower: LoanView[], now: number): number | null {
-  const next = asBorrower
-    .filter((l) => loanPhase(l, now) === "before-window")
-    .map((l) => l.repayFrom)
+/** The next date across the borrower's live loans: "next repayment opens …". */
+export function nextRepayment(
+  items: PortfolioItem[],
+  now: number,
+): number | null {
+  const next = items
+    .filter(
+      (i) =>
+        i.side === "borrower" &&
+        i.current &&
+        phaseAt(i.position, now) === "before-window" &&
+        i.position.repayFrom !== null,
+    )
+    .map((i) => i.position.repayFrom ?? 0)
     .sort((a, b) => a - b)[0];
   return next ?? null;
 }
 
-/** Where "today" sits on a loan's timeline, 0..1. */
-export function timelinePos(
-  loan: Pick<LoanView, "openedAt" | "repayFrom" | "defaultFrom">,
-  now: number,
-): { start: number; today: number; window: number } {
-  const start =
-    loan.openedAt ?? loan.repayFrom - (loan.defaultFrom - loan.repayFrom);
-  const span = Math.max(1, loan.defaultFrom - start);
-  const clamp = (x: number) => Math.min(1, Math.max(0, x));
-  return {
-    start,
-    today: clamp((now - start) / span),
-    window: clamp((loan.repayFrom - start) / span),
-  };
+/** Rewards so far, summed over the lender cards (each position counted once). */
+export function lenderRewards(items: PortfolioItem[]): bigint {
+  const seen = new Set<string>();
+  let total = 0n;
+  for (const i of items) {
+    if (i.side !== "lender" || seen.has(i.positionId)) continue;
+    seen.add(i.positionId);
+    total += i.position.stake.earnedLovelace;
+  }
+  return total;
 }

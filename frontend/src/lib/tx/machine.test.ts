@@ -1,7 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { loansFixture, offersFixture } from "../api/mocks/fixtures";
-import { loanViewSchema, offerViewSchema } from "../api/schemas";
+import { offerRow, view } from "../../test/views";
 import {
   canSign,
   initialTxState,
@@ -22,15 +21,15 @@ import {
 } from "./machine";
 import type { TxAction } from "./summary";
 
-const offer = offerViewSchema.parse(offersFixture[0]);
-const loan = loanViewSchema.parse(loansFixture.asBorrower[1]);
-const ACCEPT: TxAction = { kind: "acceptOffer", offer };
-const REPAY: TxAction = { kind: "repay", loan };
+const offer = offerRow("book-safe");
+const loan = view("borrower-window");
+const ACCEPT: TxAction = { kind: "take", offer, drep: null };
+const REPAY: TxAction = { kind: "repay", position: loan };
 
 const tracked = (txHash: string, o: Partial<Tracked> = {}): Tracked => ({
   txHash,
-  kind: "acceptOffer",
-  name: offer.name,
+  kind: "take",
+  name: offer.id,
   title: "Borrow 496 tUSDC",
   doneText: "Done!",
   submittedAt: 0,
@@ -62,7 +61,7 @@ describe("tx reducer: the happy path", () => {
       action: ACCEPT,
       txHash: "h1",
     });
-    expect(pendingNames(s)).toEqual(new Set([offer.name]));
+    expect(pendingNames(s)).toEqual(new Set([offer.id]));
     s = txReducer(s, { type: "status", txHash: "h1", status: "done" });
     expect(s.tracked[0]?.status).toBe("done");
     expect(pendingNames(s).size).toBe(0);
@@ -115,7 +114,7 @@ describe("tx reducer: every ending is its own state", () => {
     });
     expect(s.sheet.kind).toBe("tracking");
     expect(canSign(s.sheet)).toBe(false);
-    expect(pendingNames(s).has(offer.name)).toBe(true);
+    expect(pendingNames(s).has(offer.id)).toBe(true);
   });
 });
 
@@ -245,23 +244,68 @@ describe("persistence across a reload (TX-5)", () => {
 });
 
 describe("positionNameOf", () => {
-  it("names the touched position; a new offer has none", () => {
-    expect(positionNameOf(ACCEPT)).toBe(offer.name);
-    expect(positionNameOf(REPAY)).toBe(loan.name);
-    expect(positionNameOf({ kind: "claimDefault", loan })).toBe(loan.name);
-    expect(positionNameOf({ kind: "cancelOffer", offer })).toBe(offer.name);
+  it("names the touched position; a new offer has none until built", () => {
+    expect(positionNameOf(ACCEPT)).toBe(offer.id);
+    expect(positionNameOf(REPAY)).toBe(loan.id);
+    expect(positionNameOf({ kind: "claim", position: loan })).toBe(loan.id);
     expect(
       positionNameOf({
-        kind: "createOffer",
+        kind: "transfer",
+        position: loan,
+        side: "borrower",
+        unit: "u",
+        to: "addr",
+      }),
+    ).toBe(loan.id);
+    expect(
+      positionNameOf({
+        kind: "create",
         terms: {
           principalAmount: 1n,
-          repayAmount: 1n,
-          collateralLovelace: 1n,
-          durationMs: 1,
+          ratioBps: 30_000,
+          minCollateralLovelace: 1n,
+          termMs: 1,
+          end: { kind: "payBack" },
+          rewardsTo: null,
+          proceedsTo: null,
         },
         expiresAt: 0,
+        pool: "pool1",
+        poolLabel: "pool1",
       }),
     ).toBeNull();
+  });
+});
+
+describe("update (the Take's DRep picker edits the action under review)", () => {
+  it("replaces the action while in review", () => {
+    const s = run([
+      { type: "open", action: ACCEPT },
+      {
+        type: "update",
+        action: { ...ACCEPT, drep: { kind: "noConfidence" } } as TxAction,
+      },
+    ]);
+    expect(s.sheet).toMatchObject({
+      kind: "review",
+      action: { drep: { kind: "noConfidence" } },
+    });
+  });
+  it("is ignored once signing started, or for another kind of action", () => {
+    const signing = run([
+      { type: "open", action: ACCEPT },
+      { type: "sign", flow: 1 },
+      {
+        type: "update",
+        action: { ...ACCEPT, drep: { kind: "noConfidence" } } as TxAction,
+      },
+    ]);
+    expect(signing.sheet).toMatchObject({ kind: "working", action: ACCEPT });
+    const other = run([
+      { type: "open", action: ACCEPT },
+      { type: "update", action: REPAY },
+    ]);
+    expect(other.sheet).toMatchObject({ kind: "review", action: ACCEPT });
   });
 });
 

@@ -1,4 +1,4 @@
-export type Network = "devnet" | "preprod";
+export type Network = "devnet" | "preview" | "preprod";
 
 export interface AppEnv {
   network: Network;
@@ -10,9 +10,12 @@ type RawEnv = Partial<Record<string, string>>;
 
 const DEFAULT_BACKEND_URL = "http://localhost:8787";
 
-/** Reads VITE_* keys (docs/stage1/INTERFACES.md section 5); a blank key falls back. */
+/** Reads VITE_* keys (docs/v1/INTERFACES.md section 7); a blank key falls back. */
 export function readEnv(raw: RawEnv): AppEnv {
-  const network: Network = raw.VITE_NETWORK === "devnet" ? "devnet" : "preprod";
+  const network: Network =
+    raw.VITE_NETWORK === "devnet" || raw.VITE_NETWORK === "preview"
+      ? raw.VITE_NETWORK
+      : "preprod";
   const backendUrl = (raw.VITE_BACKEND_URL ?? "").trim() || DEFAULT_BACKEND_URL;
   return {
     network,

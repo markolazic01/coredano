@@ -1,16 +1,17 @@
-// Typed client for the backend REST API (docs/stage1/INTERFACES.md section 4).
+// Typed client for the backend REST API (docs/v1/INTERFACES.md section 4).
 // Every response is parsed, so a shape drift fails loudly here, not in a screen.
 import type { z } from "zod";
 import {
-  adaPriceSchema,
   configSchema,
   errorSchema,
   healthSchema,
-  loansSchema,
   offersSchema,
-  positionSchema,
-  rewardsSchema,
-  stakingYieldSchema,
+  poolsSchema,
+  portfolioSchema,
+  positionDetailSchema,
+  positionsSchema,
+  priceViewSchema,
+  stakeDetailSchema,
   statsSchema,
   txHashSchema,
 } from "./schemas";
@@ -26,12 +27,24 @@ export class ApiError extends Error {
   }
 }
 
+/** GET /api/offers filters (INTERFACES.md section 4.2). */
 export interface OfferQuery {
-  minLoanSize?: number;
-  /** term in milliseconds */
-  term?: number;
-  /** A lender's address: their own open offers, expired ones included. */
-  lender?: string;
+  ratio?: number;
+  termDays?: number;
+  end?: "payBack" | "keepLending" | "renewable";
+  minAmount?: bigint;
+  maxAmount?: bigint;
+}
+
+/** The portfolio endpoint takes at most this many addresses. */
+export const MAX_PORTFOLIO_ADDRESSES = 20;
+
+function query(params: Record<string, string | number | bigint | undefined>) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params))
+    if (v !== undefined) q.set(k, String(v));
+  const s = q.toString();
+  return s ? `?${s}` : "";
 }
 
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
@@ -100,29 +113,26 @@ export function createApiClient(
   return {
     health: () => request(healthSchema, "/api/health"),
     config: () => request(configSchema, "/api/config"),
-    offers: (q: OfferQuery = {}) => {
-      const params = new URLSearchParams();
-      if (q.minLoanSize !== undefined)
-        params.set("minLoanSize", String(q.minLoanSize));
-      if (q.term !== undefined) params.set("term", String(q.term));
-      if (q.lender !== undefined) params.set("lender", q.lender);
-      const qs = params.toString();
-      return request(offersSchema, `/api/offers${qs ? `?${qs}` : ""}`);
-    },
-    loans: (address: string) =>
-      request(loansSchema, `/api/loans?address=${encodeURIComponent(address)}`),
-    position: (name: string) =>
-      request(positionSchema, `/api/positions/${encodeURIComponent(name)}`),
-    stats: () => request(statsSchema, "/api/stats"),
-    adaPrice: (days = 180) =>
-      request(adaPriceSchema, `/api/market/ada-price?days=${String(days)}`),
-    stakingYield: (epochs = 10) =>
+    price: () => request(priceViewSchema, "/api/price"),
+    offers: (q: OfferQuery = {}) =>
+      request(offersSchema, `/api/offers${query({ ...q })}`),
+    positions: (q: { state?: string; limit?: number; cursor?: string } = {}) =>
+      request(positionsSchema, `/api/positions${query(q)}`),
+    position: (id: string) =>
+      request(positionDetailSchema, `/api/positions/${encodeURIComponent(id)}`),
+    stake: (id: string) =>
       request(
-        stakingYieldSchema,
-        `/api/market/staking-yield?epochs=${String(epochs)}`,
+        stakeDetailSchema,
+        `/api/positions/${encodeURIComponent(id)}/stake`,
       ),
-    rewards: (stake: string) =>
-      request(rewardsSchema, `/api/rewards?stake=${encodeURIComponent(stake)}`),
+    portfolio: (addresses: string[]) => {
+      const q = new URLSearchParams();
+      for (const a of addresses.slice(0, MAX_PORTFOLIO_ADDRESSES))
+        q.append("address", a);
+      return request(portfolioSchema, `/api/portfolio?${q.toString()}`);
+    },
+    pools: () => request(poolsSchema, "/api/pools"),
+    stats: () => request(statsSchema, "/api/stats"),
     faucet: (address: string) =>
       request(txHashSchema, "/api/faucet", post({ address })),
     submit: (cbor: string) =>

@@ -30,8 +30,15 @@ check:
     npm audit --omit=dev --audit-level=high
     just bundle-check
 
+# Screenshots of every screen and state into docs/screenshots/v1/, with an axe
+# check (colour contrast included) in Chromium, against the mocked API. Binds
+# port 5321 (frontend range 5320-5329); SHOTS_URL=http://localhost:5320 reuses a
+# running `dev-mock --port 5320` instead. Not part of `check` (needs a browser).
+screenshots: _install
+    npx playwright test
+
 clean:
-    rm -rf node_modules dist coverage
+    rm -rf node_modules dist coverage test-results
 
 # A preprod build must not contain the devnet demo wallets (QUALITY.md, Security rules: Frontend).
 bundle-check:

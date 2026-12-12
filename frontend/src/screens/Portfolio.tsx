@@ -4,28 +4,30 @@ import { useApi } from "../app/useApi";
 import { useConfig } from "../app/useMarket";
 import { useNow } from "../app/useNow";
 import { useWallet } from "../app/wallet";
-import { CancelOffer } from "../components/CancelOffer";
-import { CalendarButton } from "../components/TxSheet";
-import { Load, Pill, Skeleton } from "../components/ui";
-import type { AppConfig, LoanView, OfferView } from "../lib/api/schemas";
 import {
-  formatDate,
-  formatDayMonth,
-  formatDateRange,
-  formatIn,
-  formatLeft,
-  formatUnits,
+  Countdown,
+  Load,
+  Notices,
+  Pill,
+  Skeleton,
+  pillTone,
+} from "../components/ui";
+import type { AppConfig } from "../lib/api/schemas";
+import {
+  formatAda,
+  formatWhen,
   formatWhole,
+  shortAddress,
 } from "../lib/format";
-import { coverRatio, healthOf } from "../lib/loan";
+import { ratioText } from "../lib/loan";
 import {
-  nextWindow,
+  lenderRewards,
+  nextRepayment,
   portfolioSections,
-  timelinePos,
   type Card,
-  type LoanPhase,
 } from "../lib/portfolio";
-import { termLabel } from "../lib/terms";
+import { noticesOf } from "../lib/position";
+import { termChip } from "../lib/terms";
 
 export default function Portfolio() {
   const { wallet, open } = useWallet();
@@ -57,54 +59,59 @@ function PortfolioBody({
   config: AppConfig;
 }) {
   const now = useNow();
-  const loans = useApi((a) => a.loans(address), `loans:${address}`, {
+  const data = useApi((a) => a.portfolio([address]), `portfolio:${address}`, {
     pollMs: 20_000,
   });
-  const offers = useApi(
-    (a) => a.offers({ lender: address }),
-    `offers:lender:${address}`,
-    { pollMs: 20_000 },
-  );
-  const both =
-    loans.state === "ready" && offers.state === "ready"
-      ? {
-          state: "ready" as const,
-          data: { ...loans.data, offers: offers.data.offers },
-        }
-      : loans.state === "error"
-        ? loans
-        : offers.state === "error"
-          ? offers
-          : { state: "loading" as const };
+  const { decimals, ticker } = config.principal;
   return (
     <Load
-      value={both}
-      skeleton={<Skeleton lines={6} height={40} label="Loading your loans" />}
+      value={data}
+      skeleton={
+        <Skeleton lines={6} height={40} label="Loading your positions" />
+      }
     >
-      {(d) => {
-        const s = portfolioSections(d, now);
-        const loanCount = d.asBorrower.length + d.asLender.length;
-        const openOffers = d.offers.length;
-        if (loanCount === 0 && openOffers === 0) {
+      {({ items, syncing }) => {
+        if (items.length === 0) {
           return (
             <section className="card empty">
-              <p>No loans yet.</p>
-              <Link className="btn btn-primary" to="/">
-                Browse offers
-              </Link>
+              <p>No positions yet. Borrow against your ADA, or lend tUSDC.</p>
+              <div className="row-actions">
+                <Link className="btn btn-primary" to="/">
+                  Browse offers
+                </Link>
+                <Link className="btn btn-secondary" to="/lend">
+                  Post an offer
+                </Link>
+              </div>
             </section>
           );
         }
-        const next = nextWindow(d.asBorrower, now);
+        const s = portfolioSections(items, {
+          now,
+          dayMs: config.dayMs,
+          ticker,
+          decimals,
+        });
+        const next = nextRepayment(items, now);
+        const lent = items.filter((i) => i.side === "lender").length;
+        const borrowed = items.length - lent;
+        const rewards = lenderRewards(items);
         return (
           <>
             <p className="lede page-sub num">
-              {loanCount} loan{loanCount === 1 ? "" : "s"}
-              {openOffers > 0 &&
-                ` · ${String(openOffers)} open offer${openOffers === 1 ? "" : "s"}`}
+              {lent} lender token{lent === 1 ? "" : "s"} · {borrowed} borrower
+              token
+              {borrowed === 1 ? "" : "s"}
+              {rewards > 0n && ` · ${formatAda(rewards, 1)} rewards so far`}
               {next !== null &&
-                ` · next repay window opens ${formatDayMonth(next)}`}
+                ` · next repayment opens ${formatWhen(next, config.dayMs)}`}
             </p>
+            {syncing && (
+              <p className="muted small" role="status">
+                Catching up with the chain; a recent change may take a minute to
+                show.
+              </p>
+            )}
             <Section
               title="Needs action"
               cards={s.needsAction}
@@ -117,48 +124,34 @@ function PortfolioBody({
               cards={s.borrowing}
               config={config}
               now={now}
+              grid
             />
             <Section
               title="Lending"
               cards={s.lending}
               config={config}
               now={now}
+              grid
             />
-            {s.history.length > 0 && (
-              <details className="card history">
-                <summary className="display">
-                  History · {s.history.length}
-                </summary>
-                <ul>
-                  {s.history.map((c) => (
-                    <li key={cardKey(c)} className="muted num">
-                      {historyLine(c, config)}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
+            <Section
+              title="Offers waiting for a borrower"
+              cards={s.waiting}
+              config={config}
+              now={now}
+              grid
+            />
+            <Section
+              title="Settled"
+              cards={s.done}
+              config={config}
+              now={now}
+              grid
+            />
           </>
         );
       }}
     </Load>
   );
-}
-
-const cardKey = (c: Card) => (c.kind === "offer" ? c.offer.name : c.loan.name);
-
-function historyLine(c: Card, config: AppConfig): string {
-  if (c.kind === "offer") return "";
-  const tok = `${formatWhole(c.loan.principalAmount, config.principal.decimals)} ${config.principal.ticker}`;
-  const ada = `${formatWhole(c.loan.collateralLovelace, 6)} ADA`;
-  if (c.phase === "repaid") {
-    return c.kind === "borrow"
-      ? `Repaid ${tok} · got ${ada} back`
-      : `Lent ${tok} · repaid`;
-  }
-  return c.kind === "borrow"
-    ? `Not repaid · ${ada} went to the lender`
-    : `Not repaid · claimed ${ada}`;
 }
 
 function Section({
@@ -180,14 +173,15 @@ function Section({
       <h2 className="display">{title}</h2>
       <div className={grid ? "card-grid" : "stack"}>
         {cards.map((c) => (
-          <CardView key={cardKey(c)} card={c} config={config} now={now} />
+          <PositionCard key={c.item.unit} card={c} config={config} now={now} />
         ))}
       </div>
     </section>
   );
 }
 
-function CardView({
+/** One token held: its side, state, next date and rewards (spec 7, Portfolio). */
+export function PositionCard({
   card,
   config,
   now,
@@ -196,265 +190,78 @@ function CardView({
   config: AppConfig;
   now: number;
 }) {
-  switch (card.kind) {
-    case "borrow":
-      return (
-        <BorrowCard
-          loan={card.loan}
-          phase={card.phase}
-          config={config}
-          now={now}
-        />
-      );
-    case "lend":
-      return <LendCard loan={card.loan} phase={card.phase} config={config} />;
-    case "offer":
-      return (
-        <OfferCard
-          offer={card.offer}
-          expired={card.expired}
-          config={config}
-          now={now}
-        />
-      );
-  }
-}
-
-function usePending(name: string): boolean {
-  return useTx().pending.has(name);
-}
-
-const HEALTH_TEXT = {
-  comfortable: "Comfortable",
-  tight: "Tight",
-  "under-water": "Under water",
-} as const;
-
-function BorrowCard({
-  loan,
-  phase,
-  config,
-  now,
-}: {
-  loan: LoanView;
-  phase: LoanPhase;
-  config: AppConfig;
-  now: number;
-}) {
-  const { start } = useTx();
-  const pending = usePending(loan.name);
+  const { item, status } = card;
+  const v = item.position;
+  const pending = useTx().pending.has(v.id);
   const { decimals, ticker } = config.principal;
-  const repay = `${formatUnits(loan.repayAmount, decimals)} ${ticker}`;
-  const ada = `${formatWhole(loan.collateralLovelace, 6)} ADA`;
-  const ratio =
-    config.adaUsd === null
-      ? null
-      : coverRatio(
-          loan.collateralLovelace,
-          config.adaUsd,
-          loan.repayAmount,
-          decimals,
-        );
-  const health = ratio === null ? null : healthOf(ratio);
-  if (phase === "window-open") {
-    return (
-      <article
-        className={`card loan-card loan-card--action ring${pending ? " shimmer" : ""}`}
-      >
-        <div className="card-top">
-          <span className="tag-caps">BORROWING</span>
-          <span className="accent-text strong num">
-            Window open · {formatLeft(loan.defaultFrom, now)} left
-          </span>
-        </div>
-        <div className="display num card-title">Repay {repay}</div>
-        <p className="muted num">
-          Get your {ada} back. Window closes {formatDate(loan.defaultFrom)}.
-        </p>
-        {pending ? (
-          <Pill tone="neutral">Pending</Pill>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-primary btn-lg"
-            onClick={() => {
-              start({ kind: "repay", loan });
-            }}
-          >
-            Repay {repay}
-          </button>
-        )}
-      </article>
-    );
-  }
-  const t = timelinePos(loan, now);
+  const custom =
+    item.side === "lender" &&
+    (v.terms.rewardsTo !== null || v.terms.proceedsTo !== null);
+  const tone = status.tone;
+  const cls =
+    tone === "danger" && status.urgent
+      ? " loan-card--danger"
+      : status.urgent
+        ? " loan-card--action ring"
+        : "";
   return (
-    <article className={`card loan-card${pending ? " shimmer" : ""}`}>
+    <article
+      className={`card loan-card${cls}${pending ? " shimmer" : ""}`}
+      aria-label={`${item.side} token, ${status.pill}`}
+    >
       <div className="card-top">
-        <span className="display num card-sub">
-          {formatWhole(loan.principalAmount, decimals)} {ticker}{" "}
-          <span className="muted">against {ada}</span>
+        <span className="tag-caps">
+          {item.side === "lender" ? "LENDER TOKEN" : "BORROWER TOKEN"}
         </span>
-        {health && ratio !== null && (
-          <span className={`strong health health--${health}`}>
-            {HEALTH_TEXT[health]}: ADA worth {ratio.toFixed(1)}× the debt
-          </span>
+        <Pill tone={pillTone(tone)}>{pending ? "Pending" : status.pill}</Pill>
+      </div>
+      <div className="display num card-sub">
+        {formatWhole(v.terms.principalAmount, decimals)} {ticker}{" "}
+        <span className="muted">
+          · {termChip(v.terms.termMs, config.dayMs)} ·{" "}
+          {ratioText(v.terms.ratioBps)}
+        </span>
+      </div>
+      <p className="card-headline">{status.headline}</p>
+      <p className="muted small">{status.detail}</p>
+      <div className="card-meta">
+        {status.next && (
+          <Countdown at={status.next.at} now={now} label={status.next.label} />
+        )}
+        {item.side === "lender" && v.stake.earnedLovelace > 0n && (
+          <Pill tone="reward">
+            +{formatAda(v.stake.earnedLovelace, 1)} rewards so far
+          </Pill>
         )}
       </div>
-      <div
-        className="timeline"
-        role="img"
-        aria-label={`Loan timeline: repay window ${formatDateRange(loan.repayFrom, loan.defaultFrom)}, today is ${formatDate(now)}`}
-      >
-        <div className="timeline-bar">
-          <div
-            className="timeline-done"
-            style={{ width: `${String(t.today * 100)}%` }}
-          />
-          <div
-            className="timeline-window"
-            style={{ left: `${String(t.window * 100)}%` }}
-          />
-          <div
-            className="timeline-today"
-            style={{ left: `${String(t.today * 100)}%` }}
-          />
-        </div>
-        <div className="timeline-labels small muted num">
-          <span>{formatDayMonth(t.start)}</span>
-          <span
-            className="timeline-today-label"
-            aria-hidden="true"
-            style={{
-              left: `${String(Math.min(0.75, Math.max(0.1, t.today)) * 100)}%`,
-            }}
-          >
-            today
-          </span>
-          <span>Repay {formatDateRange(loan.repayFrom, loan.defaultFrom)}</span>
-        </div>
-      </div>
-      {pending ? (
-        <Pill tone="neutral">Pending</Pill>
-      ) : phase === "before-window" ? (
-        <div className="row-actions">
-          <button type="button" className="btn btn-secondary" disabled>
-            Repay opens {formatDayMonth(loan.repayFrom)}
-          </button>
-          <CalendarButton
-            uid={loan.name}
-            from={loan.repayFrom}
-            to={loan.defaultFrom}
-            title={`Repay ${repay}`}
-            now={now}
-          />
-          <span className="muted num">
-            Repay window opens {formatIn(loan.repayFrom, now)}
-          </span>
-        </div>
-      ) : phase === "closing" ? (
-        <p className="warn-text strong">
-          The window is closing. It's too late to send a repayment safely.
-        </p>
-      ) : (
-        <p className="danger-text strong">
-          Window closed. The lender can claim your ADA.
+      <Notices
+        list={noticesOf(v, now, config.dayMs).filter(
+          (n) => n.text !== status.pill,
+        )}
+      />
+      {custom && (
+        <p className="well well--warn small">
+          Custom payouts:{" "}
+          {v.terms.rewardsTo !== null &&
+            `rewards to ${shortAddress(v.terms.rewardsTo)}`}
+          {v.terms.rewardsTo !== null && v.terms.proceedsTo !== null && "; "}
+          {v.terms.proceedsTo !== null &&
+            `repayments to ${shortAddress(v.terms.proceedsTo)}`}
+          . They stay if you transfer this token.
         </p>
       )}
-    </article>
-  );
-}
-
-function LendCard({
-  loan,
-  phase,
-  config,
-}: {
-  loan: LoanView;
-  phase: LoanPhase;
-  config: AppConfig;
-}) {
-  const { start } = useTx();
-  const pending = usePending(loan.name);
-  const { decimals, ticker } = config.principal;
-  const ada = `${formatWhole(loan.collateralLovelace, 6)} ADA`;
-  if (phase === "claimable") {
-    return (
-      <article
-        className={`card loan-card loan-card--danger${pending ? " shimmer" : ""}`}
-      >
-        <div className="card-top">
-          <span className="tag-caps">LENDING</span>
-          <span className="danger-text strong">Not repaid</span>
-        </div>
-        <div className="display num card-title">Claim {ada}</div>
-        <p className="muted num">
-          The borrower didn't repay {formatUnits(loan.repayAmount, decimals)}{" "}
-          {ticker} by {formatDate(loan.defaultFrom)}. The ADA is yours to claim.
-        </p>
-        {pending ? (
-          <Pill tone="neutral">Pending</Pill>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-danger btn-lg"
-            onClick={() => {
-              start({ kind: "claimDefault", loan });
-            }}
-          >
-            Claim {ada}
-          </button>
-        )}
-      </article>
-    );
-  }
-  return (
-    <article className={`card loan-card${pending ? " shimmer" : ""}`}>
-      <div className="card-top">
-        <span className="display num card-sub">
-          {formatWhole(loan.principalAmount, decimals)} {ticker} lent{" "}
-          <span className="muted">
-            · {termLabel(loan.durationMs)} · due{" "}
-            {formatDayMonth(loan.defaultFrom)}
+      <div className="row-actions">
+        <Link
+          className={status.urgent ? "btn btn-primary" : "btn btn-secondary"}
+          to={`/positions/${v.id}`}
+        >
+          {status.urgent ? "Open and act" : "Open"}
+          <span className="sr-only">
+            : {formatWhole(v.terms.principalAmount, decimals)} {ticker}{" "}
+            {item.side} position
           </span>
-        </span>
-        <Pill tone="reward">
-          +{formatUnits(loan.rewardsEarnedLovelace, 6, 1)} ADA rewards so far
-        </Pill>
+        </Link>
       </div>
-      {pending && <Pill tone="neutral">Pending</Pill>}
-    </article>
-  );
-}
-
-function OfferCard({
-  offer,
-  expired,
-  config,
-  now,
-}: {
-  offer: OfferView;
-  expired: boolean;
-  config: AppConfig;
-  now: number;
-}) {
-  const { decimals, ticker } = config.principal;
-  const amt = `${formatWhole(offer.principalAmount, decimals)} ${ticker}`;
-  return (
-    <article className="card offer-line">
-      <span className="num">
-        <b>
-          {expired ? "Expired offer" : "Open offer"} · {amt}
-        </b>{" "}
-        · {termLabel(offer.durationMs)} ·{" "}
-        {offer.loanSizePct === null
-          ? "—"
-          : `${String(Math.round(offer.loanSizePct))}%`}
-        {!expired &&
-          offer.expiresAt !== null &&
-          ` · expires in ${formatLeft(offer.expiresAt, now)}`}
-      </span>
-      <CancelOffer offer={offer} amount={amt} />
     </article>
   );
 }

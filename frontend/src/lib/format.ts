@@ -104,12 +104,24 @@ export function formatWhole(amount: bigint, decimals: number): string {
   return formatUnits(amount, decimals, 0);
 }
 
-/** "3 d", "5 h", "40 min": time left until `at`. */
+/** "3 d", "5 h", "40 min", "45 s": time left until `at` (seconds under 2 minutes: devnet windows are 1 minute). */
 export function formatLeft(at: number, now: number): string {
   const ms = Math.max(0, at - now);
   if (ms >= 86_400_000) return `${String(Math.floor(ms / 86_400_000))} d`;
   if (ms >= 3_600_000) return `${String(Math.floor(ms / 3_600_000))} h`;
-  return `${String(Math.max(1, Math.ceil(ms / 60_000)))} min`;
+  if (ms >= 120_000) return `${String(Math.ceil(ms / 60_000))} min`;
+  return `${String(Math.ceil(ms / 1_000))} s`;
+}
+
+/**
+ * A moment in a sentence. Real networks: "11 Dec 2026". A compressed devnet
+ * (1 day = 1 minute) needs the time: "11 Dec, 14:32:05 UTC".
+ */
+export function formatWhen(ms: number, dayMs = 86_400_000): string {
+  if (dayMs >= 86_400_000) return formatDate(ms);
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${formatDayMonth(ms)}, ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())} UTC`;
 }
 
 /** "in 12 days", "in 5 hours", "in 3 minutes". */
@@ -119,5 +131,25 @@ export function formatIn(at: number, now: number): string {
     `in ${String(n)} ${unit}${n === 1 ? "" : "s"}`;
   if (ms >= 86_400_000) return plural(Math.ceil(ms / 86_400_000), "day");
   if (ms >= 3_600_000) return plural(Math.ceil(ms / 3_600_000), "hour");
-  return plural(Math.max(1, Math.ceil(ms / 60_000)), "minute");
+  if (ms >= 120_000) return plural(Math.ceil(ms / 60_000), "minute");
+  return plural(Math.max(1, Math.ceil(ms / 1_000)), "second");
+}
+
+/** A stake pool for people: "LEAF · pool1yiel…0000". */
+export function poolLabel(
+  pools: { id: string; hex: string; ticker: string | null }[],
+  id: string | null,
+): string {
+  if (id === null) return "none";
+  const p = pools.find((x) => x.id === id || x.hex === id);
+  const short = `${id.slice(0, 9)}…${id.slice(-4)}`;
+  return p?.ticker ? `${p.ticker} · ${short}` : short;
+}
+
+/** A DRep from the stake summary: "abstain" | "no-confidence" | drep1… | null. */
+export function drepLabel(drep: string | null): string {
+  if (drep === null) return "not set (counts as no vote)";
+  if (drep === "abstain") return "Abstain";
+  if (drep === "no-confidence") return "No confidence";
+  return shortAddress(drep);
 }

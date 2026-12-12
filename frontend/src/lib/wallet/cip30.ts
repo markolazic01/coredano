@@ -34,8 +34,12 @@ export interface Cip30Module {
 export const loadMeshWallet = (): Promise<Cip30Module> =>
   import("@meshsdk/wallet");
 
-// Preprod and the devnet are both testnets (network id 0).
-const NETWORK_ID: Record<Network, number> = { preprod: 0, devnet: 0 };
+// Preview, preprod and the devnet are all testnets (network id 0).
+const NETWORK_ID: Record<Network, number> = {
+  preview: 0,
+  preprod: 0,
+  devnet: 0,
+};
 
 /** CIP-30 errors are `{ code, info }`; code 2 from signTx is a user decline. */
 function signError(e: unknown): WalletError {
