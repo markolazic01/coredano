@@ -72,7 +72,7 @@ void describe("demo funding plan", () => {
     assert.deepEqual(planWallet({ ...ready, lovelace: t.lovelace - 1n }, t), ["fund"]);
     assert.deepEqual(planWallet({ ...ready, usdc: t.usdc - 1n }, t), ["faucet"]);
     assert.deepEqual(planWallet({ ...ready, hasCollateralUtxo: false }, t), ["collateral"]);
-    // The buyer never needs tUSDC.
-    assert.deepEqual(planWallet({ ...ready, usdc: 0n }, fundedAt(TARGETS.buyer)), []);
+    // The buyer holds tUSDC too: it repays a loan whose borrower side it bought (UC9).
+    assert.deepEqual(planWallet({ ...ready, usdc: 0n }, fundedAt(TARGETS.buyer)), ["faucet"]);
   });
 });

@@ -23,12 +23,13 @@ const USDC = 1_000_000n;
 
 /**
  * Per role: borrowers lock thousands of ADA as collateral (230 tUSDC at 250% and $0.05 would
- * be ~11.5k ADA); lenders post the principal; the buyer receives tokens and payouts.
+ * be ~11.5k ADA); lenders post the principal; the buyer receives tokens and payouts, and
+ * repays a loan whose borrower side it bought (UC9), so it holds some tUSDC and ADA too.
  */
 export const TARGETS: Record<Role, WalletTargets> = {
   borrower: { lovelace: 200_000n * ADA, usdc: 1_000n * USDC },
   lender: { lovelace: 20_000n * ADA, usdc: 5_000n * USDC },
-  buyer: { lovelace: 5_000n * ADA, usdc: 0n },
+  buyer: { lovelace: 20_000n * ADA, usdc: 500n * USDC },
 };
 
 /** Top-up of a single call; half of it counts as funded (seeded loans lock some ADA). */

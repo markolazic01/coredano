@@ -29,6 +29,8 @@ export function positionView(over: Partial<PositionView> = {}): PositionView {
     claimFrom: null,
     renewal: null,
     holds: null,
+    value: { lovelace: "3000000", principal: "100000000" },
+    reserveLovelace: "3000000",
     units: {
       state: `${"11".repeat(28)}00${ID}`,
       lender: `${"11".repeat(28)}01${ID}`,

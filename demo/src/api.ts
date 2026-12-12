@@ -65,6 +65,8 @@ export interface PositionView {
   claimFrom: number | null;
   renewal: { nextPeriodEnd: number; noticeBy: number } | null;
   holds: Holds | null;
+  value: { lovelace: string; principal: string };
+  reserveLovelace: string;
   units: { state: string; lender: string; borrower: string | null };
   holders: { lender: string | null; borrower: string | null };
   stake: StakeSummary;

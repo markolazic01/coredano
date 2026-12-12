@@ -6,8 +6,8 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const get = (u, init) => fetch(u, { ...init, signal: AbortSignal.timeout(20_000) });
 
 async function devnet() {
-  const api = "http://localhost:8080/api/v1/blocks/latest";
-  const admin = "http://localhost:10000/local-cluster/api";
+  const api = `${process.env.DEMO_CHAIN_URL ?? "http://localhost:8080/api/v1"}/blocks/latest`;
+  const admin = `${process.env.DEMO_ADMIN_URL ?? "http://localhost:10000"}/local-cluster/api`;
   // An all-zero key hash: nobody can spend the probe's ADA.
   const probe = "addr_test1vqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqd9tg5t";
   let first;
