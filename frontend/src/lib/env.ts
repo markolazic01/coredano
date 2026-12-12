@@ -23,3 +23,15 @@ export function readEnv(raw: RawEnv): AppEnv {
     apiMocks: raw.VITE_API_MOCKS === "true",
   };
 }
+
+/** The network's name as the app shows it: "Devnet", "Preview" or "Preprod". */
+export function networkLabel(network: Network): string {
+  switch (network) {
+    case "devnet":
+      return "Devnet";
+    case "preview":
+      return "Preview";
+    case "preprod":
+      return "Preprod";
+  }
+}

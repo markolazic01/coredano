@@ -27,6 +27,21 @@ describe("routes (UX_SPEC.md section 2)", () => {
   });
 
   it.each([
+    ["preview", "Preview"],
+    ["preprod", "Preprod"],
+  ] as const)(
+    "the network chip names %s (it used to say Devnet on preview)",
+    async (network, label) => {
+      renderApp("/", {
+        deps: { env: { network, backendUrl: TEST_API, apiMocks: false } },
+      });
+      expect(screen.getByText(label)).toBeInTheDocument();
+      expect(screen.queryByText("Devnet")).toBeNull();
+      await screen.findByRole("heading", { level: 1 });
+    },
+  );
+
+  it.each([
     ["/borrow", /Cash for your ADA/],
     ["/market", /Cash for your ADA/],
     ["/loans", /Portfolio/],

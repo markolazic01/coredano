@@ -4,6 +4,7 @@ import { HowItWorks } from "../components/HowItWorks";
 import { Mark } from "../components/ui";
 import { WalletButton } from "../components/WalletButton";
 import { Banners } from "./Banners";
+import { networkLabel } from "../lib/env";
 import { useDeps } from "./deps";
 import { NAV } from "./routes";
 import { TxProvider } from "./tx";
@@ -45,7 +46,7 @@ export function Layout() {
               ?
             </button>
             <span className="chip" title="The network YieldLoan runs on">
-              {env.network === "preprod" ? "Preprod" : "Devnet"}
+              {networkLabel(env.network)}
             </span>
             <WalletButton />
           </div>

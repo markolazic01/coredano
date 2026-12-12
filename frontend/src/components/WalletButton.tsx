@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDeps } from "../app/deps";
 import { useConfig } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
+import { networkLabel } from "../lib/env";
 import { formatWhole, shortAddress } from "../lib/format";
 import { ErrorMessage } from "./ErrorMessage";
 import { Sheet } from "./Sheet";
@@ -198,7 +199,7 @@ export function WalletPicker() {
               <p>
                 {env.network === "devnet"
                   ? "No demo wallets are set up. Run `just demo`, which writes VITE_DEMO_WALLETS, then reload."
-                  : "No wallet found. Install Eternl, Lace or Vespr, switch it to Preprod, then reload."}
+                  : `No wallet found. Install Eternl, Lace or Vespr, switch it to ${networkLabel(env.network)}, then reload.`}
               </p>
             );
           case "load-failed":
