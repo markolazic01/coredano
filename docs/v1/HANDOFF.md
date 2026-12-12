@@ -36,3 +36,4 @@ Ship YieldLoan v1 as specified in `spec/v1.md` (product, state machines, use cas
 ## Status log
 - 2026-12-12 15:46 UTC: interfaces frozen (`7e9031a`).
 - 2026-12-12 16:07 UTC: six streams building; on-chain loan, stake/price and demo seeding have commits; SDK, backend and frontend have large uncommitted work (snapshotted to `wip/*`). Note: `frontend/test-results/` is not yet gitignored.
+- 2026-12-12 16:36 UTC: integration: merged all six stream branches into `v1/integration` with no conflicts. Next: rebuild the blueprint, swap stubs for real blueprint/SDK, get root `just build/check/test` green.
