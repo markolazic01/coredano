@@ -2,11 +2,12 @@
 // per-position stake script, the loan script and the position addresses. The
 // blueprint is passed in (browser-safe); builders never read it, they spend
 // through the deployment's reference script.
-import { applyParamsToScript, resolveScriptHash, serializeRewardAddress } from "@meshsdk/core";
+import { resolveScriptHash, serializeRewardAddress } from "@meshsdk/core";
 
 import { encodeOutputReference, encodeStakeTemplate } from "./codec.js";
-import { b, bech32Address, con, encodeCredential, i, type PlutusJson } from "./data.js";
+import { b, bech32Address, cborOf, con, encodeCredential, i, type PlutusJson } from "./data.js";
 import { DataError } from "./errors.js";
+import { applyDataParams } from "./flat.js";
 import { blake2b224 } from "./ids.js";
 import type { AssetId, Blueprint, Deployment, Hex, StakeTemplate, UtxoRef } from "./types.js";
 
@@ -29,9 +30,16 @@ export function compiledCode(blueprint: Blueprint, title: string): Hex {
   return validator.compiledCode;
 }
 
-/** A script applied to Plutus JSON parameters, in MeshJS's (double CBOR) form, and its hash. */
+/**
+ * A script applied to Plutus JSON parameters, in MeshJS's (double CBOR) form, and its hash. Not
+ * MeshJS's `applyParamsToScript`: it cuts byte strings over 64 bytes (flat.ts), and the loan
+ * validator's stake template is about 2.9 KB.
+ */
 export function applyParams(code: Hex, params: PlutusJson[]): { cbor: Hex; hash: Hex } {
-  const cbor = applyParamsToScript(code, params, "JSON");
+  const cbor = applyDataParams(
+    code,
+    params.map((p) => cborOf(p)),
+  );
   return { cbor, hash: resolveScriptHash(cbor, "V3") };
 }
 
