@@ -195,3 +195,10 @@ gone), README updated.
 Interface requests: none new. Open from A/B/C: `CountUp` clamp and double text, the disabled
 primary fill, dead legacy rules in `styles.css`, `RoleToken` to `components/`, Claim's sign button
 in ink in TxSheet.
+
+## 13 Dec · Landing page checkpoint (UC1, UC2, UC3, UC7, UC9)
+
+Imported the landing page, calculator, position cards, film and captions from
+`54fcd35`. The app bundle is built separately from frontend source. The root
+gate now includes the landing tests. `just -f landing/Justfile check` ended with
+`pass 14`, `fail 0`. No new interface requests.

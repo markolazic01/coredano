@@ -1,0 +1,3 @@
+# The landing page uses only browser modules and the Node test runner.
+check:
+    node --test tests/*.test.mjs

@@ -62,7 +62,7 @@ clean:
 check:
     #!/usr/bin/env bash
     set -euo pipefail
-    for dir in on-chain off-chain backend frontend demo; do
+    for dir in on-chain off-chain backend frontend demo landing; do
       if [ -f "$dir/Justfile" ] && just -f "$dir/Justfile" --summary | tr ' ' '\n' | grep -qx check; then
         echo "▶ $dir · check"
         just -f "$dir/Justfile" check

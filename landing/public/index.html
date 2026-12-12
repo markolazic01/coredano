@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en" data-side="lend">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YieldLoan — Lend USDCx. Borrow against ADA.</title>
+  <meta name="description" content="Peer-to-peer lending on Cardano. Explore how lending USDCx could earn you a share of the staking rewards on a borrower’s locked ADA.">
+  <meta name="theme-color" content="#e7f2fe">
+  <meta property="og:title" content="YieldLoan — Lend USDCx. Borrow against ADA.">
+  <meta property="og:description" content="Explore a USDCx loan on Cardano. See how the borrower’s ADA staking rewards pay the lender.">
+  <link rel="icon" type="image/svg+xml" href="media/ribbon.svg">
+  <link rel="preload" href="type/tight-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="media/altitude.webp" as="image">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="main.mjs"></script>
+  <noscript>
+    <style>
+      .choose,.film,.cinema,.motion,.simulator,.math,.labtitle p,.lab,.stage{display:none}
+      .mechanism,.story{height:auto;min-height:0}
+      .story{display:block;position:relative;padding-block:60px}
+      .chapters{max-width:680px}
+      .chapters li div{grid-template-rows:1fr;visibility:visible}
+      #hero-mark{background:url(media/mark.webp) center / contain no-repeat}
+      .launch,.choose,.actions .button{display:none}
+      .notice{font-size:16px;text-align:center;padding:16px}
+    </style>
+  </noscript>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+ <symbol id="up" viewBox="0 0 24 24"><path d="M5 19 18.5 5.5M6 5.5h12.5V18"/></symbol>
+ <symbol id="right" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+ <symbol id="sun" viewBox="0 0 40 40"><path d="M20 2v12m0 12v12M2 20h12m12 0h12M7.27 7.27l8.5 8.5m8.46 8.46 8.5 8.5M7.27 32.73l8.5-8.5m8.46-8.46 8.5-8.5M13.1 3.37l4.6 11.09m4.6 11.08 4.6 11.09M3.37 26.9l11.09-4.6m11.08-4.6 11.09-4.6M3.37 13.1l11.09 4.6m11.08 4.6 11.09 4.6M13.1 36.63l4.6-11.09m4.6-11.08 4.6-11.09"/></symbol>
+ <symbol id="key" viewBox="0 0 40 40"><path d="M14 23a11.5 11.5 0 1 1 12 0l6 13H8Z"/></symbol>
+ <symbol id="turn" viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 0 1 14.8-3.1L21 10m0-5.5V10h-5.5M20 14A8.2 8.2 0 0 1 5.2 17.1L3 14m0 5.5V14h5.5"/></symbol>
+ <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 5.15c0-.9.85-1.42 1.65-.97l11 6.85a1.13 1.13 0 0 1 0 1.94l-11 6.85c-.8.45-1.65-.07-1.65-.97Z"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="plus" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></symbol>
+ <symbol id="chain" viewBox="-25 -25 50 50"><g id="dotrow" fill="currentColor" stroke="none"><circle cx="0" cy="-7.7" r="3.3"/><circle cx="7.5" cy="-13" r="2.15"/><circle cx="0" cy="-21.3" r="1.85"/><circle cx="7" cy="-20" r="1.25"/><circle cx="-7" cy="-20" r="1.25"/></g><use href="#dotrow" transform="rotate(60)"/><use href="#dotrow" transform="rotate(120)"/><use href="#dotrow" transform="rotate(180)"/><use href="#dotrow" transform="rotate(240)"/><use href="#dotrow" transform="rotate(300)"/></symbol>
+</defs></svg>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+<noscript><p class="notice">Enable JavaScript to open the app and calculate a loan. <a href="media/YieldLoan-Share.mp4"><u>Watch the 90-second film</u></a>.</p></noscript>
+<div class="opening" id="top">
+  <div class="panorama"></div>
+  <header class="rail">
+    <a class="brand" href="#top"><img src="media/yieldloan.svg" width="172" height="30" alt="YieldLoan"></a>
+    <nav id="nav" aria-label="Main"><a href="#mechanism">How it works</a><a href="#film"><svg aria-hidden="true"><use href="#play"/></svg>The film</a><a href="#simulator">Loan calculator</a><a href="#faq">FAQ</a></nav>
+    <div class="launch"><a class="button dark" href="app/lend" data-app>Launch app <svg><use href="#up"/></svg></a><button type="button" class="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav"><span></span><span></span></button></div>
+  </header>
+  <section class="intro rail" aria-label="YieldLoan on Cardano">
+    <div class="pitch">
+      <div class="choose" role="group" aria-label="Choose your side">
+        <button data-role="lend" aria-pressed="true"><svg><use href="#sun"/></svg>Lend</button>
+        <button data-role="borrow" aria-pressed="false"><svg><use href="#key"/></svg>Borrow</button>
+      </div>
+      <div class="claim" aria-live="polite">
+        <h1>Lend USDCx.<br><em>Earn ADA.</em></h1>
+        <p>Your yield comes from the <strong>staking rewards</strong> on the borrower’s locked ADA.</p>
+      </div>
+      <div class="actions">
+        <a class="button blue" href="app/lend" id="start"><span>Lend USDCx</span><svg><use href="#up"/></svg></a>
+        <button class="film" data-film="0" aria-haspopup="dialog"><span class="play"><svg aria-hidden="true"><use href="#play"/></svg></span>Watch film <small>1:30</small></button>
+      </div>
+    </div>
+    <div class="art-target" id="hero-mark" aria-hidden="true"></div>
+  </section>
+  <div class="threshold rail">
+    <a class="scroll" href="#mechanism"><span><svg><use href="#right"/></svg></span>Scroll to explore</a>
+    <span class="cardano"><svg><use href="#chain"/></svg>Built on Cardano</span>
+    <button class="motion" aria-label="Pause motion" title="Pause motion"><svg viewBox="0 0 24 24"><path d="M9 6v12m6-12v12" stroke-width="2.6"/></svg></button>
+  </div>
+</div>
+<div class="sculpt" aria-hidden="true"><img src="media/mark.webp" alt=""><canvas></canvas></div>
+<section id="mechanism" aria-labelledby="mech-title" class="mechanism">
+  <div class="story rail">
+    <div class="story-text">
+      <div class="label"><i></i> How it works</div>
+      <h2 id="mech-title">One loan. <br>Two sides.</h2>
+      <ol class="chapters">
+        <li class="on"><button aria-current="step"><span>01</span> Agree on terms</button><div><p>The lender sets the terms. The borrower locks ADA worth more than the loan and receives USDCx.</p></div></li>
+        <li><button><span>02</span> Where yield comes from<svg class="replay" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.8 7M3 4v6h6"/></svg></button><div><p>The borrower keeps their vote and repays 1,000 USDCx. The lender earns the staking rewards on the locked ADA, minus a protocol fee. Rewards vary.<span class="sr" id="reward-summary"></span></p></div></li>
+        <li><button><span>03</span> Hold or transfer</button><div><p>Find a buyer and you can sell your side of the loan. The deadline stays the same. Check for fixed payout addresses before you buy.</p></div></li>
+      </ol>
+    </div>
+    <div class="stage" data-step="0">
+      <div id="flow-mark" class="art-target"></div>
+      <div class="transfer" aria-hidden="true">
+        <div class="disc lender">
+          <svg class="rays"><use href="#sun"/></svg>
+          <div class="accrual"><b id="balance">0.00</b><small>ADA</small></div>
+          <svg class="progress-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" /><circle id="arc" cx="50" cy="50" r="48" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>
+          <span>Lender</span>
+        </div>
+        <div class="message"><span id="flow-amount">1,000 USDCx</span><svg><use href="#right"/></svg></div>
+        <div class="disc borrower"><svg><use href="#key"/></svg><span>Borrower</span></div>
+      </div>
+      <div class="notes" inert role="group" aria-label="Position tokens">
+        <button class="note" type="button" aria-label="Flip lender token" aria-pressed="false">
+          <span class="stock">
+            <span class="face front" aria-hidden="true">
+              <strong>Lender</strong>
+              <small>Position token</small>
+              <svg class="flip-icon"><use href="#turn"/></svg>
+              <span class="seal"></span>
+              <svg class="emblem"><use href="#sun"/></svg>
+              <span class="serial">YL &nbsp;/&nbsp; 01 <b>₳</b></span>
+            </span>
+            <span class="face reverse" id="lender-rights">
+              <strong>Lender</strong>
+              <svg class="flip-icon" aria-hidden="true"><use href="#turn"/></svg>
+              <span class="right"><small>If repaid</small><b data-principal></b></span>
+              <span class="right"><small>After default</small><b data-collateral></b></span>
+              <span class="serial">+ Variable rewards</span>
+            </span>
+          </span>
+        </button>
+        <button class="note" type="button" aria-label="Flip borrower token" aria-pressed="false">
+          <span class="stock">
+            <span class="face front" aria-hidden="true">
+              <strong>Borrower</strong>
+              <small>Position token</small>
+              <svg class="flip-icon"><use href="#turn"/></svg>
+              <span class="seal"></span>
+              <svg class="emblem"><use href="#key"/></svg>
+              <span class="serial">YL &nbsp;/&nbsp; 02 <b>₳</b></span>
+            </span>
+            <span class="face reverse" id="borrower-rights">
+              <strong>Borrower</strong>
+              <svg class="flip-icon" aria-hidden="true"><use href="#turn"/></svg>
+              <span class="right"><small>Repay in window</small><b data-principal></b></span>
+              <span class="right"><small>To unlock</small><b data-collateral></b></span>
+              <span class="serial">Controls the vote</span>
+            </span>
+          </span>
+        </button>
+        <span class="sr" role="status"></span>
+      </div>
+      <p class="stage-foot" aria-hidden="true">Example · $3,000 of ADA locked for 90 days</p>
+    </div>
+  </div>
+</section>
+<section class="cinema" id="film" aria-labelledby="cinema-title">
+  <div class="rail film-layout">
+    <div class="film-title">
+      <div class="label"><i></i>The film</div>
+      <h2 id="cinema-title">YieldLoan in <em>90 seconds.</em></h2>
+    </div>
+    <div class="screen">
+      <button class="feature" data-film="0" aria-haspopup="dialog">
+        <video class="preview" muted loop playsinline preload="none" poster="media/film-preview.webp" src="media/film-preview.mp4" aria-hidden="true"></video>
+        <span class="full-film"><span class="play"><svg aria-hidden="true"><use href="#play"/></svg></span> Watch full film</span>
+      </button>
+      <button class="preview-toggle" aria-label="Pause preview"><svg viewBox="0 0 24 24"><path d="M9 6v12m6-12v12" stroke-width="2.6"/></svg></button>
+    </div>
+    <div class="scenes" role="group" aria-label="Play from a chapter">
+      <button data-film="0" aria-haspopup="dialog"><time datetime="PT0S">00:00</time> Borrow without selling <svg aria-hidden="true"><use href="#play"/></svg></button>
+      <button data-film="20" aria-haspopup="dialog"><time datetime="PT20S">00:20</time> How lenders earn ADA <svg aria-hidden="true"><use href="#play"/></svg></button>
+      <button data-film="52" aria-haspopup="dialog"><time datetime="PT52S">00:52</time> Selling a position <svg aria-hidden="true"><use href="#play"/></svg></button>
+      <button data-film="65" aria-haspopup="dialog"><time datetime="PT65S">01:05</time> Repayment and risk <svg aria-hidden="true"><use href="#play"/></svg></button>
+    </div>
+  </div>
+</section>
+<section class="lab" id="simulator" aria-labelledby="lab-title">
+  <div class="rail">
+    <div class="label"><i></i> Loan calculator</div>
+    <div class="labtitle"><h2 id="lab-title">What if ADA falls?</h2><p>A price drop alone can’t force a sale. Move the ADA price and compare repayment with default.</p></div>
+    <div class="simulator">
+      <div class="inputs">
+        <label for="amount">Loan amount</label>
+        <div class="money"><input id="amount" inputmode="numeric" type="text" value="1,000" maxlength="10" aria-describedby="hint"><span>USDCx</span></div>
+        <small id="hint">Enter a whole amount from 100 to 1,000,000.</small>
+        <a class="asset-help" href="#assets">Mainnet support planned<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg></a>
+        <fieldset><legend>ADA collateral at opening</legend>
+          <div class="options"><label><input type="radio" name="ratio" value="250">250%</label><label><input type="radio" name="ratio" value="300" checked>300%</label><label><input type="radio" name="ratio" value="400">400%</label></div>
+        </fieldset>
+        <fieldset><legend>Loan term</legend>
+          <div class="options"><label><input type="radio" name="term" value="30">30 days</label><label><input type="radio" name="term" value="90" checked>90 days</label><label><input type="radio" name="term" value="180">180 days</label></div>
+        </fieldset>
+        <div class="price"><label for="shock">ADA price change</label><output id="pct" for="shock">−50%</output></div>
+        <input type="range" min="-100" max="100" step="1" value="-50" id="shock">
+        <div class="ends"><span>−100%</span><span>0%</span><span>+100%</span></div>
+      </div>
+      <div class="results">
+        <fieldset><legend class="sr">Repayment outcome</legend><div class="options"><label><input type="radio" name="status" value="paid" checked>Repaid on time</label><label><input type="radio" name="status" value="missed">Missed deadline</label></div></fieldset>
+        <p id="empty" role="status" hidden>Enter a whole amount from 100 to 1,000,000 to see the outcome.</p><div class="readout" aria-live="polite" aria-atomic="true">
+          <div class="summary-label">Collateral at term <span id="unit-price"></span></div><div class="total"><span id="value" aria-hidden="true">$1,500</span><span id="final-value" class="sr"></span></div>
+          <div class="meter"><div></div><i></i></div>
+          <div class="legend"><span id="initial">Started at $3,000</span><span id="marker"></span><span id="cover">150% of loan</span></div>
+          <div class="settle"><svg><use href="#sun"/></svg><div class="settlement"><div class="income">
+              <strong>Lender</strong>
+              <svg class="reward-strands" aria-hidden="true" focusable="false" preserveAspectRatio="none"></svg>
+              <span class="return"><span id="earned" aria-hidden="true"></span><span id="earned-label" class="sr"></span></span>
+            </div><p id="l-out"></p></div></div>
+          <div class="settle"><svg><use href="#key"/></svg><div><strong>Borrower</strong><p id="b-out"></p></div></div>
+          <a id="take-example" href="app/lend">Set up this offer <svg><use href="#up"/></svg></a>
+        </div>
+      </div>
+    </div>
+    <details class="math">
+      <summary>Reward breakdown <svg><use href="#plus"/></svg></summary>
+      <dl class="ledger">
+        <div><dt>Rewards on the borrower’s ADA</dt><dd id="gross"></dd></div>
+        <div><dt>Protocol fee</dt><dd id="fee"></dd></div>
+        <div><dt id="net-title">Lender receives</dt><dd id="net"></dd></div>
+      </dl>
+      <div class="basis">
+        <p><span id="basis"></span> Rewards can vary or be zero.</p>
+        <details class="assumptions">
+          <summary>Calculation &amp; assumptions <svg><use href="#plus"/></svg></summary>
+          <dl>
+            <div><dt>Rewards</dt><dd id="calculation"></dd></div>
+            <div><dt>Opening prices</dt><dd>1 USDCx = $1 · 1 ADA = $0.62</dd></div>
+            <div><dt>Loan</dt><dd>Fixed term · 5 ADA minimum collateral · Standard payouts</dd></div>
+            <div><dt>Protocol fee</dt><dd>One withdrawal · 10% rounded up to a lovelace · 1 ADA minimum on nonzero rewards</dd></div>
+            <div><dt>Excluded</dt><dd>Network fees and refundable ADA deposits</dd></div>
+          </dl>
+          <p>Illustrative, rounded figures. The estimate assumes rewards accrue from day one. Actual rewards may start later.</p>
+        </details>
+      </div>
+    </details>
+  </div>
+</section>
+<section class="questions rail" id="faq" aria-labelledby="faq-title">
+  <div><div class="label"><i></i> FAQ</div><h2 id="faq-title">The fine print,<br>in plain words.</h2><canvas id="relief" aria-hidden="true"></canvas></div>
+  <div class="answers">
+    <details><summary>Where does the lender’s yield come from?<svg><use href="#plus"/></svg></summary><p>The borrower’s locked ADA earns staking rewards. The lender receives those rewards after the protocol fee. The amount varies and can be zero.</p></details>
+    <details id="assets"><summary>Can I use USDCx today?<svg><use href="#plus"/></svg></summary>
+      <p>USDCx support is planned for mainnet. The app currently uses test tokens with no cash value. <a href="https://www.circle.com/blog/usdcx-on-cardano-now-available-via-circle-xreserve" target="_blank" rel="noopener">About USDCx on Cardano</a></p>
+    </details>
+    <details><summary>What does borrowing cost?<svg><use href="#plus"/></svg></summary><p>Repay the same amount of USDCx you borrowed. The trade-off is that you lock extra ADA and give up its staking rewards for the loan. Cardano network fees can apply.</p></details>
+    <details><summary>Can I lose my ADA?<svg><use href="#plus"/></svg></summary><p>Yes. The opening price sizes the collateral. A later price drop cannot trigger a sale. But if you miss the repayment window, including grace, the lender can claim the locked ADA. You can’t repay before the window opens.</p></details>
+    <details><summary>What could a lender lose?<svg><use href="#plus"/></svg></summary><p>If a borrower defaults, you can claim the collateral. Its market value could be less than the USDCx you lent. Staking rewards depend on Cardano, take time to arrive and may be zero. Unmatched offers earn nothing. Smart contract and stablecoin risks also apply.</p></details>
+    <details><summary>Can I keep lending automatically?<svg><use href="#plus"/></svg></summary><p>Yes. With Keep lending, repayment posts a new offer until the date you choose. A new borrower still needs to accept. Auto-renew instead continues the existing loan until one side gives notice under the agreed terms.</p></details>
+    <details><summary>Can I sell my position before the term ends?<svg><use href="#plus"/></svg></summary><p>Both sides are transferable Cardano tokens. You need a willing buyer. There’s no marketplace in the app or guaranteed exit price. A fixed payout address can survive a transfer, so check the terms and destination first.</p></details>
+    <details><summary>Who sets the ADA price?<svg><use href="#plus"/></svg></summary><p>The protocol team publishes the opening ADA price. It determines how much ADA the borrower must lock. View the <a href="https://github.com/markolazic01/coredano/blob/master/spec/v1.md" target="_blank" rel="noopener">protocol specification</a>.</p></details>
+  </div>
+</section>
+<section class="coda"><div class="rail">
+  <h2>Choose your side.</h2>
+  <div class="actions"><a class="button blue" href="app/lend">Lend USDCx <svg><use href="#up"/></svg></a><a class="button light" href="app/">Borrow USDCx <svg><use href="#up"/></svg></a></div>
+</div></section>
+</main>
+<footer class="rail"><a class="brand" href="#top"><img src="media/yieldloan.svg" alt="YieldLoan" width="150" height="26"></a><span>Built by Team Coredano</span><a href="https://github.com/markolazic01/coredano" target="_blank" rel="noopener">GitHub <svg><use href="#up"/></svg></a><a href="#top">Back to top ↑</a></footer>
+<dialog id="movie" aria-label="YieldLoan in 90 seconds">
+ <button class="dismiss" aria-label="Close film"><svg><use href="#close"/></svg></button>
+ <video controls playsinline preload="none" poster="media/Poster.jpg"><source src="media/YieldLoan-Share.mp4" type="video/mp4"><track kind="captions" label="English" srclang="en" src="media/English.vtt"></video>
+</dialog>
+</body></html>
