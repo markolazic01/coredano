@@ -431,7 +431,7 @@ function EndBadge({
   if (end.kind === "payBack") return null;
   return (
     <span
-      className="borrow-badge"
+      className={`borrow-badge borrow-badge--${end.kind === "keepLending" ? "keep" : "renew"}`}
       title={
         end.kind === "keepLending"
           ? `The lender reposts after each repayment until ${formatWhen(end.until, dayMs)}`
@@ -494,6 +494,16 @@ function OfferTable({
                 <td className="borrow-amount">
                   <span className="borrow-big">{amount}</span>{" "}
                   <span className="muted">{ticker}</span>
+                  {!takeable && (
+                    // Why it can't be taken, next to the number it's about; the detail on hover.
+                    <span
+                      className={`borrow-badge borrow-badge--status${own ? "" : " is-warn"}`}
+                      title={why.tip ? `${why.text}. ${why.tip}` : why.text}
+                      aria-live="polite"
+                    >
+                      {why.short}
+                    </span>
+                  )}
                 </td>
                 <td className="borrow-term">
                   {term} <EndBadge end={o.terms.end} dayMs={config.dayMs} />
@@ -533,15 +543,12 @@ function OfferTable({
                   ) : (
                     // Not takeable now: the position page says why and what else is possible.
                     <Link
-                      className="borrow-status"
+                      className="yl-btn yl-btn--quiet yl-btn--sm"
                       to={`/positions/${o.id}`}
                       title={why.tip ? `${why.text}. ${why.tip}` : why.text}
                       aria-label={`${why.text}${why.tip ? `. ${why.tip}` : ""}. Open the ${amount} ${ticker} offer for ${term}`}
                     >
-                      <span aria-live="polite">{why.short}</span>
-                      <span className="borrow-status-chev" aria-hidden="true">
-                        ›
-                      </span>
+                      View
                     </Link>
                   )}
                 </td>

@@ -118,31 +118,25 @@
   font-size: 12px;
   font-weight: 600;
 }
-/* A row you can't take: one quiet pill that opens the offer; the detail is its hover text. */
-.borrow-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 12px 0 14px;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: var(--fs-caption);
-  font-weight: 600;
-  white-space: nowrap;
+/* End-of-term tags, subtly colour-coded in brand tones (never the risk colours). */
+.borrow-badge--renew {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.borrow-badge--keep {
+  background: var(--tag-keep-soft);
+  color: var(--tag-keep);
+}
+/* A row you can't take: the reason is a badge under the amount, the action a quiet View. */
+.borrow-badge--status {
+  margin: var(--sp-1) 0 0;
+}
+.borrow-badge--status.is-warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.borrow-act .yl-btn {
   text-decoration: none;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
-}
-.borrow-status:hover {
-  background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface-2));
-  color: var(--ink);
-}
-.borrow-status-chev {
-  font-size: 16px;
-  line-height: 1;
 }
 .borrow-notice {
   margin: var(--sp-2) var(--sp-2) var(--sp-3);
@@ -374,8 +368,7 @@
   .borrow-act .yl-btn {
     width: 100%;
   }
-  .borrow-status {
-    width: 100%;
-    justify-content: space-between;
+  .borrow-badge--status {
+    margin: 0 0 0 var(--sp-2);
   }
 }

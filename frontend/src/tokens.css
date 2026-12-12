@@ -41,6 +41,9 @@
   --success-soft: #e1f6ed;
   --warning: #8d4007; /* /warning-soft 6.5 AA */
   --warning-soft: #fff0dc;
+  /* End-of-term tags (owner, 13 Dec): teal for Keep lending; Renewable uses the accent. AA as text. */
+  --tag-keep: #0b5f6b; /* /tag-keep-soft 6.4 AA */
+  --tag-keep-soft: #def3f5;
   --danger: #ac2916; /* /danger-soft 5.9 AA */
   --danger-soft: #ffe9e5;
 
@@ -180,6 +183,8 @@
   --success-soft: #123e35;
   --warning: #ffd289;
   --warning-soft: #4a331a;
+  --tag-keep: #8fdbe4; /* /tag-keep-soft 7.9 AA */
+  --tag-keep-soft: #133a40;
   --danger: #ffa799;
   --danger-soft: #512525;
   --chart-line: #7390ff;

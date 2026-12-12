@@ -383,3 +383,22 @@ describe("compactAda (one-line shortfall pill)", () => {
     expect(compactAda(250_400_000_000n)).toBe("251k");
   });
 });
+
+describe("end-of-term tags (owner, 13 Dec: subtly colour-coded)", () => {
+  it("Renewable and Keep lending carry their own tag classes; status badges are amber", async () => {
+    renderApp("/", { wallet: richWallet(4120) });
+    const renew = await screen.findAllByText("Renewable", {
+      selector: ".borrow-badge",
+    });
+    expect(renew[0]).toHaveClass("borrow-badge--renew");
+    const keep = screen.queryAllByText("Keep lending", {
+      selector: ".borrow-badge",
+    });
+    keep.forEach((k) => {
+      expect(k).toHaveClass("borrow-badge--keep");
+    });
+    const short = await screen.findAllByText(/^Short [\d.,]+k? ADA$/);
+    expect(short[0]).toHaveClass("borrow-badge--status", "is-warn");
+    expect(screen.getAllByText("Yours")[0]).not.toHaveClass("is-warn");
+  });
+});
