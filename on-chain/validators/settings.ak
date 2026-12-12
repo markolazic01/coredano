@@ -12,7 +12,7 @@ use contracts_library/settings/types.{
   MintRedeemer, SettingsDatum, SpendRedeemer,
 } as library
 use yieldloan/guard.{is_payable}
-use yieldloan/types.{Asset, Fraction, ProtocolSettings}
+use yieldloan/types.{Asset, Fraction, ProtocolSettings, bps}
 
 /// One million parts per million: a fee rate of 100%.
 pub const ppm = 1_000_000
@@ -32,8 +32,10 @@ pub const max_validity_cap_ms = 10_800_000
 /// term is longer than the window), the window is long enough to hit, and
 /// default comes after it. The fee rates, the accept range, the treasury and
 /// the principal asset are bounded too, so the admin cannot set a value that
-/// traps or overcharges the loans opened under it. See `spec/v1.md` 4.4 and
-/// `spec/yieldloan.md`, Settings value.
+/// traps or overcharges the loans opened under it. The v1 fields: a ratio of
+/// at least 100%, a well-formed price NFT, a positive price age, positive
+/// price bounds in order, a non-negative notice and a treasury share of at
+/// most 100%. See `spec/v1.md` 4.4 and `docs/v1/INTERFACES.md` 1.2.
 pub fn is_protocol_settings(data: Data) -> Bool {
   expect s: ProtocolSettings = data
   and {
@@ -49,9 +51,30 @@ pub fn is_protocol_settings(data: Data) -> Bool {
     s.max_validity_ms > 0,
     s.max_validity_ms <= max_validity_cap_ms,
     is_payable(s.treasury_address),
-    bytearray.length(s.principal_asset.policy_id) == 28,
-    bytearray.length(s.principal_asset.asset_name) <= 32,
+    is_asset(s.principal_asset),
+    // v1 (docs/v1/INTERFACES.md 1.2, "Settings admissibility")
+    s.min_ratio_bps >= bps,
+    s.min_ratio_bps <= s.max_ratio_bps,
+    is_asset(s.price_nft),
+    s.max_price_age_ms > 0,
+    is_positive(s.min_price),
+    is_positive(s.max_price),
+    s.min_price.num * s.max_price.den <= s.max_price.num * s.min_price.den,
+    s.notice_ms >= 0,
+    s.treasury_share_bps >= 0,
+    s.treasury_share_bps <= bps,
   }
+}
+
+/// A token id the ledger accepts: a 28-byte policy id, a name of at most 32
+/// bytes.
+fn is_asset(asset: Asset) -> Bool {
+  bytearray.length(asset.policy_id) == 28 && bytearray.length(asset.asset_name) <= 32
+}
+
+/// A positive rational.
+fn is_positive(f: Fraction) -> Bool {
+  f.num > 0 && f.den > 0
 }
 
 validator settings(
@@ -95,7 +118,8 @@ validator settings(
   }
 }
 
-// The devnet and preprod values in `off-chain/src/deploy/deploy.ts` pass.
+// The devnet, preview and preprod values of docs/v1/INTERFACES.md section 6
+// pass (SM-ST03).
 
 fn sample() -> ProtocolSettings {
   ProtocolSettings {
@@ -275,5 +299,149 @@ test prop_admitted_settings_order_every_loan(
     opened_at < repay_from && repay_from < default_from
   } else {
     True
+  }
+}
+
+// SM-ST03: the network values of docs/v1/INTERFACES.md section 6.
+
+test sm_st03_devnet_values_are_admissible() {
+  admits(sample())
+}
+
+test sm_st03_preview_and_preprod_values_are_admissible() {
+  admits(
+    ProtocolSettings {
+      ..sample(),
+      min_duration_ms: 1_209_600_000,
+      max_duration_ms: 31_536_000_000,
+      repay_window_ms: 604_800_000,
+      grace_ms: 259_200_000,
+      notice_ms: 1_209_600_000,
+      max_validity_ms: 3_600_000,
+      max_price_age_ms: 3_600_000,
+    },
+  )
+}
+
+// SM-ST02: each v1 bound, held at the edge and broken by one.
+
+test sm_st02_min_ratio_at_least_100_percent() {
+  and {
+    admits(ProtocolSettings { ..sample(), min_ratio_bps: 10_000 }),
+    !admits(ProtocolSettings { ..sample(), min_ratio_bps: 9_999 }),
+  }
+}
+
+test sm_st02_min_ratio_at_most_max_ratio() {
+  and {
+    admits(
+      ProtocolSettings {
+        ..sample(),
+        min_ratio_bps: 50_000,
+        max_ratio_bps: 50_000,
+      },
+    ),
+    !admits(
+      ProtocolSettings {
+        ..sample(),
+        min_ratio_bps: 50_001,
+        max_ratio_bps: 50_000,
+      },
+    ),
+  }
+}
+
+test sm_st02_price_nft_well_formed() {
+  and {
+    !admits(
+      ProtocolSettings {
+        ..sample(),
+        price_nft: Asset { policy_id: #"00", asset_name: "price" },
+      },
+    ),
+    admits(
+      ProtocolSettings {
+        ..sample(),
+        price_nft: Asset {
+          policy_id: #"00000000000000000000000000000000000000000000000000000002",
+          asset_name: #"0000000000000000000000000000000000000000000000000000000000000000",
+        },
+      },
+    ),
+    !admits(
+      ProtocolSettings {
+        ..sample(),
+        price_nft: Asset {
+          policy_id: #"00000000000000000000000000000000000000000000000000000002",
+          asset_name: #"000000000000000000000000000000000000000000000000000000000000000000",
+        },
+      },
+    ),
+  }
+}
+
+test sm_st02_max_price_age_positive() {
+  and {
+    admits(ProtocolSettings { ..sample(), max_price_age_ms: 1 }),
+    !admits(ProtocolSettings { ..sample(), max_price_age_ms: 0 }),
+  }
+}
+
+test sm_st02_price_bounds_positive() {
+  and {
+    !admits(
+      ProtocolSettings { ..sample(), min_price: Fraction { num: 0, den: 1 } },
+    ),
+    !admits(
+      ProtocolSettings { ..sample(), min_price: Fraction { num: 1, den: 0 } },
+    ),
+    !admits(
+      ProtocolSettings { ..sample(), max_price: Fraction { num: 0, den: 1 } },
+    ),
+    !admits(
+      ProtocolSettings { ..sample(), max_price: Fraction { num: 1, den: 0 } },
+    ),
+    !admits(
+      ProtocolSettings {
+        ..sample(),
+        min_price: Fraction { num: -1, den: -1 },
+        max_price: Fraction { num: 2, den: 1 },
+      },
+    ),
+  }
+}
+
+test sm_st02_min_price_at_most_max_price() {
+  and {
+    admits(
+      ProtocolSettings {
+        ..sample(),
+        min_price: Fraction { num: 1, den: 3 },
+        max_price: Fraction { num: 2, den: 6 },
+      },
+    ),
+    !admits(
+      ProtocolSettings {
+        ..sample(),
+        min_price: Fraction { num: 34, den: 100 },
+        max_price: Fraction { num: 1, den: 3 },
+      },
+    ),
+  }
+}
+
+test sm_st02_notice_not_negative() {
+  and {
+    admits(ProtocolSettings { ..sample(), notice_ms: 0 }),
+    !admits(ProtocolSettings { ..sample(), notice_ms: -1 }),
+  }
+}
+
+test sm_st02_treasury_share_between_0_and_100_percent() {
+  and {
+    admits(ProtocolSettings { ..sample(), treasury_share_bps: 0 }),
+    admits(ProtocolSettings { ..sample(), treasury_share_bps: 10_000 }),
+    !admits(ProtocolSettings { ..sample(), treasury_share_bps: -1 }),
+    !admits(ProtocolSettings { ..sample(), treasury_share_bps: 10_001 }),
   }
 }
