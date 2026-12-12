@@ -113,7 +113,10 @@ describe("wallet picker states", () => {
       "Eternl did not connect.",
     );
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // Closing is a state update: wait for it rather than racing it on a loaded machine.
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     await openPicker();
     await screen.findByRole("button", { name: "Eternl" });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

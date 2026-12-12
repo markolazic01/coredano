@@ -162,17 +162,18 @@ export function loanScript(
 ): { cbor: Hex | null; hash: Hex; address: string } {
   const address = bech32Address({ type: "script", hash: deployment.loan.scriptHash }, null);
   if (blueprint === undefined) return { cbor: null, hash: deployment.loan.scriptHash, address };
-  const { cbor, hash } = applyParams(
+  const applied = applyParams(
     compiledCode(blueprint, TITLES.loan),
     loanParams(
       { policyId: deployment.settings.policyId, assetName: deployment.settings.tokenName },
       deployment.stake.template,
     ),
   );
-  if (hash !== deployment.loan.scriptHash) {
+  // A public script hash, not a secret: compared as data.
+  if (applied.hash !== deployment.loan.scriptHash) {
     throw new DataError("the blueprint's loan script is not the deployed one");
   }
-  return { cbor, hash, address };
+  return { cbor: applied.cbor, hash: applied.hash, address };
 }
 
 /** A ContractsLibrary Settings instance (Settings or the price record): `(seed, admin, name, delay)`. */
