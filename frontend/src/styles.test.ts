@@ -112,3 +112,12 @@ describe("test funds respect reduced motion", () => {
     ).toMatch(/animation:\s*none/);
   });
 });
+
+describe("the page background reaches the bottom of the window (owner, 13 Dec)", () => {
+  it("the gradient is on html, body is transparent and at least a window tall", () => {
+    const design = read("src/design.css");
+    expect(rule(design, "html")).toMatch(/radial-gradient/);
+    expect(rule(design, "body")).toMatch(/background:\s*transparent/);
+    expect(rule(design, "body")).toMatch(/min-height:\s*100vh/);
+  });
+});
