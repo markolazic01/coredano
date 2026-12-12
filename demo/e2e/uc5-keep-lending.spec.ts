@@ -5,7 +5,17 @@ import { collateralFor } from "../src/price.js";
 import { MIN_COLLATERAL_LOVELACE } from "../src/scenarios.js";
 import { chainFor, expect, specTest } from "./fixtures.js";
 import { MINUTE, priceControlled, rest, setPrice, waitFor, waitPhase } from "./support.js";
-import { act, ACTIONS, card, confirmSheet, DONE, gotoPosition, nav, openBorrow } from "./ui.js";
+import {
+  act,
+  actionButton,
+  ACTIONS,
+  card,
+  confirmSheet,
+  DONE,
+  gotoPosition,
+  nav,
+  openBorrow,
+} from "./ui.js";
 
 const test = specTest("uc5");
 
@@ -97,11 +107,7 @@ test("UC5 NP-05 EC-12 fails: the first borrower has no hold on the second loan",
   expect(v.units.borrower).not.toBeNull();
   expect(await chain.holds("borrower", v.units.borrower ?? "")).toBe(false);
   await gotoPosition(borrower, loan.id);
-  await expect(
-    borrower
-      .getByRole("region", { name: "Borrower side" })
-      .getByRole("button", { name: ACTIONS.repay }),
-  ).toHaveCount(0);
+  await expect(actionButton(borrower, "Borrower side", ACTIONS.repay)).toHaveCount(0);
   const mine = await rest.portfolio([chain.address("borrower")]);
   expect(mine.filter((i) => i.positionId === loan.id && i.current)).toEqual([]);
 });

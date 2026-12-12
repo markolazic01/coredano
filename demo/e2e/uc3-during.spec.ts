@@ -74,8 +74,8 @@ test("UC3 SM-S03 NP-14: the borrower side changes the vote; the lender side cann
   borrower,
 }) => {
   await act(borrower, rewarding, "Borrower side", ACTIONS.vote, {
-    fill: async (sheet) => {
-      await sheet.getByRole("combobox", { name: "Vote (DRep)" }).selectOption({ label: "Abstain" });
+    fill: async (form) => {
+      await form.getByRole("radio", { name: /^Abstain/ }).check();
     },
   });
   await waitFor(rewarding, (v) => v?.stake.drep === "abstain", MINUTE, "the vote change");

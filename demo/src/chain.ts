@@ -140,6 +140,31 @@ export async function ensureCollateral(
   }
 }
 
+/**
+ * Runs `attempt`, and when the SDK refuses with `too-early` and a `retryAt` (a price proposal
+ * not yet applicable), waits until then and tries again, at most `tries` times (DM-CHN-06).
+ */
+export async function whenDue<T>(
+  attempt: () => Promise<T>,
+  opts: {
+    tries?: number;
+    maxWaitMs?: number;
+    now?: () => number;
+    wait?: (ms: number) => Promise<void>;
+  } = {},
+): Promise<T> {
+  const { tries = 3, maxWaitMs = 300_000, now = Date.now, wait = sleep } = opts;
+  for (let i = 1; ; i++) {
+    try {
+      return await attempt();
+    } catch (err) {
+      const e = err as { code?: unknown; retryAt?: unknown };
+      if (i >= tries || e.code !== "too-early" || typeof e.retryAt !== "number") throw err;
+      await wait(Math.min(maxWaitMs, Math.max(0, e.retryAt - now()) + 1_000));
+    }
+  }
+}
+
 /** Polls until `ok` holds or the deadline passes; returns the last value. */
 export async function until<T>(
   read: () => Promise<T>,

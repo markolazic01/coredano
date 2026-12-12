@@ -108,7 +108,7 @@ describe("Portfolio", () => {
     });
     expect(lent).toHaveTextContent("+4.1 ADA rewards so far");
     expect(lent).toHaveTextContent(
-      /Custom payouts: rewards to addr_test1.*They stay if you transfer this token\./,
+      /Custom payouts: rewards to addr_test1.*keeps paying the old address until\s+the new holder changes it\./,
     );
   });
 

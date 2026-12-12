@@ -15,14 +15,17 @@ test("UC9 EC-11: the lender side is sold; the buyer changes payouts and claims, 
   const chain = await chainFor("uc9");
   // A custom rewards address, so the transfer sheet must warn about it.
   const loan = await chain.loan({ amountUsdc: 100, termMs: 2 * MINUTE, rewardsTo: "lender" });
-  await gotoPosition(lender, loan.id);
-  await expect(lender.getByText(COPY.customPayouts)).toBeVisible();
+  // spec 5 (Transfer): the custom-payout warning is on every card.
+  await nav(lender, "Portfolio");
+  await expect(card(lender, loan.id).getByText(COPY.customPayouts)).toBeVisible({
+    timeout: 60_000,
+  });
 
   await act(lender, loan.id, "Lender side", ACTIONS.transfer, {
     fill: async (sheet) => {
       await expect(sheet.getByText(COPY.customPayouts)).toBeVisible();
       await expect(sheet.getByText(COPY.permanent)).toBeVisible();
-      await sheet.getByRole("textbox", { name: "Send to address" }).fill(chain.address("buyer"));
+      await sheet.getByRole("textbox", { name: "To address" }).fill(chain.address("buyer"));
     },
   });
   await waitFor(
@@ -67,7 +70,7 @@ test("UC9: the borrower side is sold; the buyer repays, the seller cannot", asyn
   await act(borrower, loan.id, "Borrower side", ACTIONS.transfer, {
     fill: async (sheet) => {
       await expect(sheet.getByText(COPY.permanent)).toBeVisible();
-      await sheet.getByRole("textbox", { name: "Send to address" }).fill(chain.address("buyer"));
+      await sheet.getByRole("textbox", { name: "To address" }).fill(chain.address("buyer"));
     },
   });
   await waitFor(

@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 
 import type { UTxO } from "@meshsdk/core";
 
-import { ensureCollateral, parseDotenv, pickCollateral, signerWords } from "./chain.js";
+import { ensureCollateral, parseDotenv, pickCollateral, signerWords, whenDue } from "./chain.js";
 
 const utxo = (
   lovelace: bigint,
@@ -87,5 +87,40 @@ void describe("collateral for the price signer", () => {
       ensureCollateral(never.provider, "addr_test1c", 20, 1),
       /addr_test1c has no collateral/,
     );
+  });
+});
+
+void describe("apply when due", () => {
+  const early = (retryAt: number) =>
+    Object.assign(new Error("not yet"), { code: "too-early", retryAt });
+
+  void it("DM-CHN-06 passes: a too-early refusal waits until retryAt and tries again", async () => {
+    const waits: number[] = [];
+    let calls = 0;
+    const got = await whenDue(
+      () => (++calls === 1 ? Promise.reject(early(5_000)) : Promise.resolve("applied")),
+      { now: () => 1_000, wait: (ms) => (waits.push(ms), Promise.resolve()) },
+    );
+    assert.equal(got, "applied");
+    assert.deepEqual(waits, [5_000]);
+  });
+
+  void it("DM-CHN-06 fails: other errors, a missing retryAt and the last try are thrown", async () => {
+    const wait = () => Promise.resolve();
+    await assert.rejects(
+      whenDue(() => Promise.reject(new Error("boom")), { wait }),
+      /boom/,
+    );
+    const noRetry = Object.assign(new Error("no time"), { code: "too-early" });
+    await assert.rejects(
+      whenDue(() => Promise.reject(noRetry), { wait }),
+      /no time/,
+    );
+    let calls = 0;
+    await assert.rejects(
+      whenDue(() => (calls++, Promise.reject(early(0))), { tries: 2, wait }),
+      /not yet/,
+    );
+    assert.equal(calls, 2);
   });
 });
