@@ -57,7 +57,8 @@ export type ReportedState = "idle" | "starting" | "synced" | "stale" | "error";
 export interface IndexerReport {
   state: ReportedState;
   reason: IdleReason | null;
-  lastSyncAt: string | null;
+  /** POSIX ms of the last successful sync. */
+  lastSyncAt: number | null;
   /** Milliseconds since the last successful sync; null before the first one. */
   lagMs: number | null;
   lastError: string | null;
@@ -77,7 +78,7 @@ export function report(
   const lastSync = lastSyncOf(state);
   const base = {
     reason: null,
-    lastSyncAt: lastSync === null ? null : new Date(lastSync).toISOString(),
+    lastSyncAt: lastSync,
     lagMs: lastSync === null ? null : Math.max(0, now - lastSync),
     lastError: null,
   };

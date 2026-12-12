@@ -11,6 +11,8 @@ const REDACT = [
   "*.mnemonic",
   "BLOCKFROST_PROJECT_ID",
   "DEPLOYER_MNEMONIC",
+  "PRICE_SIGNER_MNEMONIC",
+  "KEEPER_MNEMONIC",
 ];
 
 export function createLogger(level: string): Logger {

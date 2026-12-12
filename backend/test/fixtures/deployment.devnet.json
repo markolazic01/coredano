@@ -1,16 +1,77 @@
 {
+  "version": 1,
   "network": "devnet",
-  "deployedAt": "2026-12-11T18:00:00Z",
-  "yieldloan": {
+  "deployedAt": "2026-12-13T10:00:00Z",
+  "dayMs": 60000,
+  "loan": {
     "scriptHash": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
-    "address": "addr_test1wpfake",
-    "referenceScript": { "txHash": "0101010101010101010101010101010101010101010101010101010101010101", "outputIndex": 0 }
+    "policyId": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+    "address": "addr_test1wpw9chzut3w9chzut3w9chzut3w9chzut3w9chzut3w9chqzhh58g",
+    "referenceScript": {
+      "txHash": "0101010101010101010101010101010101010101010101010101010101010101",
+      "outputIndex": 0
+    }
+  },
+  "stake": {
+    "template": {
+      "prefix": "03aa",
+      "middle": "bb",
+      "suffix": "cc"
+    }
   },
   "settings": {
+    "scriptHash": "02020202020202020202020202020202020202020202020202020202",
+    "address": "addr_test1wqpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs8kfkz8",
     "policyId": "02020202020202020202020202020202020202020202020202020202",
-    "tokenName": "",
-    "utxo": { "txHash": "0303030303030303030303030303030303030303030303030303030303030303", "outputIndex": 0 }
+    "tokenName": ""
   },
-  "principal": { "policyId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "assetName": "74555344", "ticker": "tUSDC", "decimals": 6 },
-  "params": { "minDurationMs": 60000, "maxDurationMs": 31536000000, "repayWindowMs": 60000, "graceMs": 60000, "feeFixedPpm": 0, "feePerYearPpm": 0, "minPrincipal": 1000000 }
+  "price": {
+    "scriptHash": "04040404040404040404040404040404040404040404040404040404",
+    "address": "addr_test1wqzqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqgg53m3",
+    "policyId": "04040404040404040404040404040404040404040404040404040404",
+    "tokenName": "707269636565",
+    "applyDelayMs": 0
+  },
+  "admin": {
+    "scriptHash": "05050505050505050505050505050505050505050505050505050505",
+    "rewardAddress": "stake_test17qzs2pg9q5zs2pg9q5zs2pg9q5zs2pg9q5zs2pg9q5zs2pgc4gr2m",
+    "members": [
+      "06060606060606060606060606060606060606060606060606060606"
+    ],
+    "threshold": 1,
+    "referenceScript": {
+      "txHash": "0707070707070707070707070707070707070707070707070707070707070707",
+      "outputIndex": 0
+    }
+  },
+  "principal": {
+    "policyId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "assetName": "74555344",
+    "ticker": "tUSDC",
+    "decimals": 6
+  },
+  "treasury": "addr_test1vpl8uln70el8uln70el8uln70el8uln70el8uln70el8ulsg8h5yh",
+  "params": {
+    "minPrincipal": "1000000",
+    "minDurationMs": 120000,
+    "maxDurationMs": 21900000,
+    "feeFixedPpm": 0,
+    "feePerYearPpm": 0,
+    "repayWindowMs": 60000,
+    "graceMs": 60000,
+    "maxValidityMs": 600000,
+    "minRatioBps": 25000,
+    "maxRatioBps": 50000,
+    "maxPriceAgeMs": 900000,
+    "minPrice": {
+      "num": "10000",
+      "den": "1"
+    },
+    "maxPrice": {
+      "num": "100000000",
+      "den": "1"
+    },
+    "noticeMs": 120000,
+    "treasuryShareBps": 1000
+  }
 }

@@ -1,10 +1,16 @@
+import { resolve } from "node:path";
 import { createApp, type AppDeps } from "../src/app.js";
 import { createLogger } from "../src/logger.js";
 import { PriceService } from "../src/market/price.js";
+import { loadRiskTable } from "../src/risk.js";
 import { Store } from "../src/store.js";
 import { deployment } from "./fakes.js";
 
 export const NOW = Date.UTC(2026, 11, 12);
+/** The real risk table, read from docs/v1/backtest/risk.json as the server reads it. */
+export const RISK = loadRiskTable(
+  resolve(import.meta.dirname, "..", "..", "docs", "v1", "backtest", "risk.json"),
+);
 
 export function makeApp(overrides: Partial<AppDeps> = {}) {
   const store = overrides.store ?? new Store();
@@ -20,16 +26,16 @@ export function makeApp(overrides: Partial<AppDeps> = {}) {
     indexer: () => ({
       state: "synced",
       reason: null,
-      lastSyncAt: new Date(NOW).toISOString(),
+      lastSyncAt: NOW,
       lagMs: 0,
       lastError: null,
       skipped: 0,
       undecodable: 0,
       resets: 0,
     }),
-    adaUsd: () => ({ usd: 0.5, at: NOW }),
-    stakingApyPct: () => 2.5,
-    paused: () => false,
+    priceUpdater: () => ({ state: "ok", lastRunAt: NOW, lastError: null }),
+    risk: RISK,
+    stakingRateEstimatePct: 2.1,
     price: new PriceService({
       fetch: () => Promise.reject(new Error("offline")),
       cacheDir: "/nonexistent/yieldloan-test",

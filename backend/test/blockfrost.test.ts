@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createBlockfrostChain, type Fetch } from "../src/chain/blockfrost.js";
 import { scriptAddress } from "../src/cardano/address.js";
 import { ChainError } from "../src/chain/types.js";
-import { SCRIPT_HASH, h } from "./fakes.js";
+import { LOAN as SCRIPT_HASH, h } from "./fakes.js";
 import { STAKE, responses } from "./fixtures/blockfrost.js";
 
 const BASE = "http://localhost:8080/api/v1/";
