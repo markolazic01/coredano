@@ -1,24 +1,73 @@
 // What a transaction will do, in plain words, shown before the wallet signs
-// (QUALITY.md, Security rules: Frontend; UX_SPEC.md section 7).
-import type { AppConfig, LoanView, OfferView } from "../api/schemas";
+// (QUALITY.md, Security rules: Frontend; spec/v1.md sections 7 and 10).
+import type { AppConfig, OfferRow, PositionView } from "../api/schemas";
 import {
   formatAda,
-  formatDate,
-  formatDateRange,
-  formatWindow,
   formatToken,
+  formatWhen,
   formatWhole,
   shortAddress,
 } from "../format";
-import { termWords } from "../terms";
-import type { NewOfferTerms } from "./builders";
+import { ratioText, treasuryShare } from "../loan";
+import type { Side } from "../position";
+import { END_TEXT, termWords } from "../terms";
+import type { DRepChoice, NewTerms } from "./builders";
 
 export type TxAction =
-  | { kind: "acceptOffer"; offer: OfferView }
-  | { kind: "createOffer"; terms: NewOfferTerms; expiresAt: number }
-  | { kind: "cancelOffer"; offer: OfferView }
-  | { kind: "repay"; loan: LoanView }
-  | { kind: "claimDefault"; loan: LoanView };
+  | {
+      kind: "create";
+      terms: NewTerms;
+      expiresAt: number;
+      pool: string;
+      poolLabel: string;
+    }
+  | {
+      kind: "take";
+      offer: OfferRow;
+      /** null: the default, abstain (spec 7, Borrow) */
+      drep: DRepChoice | null;
+    }
+  | { kind: "repay"; position: PositionView }
+  | { kind: "claim"; position: PositionView }
+  | { kind: "giveNotice"; position: PositionView; as: Side }
+  | {
+      kind: "setPayouts";
+      position: PositionView;
+      rewardsTo: string | null;
+      proceedsTo: string | null;
+    }
+  | { kind: "close"; position: PositionView }
+  | { kind: "withdraw"; position: PositionView }
+  | {
+      kind: "changePool";
+      position: PositionView;
+      pool: string;
+      poolLabel: string;
+    }
+  | { kind: "changeVote"; position: PositionView; drep: DRepChoice }
+  | {
+      kind: "transfer";
+      position: PositionView;
+      side: Side;
+      unit: string;
+      to: string;
+    };
+
+export type TxKind = TxAction["kind"];
+
+export const TX_KINDS: readonly TxKind[] = [
+  "create",
+  "take",
+  "repay",
+  "claim",
+  "giveNotice",
+  "setPayouts",
+  "close",
+  "withdraw",
+  "changePool",
+  "changeVote",
+  "transfer",
+];
 
 export interface TxSummary {
   /** sheet title and the sign button: "Borrow 500 tUSDC" */
@@ -31,175 +80,402 @@ export interface TxSummary {
   doneText: string;
   /** the line under it */
   doneSub: string | null;
-  /** the raw facts behind "Details": amounts, addresses, fee */
+  /** the raw facts behind "Details": amounts, addresses */
   lines: { label: string; value: string }[];
-  /** the repay window this transaction sets or uses, for the calendar */
+  /** the repay window this transaction opens, for the calendar */
   repayWindow: { from: number; to: number } | null;
+  /** a warning shown above the sign button */
+  warning: string | null;
 }
 
-const YEAR_MS = 31_536_000_000n;
-
-/** spec/yieldloan.md, Fee: ceil(P * (fixed * Y + perYear * T) / (1_000_000 * Y)). */
-export function protocolFee(
-  principal: bigint,
-  durationMs: number,
-  params: { feeFixedPpm: number; feePerYearPpm: number },
-): bigint {
-  const num =
-    principal *
-    (BigInt(params.feeFixedPpm) * YEAR_MS +
-      BigInt(params.feePerYearPpm) * BigInt(durationMs));
-  const den = 1_000_000n * YEAR_MS;
-  return (num + den - 1n) / den;
+/** "Abstain", "No confidence", "drep1…". */
+export function drepText(d: DRepChoice | null): string {
+  if (d === null) return "Abstain";
+  switch (d.kind) {
+    case "abstain":
+      return "Abstain";
+    case "noConfidence":
+      return "No confidence";
+    case "drep":
+      return shortAddress(d.id);
+  }
 }
 
-function stakeLabel(stake: OfferView["lender"]["stake"]): string {
-  return `${stake.type} ${shortAddress(stake.hash)}`;
-}
-
-/** spec/yieldloan.md, Time: maturity = opened_at + duration; the window ends at default_from. */
-export function repayWindowFor(
+/** The repay window a loan taken now would have (spec 12.6: due = opened_at + term). */
+export function windowAtTake(
   openedAt: number,
-  durationMs: number,
-  params: { repayWindowMs: number; graceMs: number },
-): { from: number; to: number } {
-  const maturity = openedAt + durationMs;
-  return {
-    from: maturity - params.repayWindowMs,
-    to: maturity + params.graceMs,
-  };
+  termMs: number,
+  clock: { repayWindowMs: number; graceMs: number },
+): { due: number; from: number; to: number } {
+  const due = openedAt + termMs;
+  return { due, from: due - clock.repayWindowMs, to: due + clock.graceMs };
+}
+
+const payoutText = (a: string | null, follow: string) =>
+  a === null ? follow : shortAddress(a);
+
+export interface SummaryCtx {
+  now: number;
+  /** the wallet's address, when connected */
+  address: string | null;
 }
 
 export function describeTx(
   action: TxAction,
   config: AppConfig,
-  ctx: { now: number; walletStake: string | undefined },
+  ctx: SummaryCtx,
 ): TxSummary {
   const { decimals, ticker } = config.principal;
+  const dayMs = config.dayMs;
   const tok = (n: bigint) => formatToken(n, decimals, ticker);
   const ada = (l: bigint) => `${formatWhole(l, 6)} ADA`;
-  const contract = {
-    label: "Held by",
-    value: `YieldLoan contract ${shortAddress(config.yieldloan.address)}`,
+  const when = (t: number) => formatWhen(t, dayMs);
+  const base = {
+    doneSub: null,
+    repayWindow: null,
+    warning: null,
   };
   switch (action.kind) {
-    case "acceptOffer": {
-      const o = action.offer;
-      const fee = protocolFee(o.principalAmount, o.durationMs, config.params);
-      const w = repayWindowFor(ctx.now, o.durationMs, config.params);
-      return {
-        title: `Borrow ${tok(o.principalAmount)}`,
-        sentences: [
-          `Lock ${ada(o.collateralLovelace)}. It stays staked; its rewards pay your lender. Nobody can sell it.`,
-          `Repay exactly ${tok(o.repayAmount)} ${formatWindow(w.from, w.to)}.`,
-          "Miss it and the lender keeps the ADA. No liquidation, ever. We'll remind you.",
-        ],
-        walletHint: `Check your wallet. You'll see ${ada(o.collateralLovelace)} locked.`,
-        doneText: `Done! ${tok(o.principalAmount - fee)} is in your wallet.`,
-        doneSub: `Repay by ${formatDate(w.to)}.`,
-        lines: [
-          { label: "You lock", value: formatAda(o.collateralLovelace) },
-          { label: "You get", value: tok(o.principalAmount - fee) },
-          { label: "Protocol fee", value: tok(fee) },
-          { label: "You repay", value: tok(o.repayAmount) },
-          { label: "Repay window", value: formatDateRange(w.from, w.to) },
-          {
-            label: "Staking rewards go to",
-            value: `the lender (${stakeLabel(o.lender.stake)})`,
-          },
-          contract,
-        ],
-        repayWindow: w,
-      };
-    }
-    case "createOffer": {
+    case "create": {
       const t = action.terms;
+      const end =
+        t.end.kind === "payBack"
+          ? "At the end of the term you get it back, or the ADA if the borrower doesn't repay."
+          : t.end.kind === "keepLending"
+            ? `When it is repaid before ${when(t.end.until)}, it is lent again at the price of that day.`
+            : "It renews with the same borrower every term until either side gives notice.";
       return {
+        ...base,
         title: `Post offer · ${tok(t.principalAmount)}`,
         sentences: [
-          `Lend ${tok(t.principalAmount)} for ${termWords(t.durationMs)}. A borrower locks ${ada(t.collateralLovelace)}; its staking rewards come to you.`,
-          `You get back ${tok(t.repayAmount)}, or the ADA if the borrower doesn't repay.`,
-          `Cancel any time before someone borrows. The offer is open until ${formatDate(action.expiresAt)}.`,
+          `Lend ${tok(t.principalAmount)} for ${termWords(t.termMs, dayMs)}. A borrower locks ADA worth ${ratioText(t.ratioBps)} of it at the published price.`,
+          "The locked ADA's staking rewards come to you (90%; 10% to the protocol).",
+          end,
+          `You can close the offer any time before someone borrows. It is open until ${when(action.expiresAt)}.`,
         ],
-        walletHint: `Check your wallet. You'll see ${tok(t.principalAmount)} sent to the YieldLoan contract.`,
-        doneText: "Offer live. You'll get paid when someone borrows.",
-        doneSub: null,
+        walletHint: `Check your wallet. You'll see ${tok(t.principalAmount)} and a 2 ADA stake deposit sent to the YieldLoan contract.`,
+        doneText: "Offer live. Waiting for a borrower.",
         lines: [
           { label: "You lend", value: tok(t.principalAmount) },
-          { label: "Borrower locks", value: formatAda(t.collateralLovelace) },
-          { label: "You get back", value: tok(t.repayAmount) },
-          { label: "Term", value: termWords(t.durationMs) },
+          { label: "Collateral", value: ratioText(t.ratioBps) },
+          { label: "Term", value: termWords(t.termMs, dayMs) },
+          {
+            label: "End of term",
+            value:
+              t.end.kind === "keepLending"
+                ? `Keep lending until ${when(t.end.until)}`
+                : END_TEXT[t.end.kind],
+          },
+          {
+            label: "Least ADA locked",
+            value: formatAda(t.minCollateralLovelace),
+          },
+          { label: "Stake pool", value: action.poolLabel },
           {
             label: "Rewards go to",
-            value: ctx.walletStake
-              ? shortAddress(ctx.walletStake)
-              : "your wallet",
+            value: payoutText(t.rewardsTo, "whoever holds the lender token"),
           },
-          { label: "Offer open until", value: formatDate(action.expiresAt) },
-          contract,
+          {
+            label: "Repayments go to",
+            value: payoutText(t.proceedsTo, "whoever holds the lender token"),
+          },
+          { label: "Offer open until", value: when(action.expiresAt) },
+          {
+            label: "Held by",
+            value: shortAddress(config.deployment.loan.address),
+          },
         ],
-        repayWindow: null,
       };
     }
-    case "cancelOffer": {
-      const p = tok(action.offer.principalAmount);
+    case "take": {
+      const o = action.offer;
+      const lock = o.quote ? ada(o.quote.collateralLovelace) : "ADA";
+      const get = tok(o.terms.principalAmount);
+      const clock = {
+        repayWindowMs: config.settings.repayWindowMs,
+        graceMs: config.settings.graceMs,
+      };
+      const renewable = o.terms.end.kind === "renewable";
+      const w = windowAtTake(ctx.now, o.terms.termMs, clock);
+      const repay = renewable
+        ? `you repay ${get} after either side gives notice`
+        : `you repay ${get} by ${when(w.due)}`;
       return {
-        title: `Withdraw ${p}`,
+        ...base,
+        title: `Borrow ${get}`,
         sentences: [
-          `Withdraw ${p}? It comes back to your wallet with the offer's ADA reserve.`,
+          `You lock ${lock} · you get ${get} · ${repay} · no interest · no liquidation · your ADA keeps your vote · miss the date and the ADA goes to the lender.`,
+          renewable
+            ? `It renews every ${termWords(o.terms.termMs, dayMs)} with no transaction. Once notice is given, repay in the window before the period end.`
+            : `Repayment is open from ${when(w.from)} to ${when(w.to)}. There is no early repayment.`,
+          "While it is locked, your ADA's staking rewards go to the lender.",
         ],
-        walletHint: `Check your wallet. You'll see ${p} coming back.`,
-        doneText: `Offer withdrawn. ${p} is back in your wallet.`,
-        doneSub: null,
+        walletHint: `Check your wallet. You'll see ${lock} locked and ${get} coming to you.`,
+        doneText: renewable
+          ? `Loan open. It renews every ${termWords(o.terms.termMs, dayMs)} until someone gives notice.`
+          : `Loan open. Repay ${get} between ${when(w.from)} and ${when(w.to)}.`,
+        doneSub:
+          "Your borrower token is in your wallet: it is your side of the loan.",
         lines: [
           {
-            label: "You get back",
-            value: `${p} and the offer's ADA reserve`,
+            label: "You lock",
+            value: o.quote
+              ? formatAda(o.quote.collateralLovelace)
+              : "priced at signing",
+          },
+          { label: "You get", value: get },
+          { label: "You repay", value: get },
+          ...(renewable
+            ? [
+                {
+                  label: "Renews every",
+                  value: termWords(o.terms.termMs, dayMs),
+                },
+              ]
+            : [
+                {
+                  label: "Repay window",
+                  value: `${when(w.from)} – ${when(w.to)}`,
+                },
+              ]),
+          { label: "Your vote", value: drepText(action.drep) },
+          { label: "Price", value: "published by the protocol" },
+          { label: "Fee", value: "none" },
+          {
+            label: "Held by",
+            value: shortAddress(config.deployment.loan.address),
           },
         ],
-        repayWindow: null,
+        repayWindow: renewable ? null : { from: w.from, to: w.to },
       };
     }
     case "repay": {
-      const l = action.loan;
+      const p = action.position;
+      const amt = tok(p.terms.principalAmount);
+      const back =
+        p.collateralLovelace === null ? "your ADA" : ada(p.collateralLovelace);
+      const repost =
+        p.terms.end.kind === "keepLending" && ctx.now < p.terms.end.until;
       return {
-        title: `Repay ${tok(l.repayAmount)}`,
+        ...base,
+        title: `Repay ${amt}`,
         sentences: [
-          `Pay back ${tok(l.repayAmount)}, get your ${ada(l.collateralLovelace)} back.`,
+          `Pay back ${amt}, get your ${back} back.`,
+          "Your vote delegation for this loan is reset to Abstain; the borrower token is burned.",
+          repost
+            ? "The lender keeps lending: the money goes back on offer for the next borrower."
+            : "The loan ends.",
         ],
-        walletHint: `Check your wallet. You'll see ${tok(l.repayAmount)} paid.`,
-        doneText: `Repaid. ${ada(l.collateralLovelace)} is back in your wallet.`,
-        doneSub: null,
+        walletHint: `Check your wallet. You'll see ${amt} paid and ${back} coming back.`,
+        doneText: `Repaid. ${back} is back in your wallet.`,
         lines: [
-          { label: "You pay", value: tok(l.repayAmount) },
-          { label: "To", value: shortAddress(l.lender.address) },
-          { label: "You get back", value: formatAda(l.collateralLovelace) },
+          { label: "You pay", value: amt },
+          { label: "You get back", value: back },
+          {
+            label: "Window closes",
+            value: p.claimFrom === null ? "—" : when(p.claimFrom),
+          },
         ],
-        repayWindow: null,
       };
     }
-    case "claimDefault": {
-      const l = action.loan;
+    case "claim": {
+      const p = action.position;
+      const amount =
+        p.collateralLovelace === null ? "the ADA" : ada(p.collateralLovelace);
+      const to = p.terms.proceedsTo;
       return {
-        title: `Claim ${ada(l.collateralLovelace)}`,
+        ...base,
+        title: `Claim ${amount}`,
         sentences: [
-          `Not repaid by ${formatDate(l.defaultFrom)}. You can claim ${ada(l.collateralLovelace)}.`,
+          `Not repaid by ${p.claimFrom === null ? "the end of grace" : when(p.claimFrom)}. Claim ${amount}.`,
+          to === null
+            ? "It stays at the position until you close it, with the reserve and the last rewards."
+            : `It goes to the payout address ${shortAddress(to)}.`,
+          "The borrower keeps the borrowed money; their token no longer does anything.",
         ],
-        walletHint: `Check your wallet. You'll see ${ada(l.collateralLovelace)} coming to you.`,
-        doneText: "Claimed. The ADA is yours.",
-        doneSub: null,
+        walletHint:
+          "Check your wallet. You'll see the claim; nothing leaves your wallet but the fee.",
+        doneText:
+          to === null
+            ? "Claimed. Close the position to collect."
+            : "Claimed. The ADA went to the payout address.",
+        lines: [
+          { label: "Claim", value: amount },
+          {
+            label: "Goes to",
+            value:
+              to === null
+                ? "the position (close to collect)"
+                : shortAddress(to),
+          },
+        ],
+      };
+    }
+    case "giveNotice": {
+      const p = action.position;
+      return {
+        ...base,
+        title: "Give notice",
+        sentences: [
+          "End this renewable loan at the next period end it can still reach.",
+          `The due date is set at least ${termWords(p.clock?.noticeMs ?? config.settings.noticeMs, dayMs)} from now. Then the borrower repays in the window before it, or the lender may claim after the grace.`,
+          "Notice can be given once, by either side.",
+        ],
+        walletHint: "Check your wallet. Nothing is paid but the network fee.",
+        doneText: "Notice given. The due date is set.",
         lines: [
           {
-            label: "The loan was not repaid by",
-            value: formatDate(l.defaultFrom),
+            label: "As",
+            value:
+              action.as === "lender" ? "the lender side" : "the borrower side",
+          },
+          { label: "Term", value: termWords(p.terms.termMs, dayMs) },
+        ],
+      };
+    }
+    case "setPayouts": {
+      return {
+        ...base,
+        title: "Change payouts",
+        sentences: [
+          `Rewards go to ${payoutText(action.rewardsTo, "whoever holds the lender token")}.`,
+          `Repayments and claimed ADA go to ${payoutText(action.proceedsTo, "whoever holds the lender token")}.`,
+          "A custom address keeps getting paid even if you sell the lender token, until the new holder changes it.",
+        ],
+        walletHint: "Check your wallet. Nothing is paid but the network fee.",
+        doneText: "Payouts changed.",
+        lines: [
+          {
+            label: "Rewards to",
+            value: payoutText(action.rewardsTo, "lender token holder"),
           },
           {
-            label: "You get",
-            value: `${formatAda(l.collateralLovelace)} and the offer's ADA reserve`,
+            label: "Repayments to",
+            value: payoutText(action.proceedsTo, "lender token holder"),
           },
-          { label: "To", value: shortAddress(l.lender.address) },
         ],
-        repayWindow: null,
+      };
+    }
+    case "close": {
+      const p = action.position;
+      const what =
+        p.holds === "proceeds"
+          ? tok(p.value.principal)
+          : p.holds === "collateral"
+            ? ada(p.value.lovelace - p.reserveLovelace)
+            : p.state === "offer"
+              ? tok(p.value.principal)
+              : null;
+      const share = treasuryShare(
+        p.stake.withdrawableLovelace,
+        config.settings.treasuryShareBps,
+      );
+      return {
+        ...base,
+        title: p.state === "offer" ? "Close offer" : "Close position",
+        sentences: [
+          what === null
+            ? `Take back the ${ada(p.reserveLovelace)} reserve.`
+            : `Take back ${what} and the ${ada(p.reserveLovelace)} reserve.`,
+          p.stake.withdrawableLovelace > 0n
+            ? `The last rewards (${formatAda(p.stake.withdrawableLovelace)}) are withdrawn; ${formatAda(share)} goes to the protocol.`
+            : "No rewards are left to withdraw.",
+          "The 2 ADA stake deposit comes back; the lender token is burned.",
+        ],
+        walletHint:
+          "Check your wallet. You'll see everything at the position coming to you.",
+        doneText: "Closed. Everything is in your wallet.",
+        lines: [
+          ...(what === null ? [] : [{ label: "You get", value: what }]),
+          { label: "Reserve", value: formatAda(p.reserveLovelace) },
+          { label: "Rewards", value: formatAda(p.stake.withdrawableLovelace) },
+          { label: "Stake deposit", value: "2 ADA back" },
+        ],
+        warning:
+          p.state === "ended" && p.stake.withdrawableLovelace === 0n
+            ? "Rewards can still land for about two epochs after the ADA left. Waiting a little may pay more."
+            : null,
+      };
+    }
+    case "withdraw": {
+      const p = action.position;
+      const amount = p.stake.withdrawableLovelace;
+      const share = treasuryShare(amount, config.settings.treasuryShareBps);
+      const net = amount > share ? amount - share : 0n;
+      const to = p.terms.rewardsTo;
+      return {
+        ...base,
+        title: `Withdraw ${formatAda(amount)}`,
+        sentences: [
+          `Withdraw ${formatAda(amount)} of staking rewards.`,
+          `${formatAda(share)} goes to the protocol treasury (10%, at least 1 ADA); ${formatAda(net)} to ${to === null ? "you" : shortAddress(to)}.`,
+        ],
+        walletHint: `Check your wallet. You'll see ${formatAda(net)} coming in.`,
+        doneText: "Rewards withdrawn.",
+        lines: [
+          { label: "Rewards", value: formatAda(amount) },
+          { label: "Protocol share", value: formatAda(share) },
+          {
+            label: "To",
+            value: to === null ? "your wallet" : shortAddress(to),
+          },
+        ],
+        warning:
+          amount < 10n * 1_000_000n
+            ? "Small withdrawal: the protocol share is at least 1 ADA, so you may get little."
+            : null,
+      };
+    }
+    case "changePool":
+      return {
+        ...base,
+        title: "Change stake pool",
+        sentences: [
+          `Stake the locked ADA with ${action.poolLabel}.`,
+          "Rewards from the new pool start after about two epochs.",
+        ],
+        walletHint: "Check your wallet. Nothing is paid but the network fee.",
+        doneText: "Stake pool changed.",
+        lines: [{ label: "Pool", value: action.poolLabel }],
+      };
+    case "changeVote":
+      return {
+        ...base,
+        title: "Change vote",
+        sentences: [
+          `Your locked ADA votes through: ${drepText(action.drep)}.`,
+          "Only the borrower side chooses the vote.",
+        ],
+        walletHint: "Check your wallet. Nothing is paid but the network fee.",
+        doneText: "Vote changed.",
+        lines: [{ label: "DRep", value: drepText(action.drep) }],
+      };
+    case "transfer": {
+      const p = action.position;
+      const custom =
+        action.side === "lender" &&
+        (p.terms.rewardsTo !== null || p.terms.proceedsTo !== null);
+      return {
+        ...base,
+        title: `Transfer the ${action.side} token`,
+        sentences: [
+          `Send your ${action.side} token to ${shortAddress(action.to)}.`,
+          `The new holder gets the ${action.side} side at once: ${
+            action.side === "lender"
+              ? "the rewards, the repayment or the ADA, and every lender action"
+              : "the right to repay and get the ADA back, and the vote"
+          }.`,
+          "Sending to a wrong address is permanent.",
+        ],
+        walletHint: "Check your wallet. You'll see one token leaving.",
+        doneText: "Token sent.",
+        lines: [
+          { label: "To", value: action.to },
+          { label: "Token", value: shortAddress(action.unit) },
+        ],
+        warning: custom
+          ? "This position has a custom payout address. It keeps getting paid until the new holder changes it."
+          : null,
       };
     }
   }

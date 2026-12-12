@@ -1,16 +1,17 @@
-import type { AppConfig } from "../lib/api/schemas";
-import { averageApy, type StakingApy } from "../lib/loan";
+import type { AppConfig, Pool, PriceView } from "../lib/api/schemas";
 import { useApi, type Loadable } from "./useApi";
 
-/** Re-read every 30 s, so a missing price or a pause shows up without a reload (DATA-1). */
+/** Re-read every 30 s, so a pause or a new Settings value shows up without a reload (DATA-1). */
 export const useConfig = (): Loadable<AppConfig> =>
   useApi((a) => a.config(), "config", { pollMs: 30_000 });
 
-/** The average staking yield of the last 10 epochs; `estimate` while on the fallback (DATA-3). */
-export function useStakingApy(): StakingApy {
-  const y = useApi((a) => a.stakingYield(10), "staking-yield");
-  return averageApy(y.state === "ready" ? y.data.points : []);
-}
+/** The protocol's published price (spec 4.3); re-read every 30 s so staleness shows. */
+export const usePrice = (): Loadable<PriceView> =>
+  useApi((a) => a.price(), "price", { pollMs: 30_000, keepStale: false });
+
+/** Stake pools for the Lend form's Advanced section and "Change pool". */
+export const usePools = (): Loadable<{ pools: Pool[] }> =>
+  useApi((a) => a.pools(), "pools");
 
 /** The principal token's Mesh unit: policy id + asset name. */
 export const principalUnit = (c: AppConfig): string =>

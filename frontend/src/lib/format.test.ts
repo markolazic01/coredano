@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  drepLabel,
+  formatWhen,
+  poolLabel,
   formatAda,
   formatDate,
   formatDateRange,
@@ -90,7 +93,13 @@ describe("dates and countdowns (UX_SPEC.md: dates, not durations)", () => {
     expect(formatLeft(3 * 86_400_000 + 5, 0)).toBe("3 d");
     expect(formatLeft(5 * 3_600_000, 0)).toBe("5 h");
     expect(formatLeft(40 * 60_000, 0)).toBe("40 min");
-    expect(formatLeft(0, 10)).toBe("1 min");
+    // seconds under 2 minutes: devnet windows are 1 minute long
+    expect(formatLeft(0, 10)).toBe("0 s");
+    expect(formatLeft(119_500, 0)).toBe("120 s");
+    expect(formatLeft(120_000, 0)).toBe("2 min");
+    expect(formatIn(45_000, 0)).toBe("in 45 seconds");
+    expect(formatIn(1_000, 0)).toBe("in 1 second");
+    expect(formatIn(0, 10)).toBe("in 1 second");
     expect(formatIn(12 * 86_400_000, 0)).toBe("in 12 days");
     expect(formatIn(3_600_000, 0)).toBe("in 1 hour");
     expect(formatIn(120_000, 0)).toBe("in 2 minutes");
@@ -98,5 +107,28 @@ describe("dates and countdowns (UX_SPEC.md: dates, not durations)", () => {
   it("whole units and day-month", () => {
     expect(formatWhole(3_571_400_000n, 6)).toBe("3,571");
     expect(formatDayMonth(d("2027-03-03T00:00:00Z"))).toBe("3 Mar");
+  });
+});
+
+describe("v1 helpers", () => {
+  const t = Date.parse("2026-12-11T14:32:05Z");
+  it("formatWhen: a date on real networks, the time on a 1-minute-day devnet", () => {
+    expect(formatWhen(t, 86_400_000)).toBe(formatDate(t));
+    expect(formatWhen(t, 60_000)).toBe("11 Dec, 14:32:05 UTC");
+  });
+  it("poolLabel: ticker and a short id, or just the id", () => {
+    const pools = [{ id: "pool1abcdefghijklmnop", hex: "aa", ticker: "LEAF" }];
+    expect(poolLabel(pools, "pool1abcdefghijklmnop")).toBe(
+      "LEAF · pool1abcd…mnop",
+    );
+    expect(poolLabel(pools, "aa")).toBe("LEAF · aa…aa");
+    expect(poolLabel([], "pool1zzzzzzzzzzzzzzzz")).toBe("pool1zzzz…zzzz");
+    expect(poolLabel(pools, null)).toBe("none");
+  });
+  it("drepLabel: the four kinds of vote", () => {
+    expect(drepLabel(null)).toMatch(/not set/);
+    expect(drepLabel("abstain")).toBe("Abstain");
+    expect(drepLabel("no-confidence")).toBe("No confidence");
+    expect(drepLabel(`drep1${"x".repeat(53)}`)).toMatch(/^drep1x/);
   });
 });

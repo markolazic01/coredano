@@ -13,7 +13,7 @@ import { Toasts } from "../components/Toasts";
 import { WalletPicker } from "../components/WalletButton";
 import type { AppConfig } from "../lib/api/schemas";
 import { classifyFailure, SubmitOutcomeUnknown } from "../lib/errors";
-import { FlowAbandoned, isIndexed, runTx } from "../lib/tx/flow";
+import { FlowAbandoned, isIndexed, runTx, type Sent } from "../lib/tx/flow";
 import {
   initialTxState,
   isLive,
@@ -35,8 +35,6 @@ import { useWallet } from "./wallet";
 
 /** How long after its validity ends a transaction can still show up: a few blocks. */
 const LAND_MARGIN_MS = 180_000;
-/** Settings without `maxValidityMs`: the SDK's default accept range. */
-const DEFAULT_VALIDITY_MS = 900_000;
 
 interface TxApi {
   state: TxState;
@@ -46,15 +44,20 @@ interface TxApi {
   dispatch: (e: TxEvent) => void;
   /** position names with a transaction in flight (TX-2) */
   pending: ReadonlySet<string>;
+  /** replaces the action under review (the Take's DRep picker) */
+  update: (action: TxAction) => void;
 }
 
 const TxContext = createContext<TxApi | null>(null);
 
-export function deadlineFor(config: AppConfig, submittedAt: number): number {
+/** After this a transaction can no longer land: its validity end (or the widest one Settings allows), plus a few blocks. */
+export function deadlineFor(
+  config: AppConfig,
+  submittedAt: number,
+  validTo: number | null,
+): number {
   return (
-    submittedAt +
-    (config.params.maxValidityMs ?? DEFAULT_VALIDITY_MS) +
-    LAND_MARGIN_MS
+    (validTo ?? submittedAt + config.settings.maxValidityMs) + LAND_MARGIN_MS
   );
 }
 
@@ -79,27 +82,27 @@ export function TxProvider({ children }: { children: ReactNode }) {
       if (!wallet || config.state !== "ready") return;
       const cfg = config.data;
       dispatch({ type: "sign", flow });
-      const track = (txHash: string, status: TrackStatus): Tracked => {
+      const track = (sent: Sent, status: TrackStatus): Tracked => {
         const summary = describeTx(action, cfg, {
           now: now(),
-          walletStake: wallet.stakeAddress,
+          address: wallet.address,
         });
         const at = now();
         return {
-          txHash,
+          txHash: sent.txHash,
           kind: action.kind,
-          name: positionNameOf(action),
+          name: sent.positionId || positionNameOf(action),
           title: summary.title,
           doneText: summary.doneText,
           submittedAt: at,
-          deadline: deadlineFor(cfg, at),
+          deadline: deadlineFor(cfg, at, sent.validTo),
           status,
           dismissed: false,
         };
       };
       runTx(
         action,
-        { builders, api, wallet, config: cfg },
+        { builders, api, wallet },
         {
           onStep: (step) => {
             dispatch({ type: "step", flow, step });
@@ -110,11 +113,11 @@ export function TxProvider({ children }: { children: ReactNode }) {
           },
         },
       ).then(
-        (txHash) => {
+        (sent) => {
           dispatch({
             type: "submitted",
             flow,
-            tracked: track(txHash, "confirming"),
+            tracked: track(sent, "confirming"),
           });
         },
         (error: unknown) => {
@@ -128,7 +131,15 @@ export function TxProvider({ children }: { children: ReactNode }) {
             dispatch({
               type: "outcome-unknown",
               flow,
-              tracked: track(error.txHash, "unknown"),
+              tracked: track(
+                {
+                  txHash: error.txHash,
+                  positionId:
+                    error.built?.positionId ?? positionNameOf(action) ?? "",
+                  validTo: error.built?.validTo ?? null,
+                },
+                "unknown",
+              ),
             });
             return;
           }
@@ -181,6 +192,9 @@ export function TxProvider({ children }: { children: ReactNode }) {
       state,
       dispatch,
       pending: pendingNames(state),
+      update: (action) => {
+        dispatch({ type: "update", action });
+      },
       start: (action, opts = {}) => {
         dispatch({ type: "open", action });
         if (opts.confirmed) {

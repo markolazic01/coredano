@@ -1,149 +1,183 @@
-// The real transaction builders: an adapter from the app's views to the SDK
-// (INTERFACES.md section 3). The SDK and Mesh load on first use, so they stay
-// out of the main chunk (QUALITY.md, Performance: Frontend).
+// The real transaction builders: an adapter from the app to the v1 SDK
+// (docs/v1/INTERFACES.md section 3). The SDK and Mesh load on first use, so
+// they stay out of the main chunk (QUALITY.md, Performance: Frontend).
+//
+// Stream 1c owns the SDK and is rewriting it against the frozen interface;
+// until it lands, `SdkV1` below is that interface, typed here from
+// INTERFACES.md 3.3-3.4, and the module is cast to it (AGENTS.md rule 8).
+import type { UTxO } from "@meshsdk/common";
+import type { AppConfig, Network } from "../api/schemas";
 import type {
-  Deployment,
-  LoanTerms,
-  Position,
-  WalletInput,
-  YieldLoanContext,
-} from "coredano-off-chain";
-import type { AppConfig, LoanView, OfferView } from "../api/schemas";
-import type { Network } from "../env";
-import type { TxBuilders, WalletInputs } from "./builders";
+  BuiltTx,
+  DRepChoice,
+  NewTerms,
+  TxBuilders,
+  WalletInputs,
+} from "./builders";
 
-type Sdk = typeof import("coredano-off-chain");
+/** INTERFACES.md 3.1 `DRep`. */
+export type SdkDRep =
+  { alwaysAbstain: null } | { alwaysNoConfidence: null } | { dRepId: string };
+
+interface SdkCtx {
+  deployment: unknown;
+  fetcher: unknown;
+  network: Network;
+}
+
+interface SdkWallet {
+  walletAddress: string;
+  walletUtxos: UTxO[];
+  collateralUtxo: UTxO;
+}
+
+type B<A> = (ctx: SdkCtx, w: SdkWallet & A) => Promise<BuiltTx>;
+
+/** The part of the v1 SDK the app uses (INTERFACES.md 3.4). */
+export interface SdkV1 {
+  /** stage 1's keyless Blockfrost-compatible fetcher (Interface request 1 in docs/v1/status/frontend.md) */
+  chainFetcher: (url: string) => unknown;
+  buildCreate: B<{
+    terms: {
+      principal: { policyId: string; assetName: string };
+      principalAmount: bigint;
+      ratioBps: number;
+      minCollateralLovelace: bigint;
+      termMs: number;
+      end: NewTerms["end"];
+      rewardsTo: string | null;
+      proceedsTo: string | null;
+    };
+    expiresAt: number;
+    pool: string;
+  }>;
+  buildTake: B<{ positionId: string; drep?: SdkDRep | null }>;
+  buildRepay: B<{ positionId: string }>;
+  buildClaimDefault: B<{ positionId: string }>;
+  buildGiveNotice: B<{ positionId: string; as: "lender" | "borrower" }>;
+  buildSetPayouts: B<{
+    positionId: string;
+    rewardsTo: string | null;
+    proceedsTo: string | null;
+  }>;
+  buildClose: B<{ positionId: string }>;
+  buildWithdrawRewards: B<{ positionId: string }>;
+  buildDelegatePool: B<{ positionId: string; pool: string }>;
+  buildDelegateVote: B<{ positionId: string; drep: SdkDRep }>;
+  buildTransfer: B<{ unit: string; to: string }>;
+}
 
 export interface SdkBuildersDeps {
   network: Network;
   /** A Blockfrost-compatible base URL without a key: the backend's `/api/chain`. */
   chainUrl: string;
   config: () => Promise<AppConfig>;
-  load?: () => Promise<Sdk>;
+  load?: () => Promise<SdkV1>;
 }
 
-export function deploymentOf(config: AppConfig): Deployment {
-  const { network, deployedAt, yieldloan, settings, principal } = config;
-  const { maxValidityMs, ...required } = config.params;
-  const params =
-    maxValidityMs === undefined ? required : { ...required, maxValidityMs };
-  return { network, deployedAt, yieldloan, settings, principal, params };
+export function sdkDRep(d: DRepChoice): SdkDRep {
+  switch (d.kind) {
+    case "abstain":
+      return { alwaysAbstain: null };
+    case "noConfidence":
+      return { alwaysNoConfidence: null };
+    case "drep":
+      return { dRepId: d.id };
+  }
 }
 
-type TermsView = Pick<
-  OfferView,
-  | "lender"
-  | "principal"
-  | "principalAmount"
-  | "repayAmount"
-  | "collateralLovelace"
-  | "durationMs"
->;
-
-export function termsOf(view: TermsView): LoanTerms {
-  return {
-    lenderAddress: view.lender.address,
-    lenderStake: view.lender.stake,
-    principal: view.principal,
-    principalAmount: view.principalAmount,
-    repayAmount: view.repayAmount,
-    collateralLovelace: view.collateralLovelace,
-    durationMs: view.durationMs,
-  };
-}
-
-/** The builders re-read the position from the chain; the view only names it. */
-export function offerPosition(offer: OfferView): Position {
-  return {
-    kind: "offer",
-    name: offer.name,
-    utxo: offer.utxo,
-    terms: termsOf(offer),
-    expiresAt: offer.expiresAt ?? 0,
-  };
-}
-
-export function loanPosition(loan: LoanView): Position {
-  return {
-    kind: "active",
-    name: loan.name,
-    utxo: loan.utxo,
-    terms: termsOf(loan),
-    borrowerAddress: loan.borrowerAddress,
-    reserveLovelace: 0n,
-    repayFrom: loan.repayFrom,
-    defaultFrom: loan.defaultFrom,
-  };
-}
-
-const walletOf = (w: WalletInputs): WalletInput => ({
+const walletOf = (w: WalletInputs): SdkWallet => ({
   walletAddress: w.address,
   walletUtxos: w.utxos,
   collateralUtxo: w.collateral,
 });
 
-export function sdkTxBuilders(deps: SdkBuildersDeps): TxBuilders {
-  const load = deps.load ?? (() => import("coredano-off-chain"));
-  let fetcher: YieldLoanContext["fetcher"] | undefined;
+/* v8 ignore next 2 -- the real module loads only in a browser build */
+const loadSdk = async (): Promise<SdkV1> =>
+  (await import("coredano-off-chain")) as unknown as SdkV1;
 
-  async function setup(): Promise<{ sdk: Sdk; ctx: YieldLoanContext }> {
+export function sdkTxBuilders(deps: SdkBuildersDeps): TxBuilders {
+  const load = deps.load ?? loadSdk;
+  let fetcher: unknown;
+
+  async function setup(): Promise<{
+    sdk: SdkV1;
+    ctx: SdkCtx;
+    config: AppConfig;
+  }> {
     const [sdk, config] = await Promise.all([load(), deps.config()]);
     fetcher ??= sdk.chainFetcher(deps.chainUrl);
     return {
       sdk,
-      ctx: { deployment: deploymentOf(config), fetcher, network: deps.network },
+      config,
+      ctx: { deployment: config.deployment, fetcher, network: deps.network },
     };
   }
 
   return {
-    createOffer: async (w, { terms, expiresAt }) => {
-      const { sdk, ctx } = await setup();
-      const { stake } = sdk.addressCredentials(w.address);
-      if (stake === null) {
-        throw new Error(
-          "Lending needs a wallet address with a stake key: the rewards go there.",
-        );
-      }
-      const { policyId, assetName } = ctx.deployment.principal;
-      return sdk.buildCreateOffer(ctx, {
+    create: async (w, { terms, expiresAt, pool }) => {
+      const { sdk, ctx, config } = await setup();
+      const { policyId, assetName } = config.principal;
+      return sdk.buildCreate(ctx, {
         ...walletOf(w),
-        terms: {
-          ...terms,
-          lenderAddress: w.address,
-          lenderStake: stake,
-          principal: { policyId, assetName },
-        },
+        terms: { ...terms, principal: { policyId, assetName } },
         expiresAt,
+        pool,
       });
     },
-    cancelOffer: async (w, { offer }) => {
+    take: async (w, { positionId, drep }) => {
       const { sdk, ctx } = await setup();
-      return sdk.buildCancelOffer(ctx, {
+      return sdk.buildTake(ctx, {
         ...walletOf(w),
-        position: offerPosition(offer),
+        positionId,
+        drep: drep === null ? null : sdkDRep(drep),
       });
     },
-    acceptOffer: async (w, { offer, maxFee }) => {
+    repay: async (w, { positionId }) => {
       const { sdk, ctx } = await setup();
-      return sdk.buildAcceptOffer(ctx, {
+      return sdk.buildRepay(ctx, { ...walletOf(w), positionId });
+    },
+    claim: async (w, { positionId }) => {
+      const { sdk, ctx } = await setup();
+      return sdk.buildClaimDefault(ctx, { ...walletOf(w), positionId });
+    },
+    giveNotice: async (w, { positionId, as }) => {
+      const { sdk, ctx } = await setup();
+      return sdk.buildGiveNotice(ctx, { ...walletOf(w), positionId, as });
+    },
+    setPayouts: async (w, { positionId, rewardsTo, proceedsTo }) => {
+      const { sdk, ctx } = await setup();
+      return sdk.buildSetPayouts(ctx, {
         ...walletOf(w),
-        position: offerPosition(offer),
-        maxFee,
+        positionId,
+        rewardsTo,
+        proceedsTo,
       });
     },
-    repay: async (w, { loan }) => {
+    close: async (w, { positionId }) => {
       const { sdk, ctx } = await setup();
-      return sdk.buildRepay(ctx, {
+      return sdk.buildClose(ctx, { ...walletOf(w), positionId });
+    },
+    withdraw: async (w, { positionId }) => {
+      const { sdk, ctx } = await setup();
+      return sdk.buildWithdrawRewards(ctx, { ...walletOf(w), positionId });
+    },
+    changePool: async (w, { positionId, pool }) => {
+      const { sdk, ctx } = await setup();
+      return sdk.buildDelegatePool(ctx, { ...walletOf(w), positionId, pool });
+    },
+    changeVote: async (w, { positionId, drep }) => {
+      const { sdk, ctx } = await setup();
+      return sdk.buildDelegateVote(ctx, {
         ...walletOf(w),
-        position: loanPosition(loan),
+        positionId,
+        drep: sdkDRep(drep),
       });
     },
-    claimDefault: async (w, { loan }) => {
+    transfer: async (w, { positionId, unit, to }) => {
       const { sdk, ctx } = await setup();
-      return sdk.buildClaimDefault(ctx, {
-        ...walletOf(w),
-        position: loanPosition(loan),
-      });
+      const built = await sdk.buildTransfer(ctx, { ...walletOf(w), unit, to });
+      return { ...built, positionId: built.positionId || positionId };
     },
   };
 }

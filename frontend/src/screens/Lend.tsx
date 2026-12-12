@@ -1,123 +1,153 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { useDeps } from "../app/deps";
 import { useTx } from "../app/tx";
 import { useApi } from "../app/useApi";
-import { useConfig, useStakingApy } from "../app/useMarket";
+import { useConfig, usePools, usePrice } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
-import { CancelOffer } from "../components/CancelOffer";
-import { Load, Segmented, Skeleton, Switch, WithPrice } from "../components/ui";
-import type { PricedConfig } from "../lib/api/schemas";
-import { formatLeft, formatUnits, formatWhole } from "../lib/format";
-import { lendCheck, lendMessage, quotedPrincipal } from "../lib/lendForm";
-import { collateralFor, LOAN_SIZES, lendReadout, repayFor } from "../lib/loan";
+import { Load, RiskBadge, Segmented, Skeleton } from "../components/ui";
+import type { AppConfig, PriceView } from "../lib/api/schemas";
 import {
-  customTerm,
-  DAY_MS,
-  defaultLoanSize,
+  formatAda,
+  formatUnits,
+  formatWhen,
+  formatWhole,
+  poolLabel,
+} from "../lib/format";
+import {
+  lendCheck,
+  lendMessage,
+  quotedPrincipal,
+  type EndChoice,
+} from "../lib/lendForm";
+import {
+  collateralFor,
+  estYieldPct,
+  formatPct,
+  ratioText,
+  riskFor,
+  riskLine,
+} from "../lib/loan";
+import { statusOf } from "../lib/position";
+import {
+  compressedDays,
+  daysWords,
+  endOfDay,
   isoDay,
-  termLabel,
-  termPresets,
   termWords,
 } from "../lib/terms";
 
-/** How long a new offer stays open. */
-const OFFER_OPEN_MS = 7 * DAY_MS;
+/** How long a new offer stays open, in network days (Keep lending: until its date). */
+export const OFFER_OPEN_DAYS = 30;
+/** The lender's floor (spec 3, `min_collateral_lovelace`): never lock less, whatever the price. */
+export const MIN_COLLATERAL_LOVELACE = 5_000_000n;
 
 export default function Lend() {
   const config = useConfig();
   return (
     <>
       <div>
-        <h1 className="display h-page">Lend tUSDC. Earn staking rewards.</h1>
+        <h1 className="display h-page">Lend tUSDC. Earn ADA staking yield.</h1>
         <p className="lede">
-          Borrowers lock ADA that stays staked. Its rewards are your interest.
+          Set it once. Borrowers lock ADA worth more than the loan; its staking
+          rewards are your yield.
         </p>
       </div>
       <Load value={config} skeleton={<Skeleton lines={8} height={28} />}>
-        {(c) => (
-          <WithPrice config={c}>{(p) => <LendBody config={p} />}</WithPrice>
-        )}
+        {(c) => <LendBody config={c} />}
       </Load>
-      <section className="card earn-card">
-        <p>
-          <b>Earn pool, coming soon.</b> Lend into a pool instead of one offer
-          at a time.
-        </p>
-      </section>
     </>
   );
 }
 
-function LendBody({ config }: { config: PricedConfig }) {
-  const { env, now } = useDeps();
+const END_OPTIONS: { value: EndChoice; label: string; hint: string }[] = [
+  {
+    value: "payBack",
+    label: "Pay me back",
+    hint: "At the end of the term the borrower repays and the loan ends.",
+  },
+  {
+    value: "keepLending",
+    label: "Keep lending until…",
+    hint: "When it is repaid, it goes back on offer for the next borrower, until the date you pick.",
+  },
+  {
+    value: "renewable",
+    label: "Renew with the same borrower",
+    hint: "It renews every term with no transaction, until either side gives notice.",
+  },
+];
+
+function LendBody({ config }: { config: AppConfig }) {
+  const { now } = useDeps();
   const { wallet, funds, open } = useWallet();
   const { start } = useTx();
-  const staking = useStakingApy();
-  const [demo, setDemo] = useState(false);
-  const presets = termPresets(env.network, config.params, demo);
-  const first = presets.find((p) => p.id === "3m") ?? presets[0];
-  const [amount, setAmount] = useState("500");
-  const [termMs, setTermMs] = useState<number | null>(first?.ms ?? null);
-  const [custom, setCustom] = useState(false);
-  const [size, setSize] = useState<number>(first?.defaultLoanSizePct ?? 40);
-  const [extra, setExtra] = useState(0);
+  const price = usePrice();
+  const pools = usePools();
+  const { presets, dayMs, settings } = config;
   const { decimals, ticker } = config.principal;
+  const [amount, setAmount] = useState("500");
+  const [days, setDays] = useState(
+    presets.termDays[1] ?? presets.termDays[0] ?? 30,
+  );
+  const [ratio, setRatio] = useState(
+    presets.ratioBps[1] ?? presets.ratioBps[0] ?? 30_000,
+  );
+  const [end, setEnd] = useState<EndChoice>("payBack");
+  const [until, setUntil] = useState<number | null>(null);
+  const [rewardsTo, setRewardsTo] = useState("");
+  const [proceedsTo, setProceedsTo] = useState("");
+  const [pickedPool, setPool] = useState<string | null>(null);
+  const poolList = pools.state === "ready" ? pools.data.pools : [];
+  const pool = pickedPool ?? poolList[0]?.id ?? null;
+  const termMs = days * dayMs;
+  const t = now();
   const balance = funds?.state === "ready" ? funds.data.principal : null;
-  const term =
-    custom || presets.some((p) => p.ms === termMs)
-      ? termMs
-      : (first?.ms ?? null);
 
   const check = lendCheck({
+    paused: settings.paused,
     amountText: amount,
     decimals,
-    minPrincipal: BigInt(config.params.minPrincipal),
-    termMs: term,
-    extraPct: extra,
-    wallet: wallet
-      ? { stakeAddress: wallet.stakeAddress, principalBalance: balance }
-      : null,
+    minPrincipal: settings.minPrincipal,
+    termMs,
+    now: t,
+    end,
+    until,
+    rewardsTo,
+    proceedsTo,
+    pool,
+    loanAddress: config.deployment.loan.address,
+    wallet: wallet ? { principalBalance: balance } : null,
   });
   const principal = quotedPrincipal(check) ?? 0n;
-  const quoteTerm = term ?? 0;
-  const r = lendReadout({
-    principal,
-    adaUsd: config.adaUsd,
-    loanSizePct: size,
-    extraRepayPct: extra,
-    termMs: quoteTerm || DAY_MS,
-    stakingApyPct: staking.apy,
-    decimals,
-  });
-  const def = defaultLoanSize(quoteTerm || 91 * DAY_MS);
-  const message = lendMessage(check, ticker, decimals);
+  const message = lendMessage(check, ticker, decimals, dayMs);
+  const risk = riskFor(config.risk, ratio, days);
+  const yieldPct = estYieldPct(config.stakingRateEstimatePct, ratio);
   const amt = `${formatWhole(principal, decimals)} ${ticker}`;
 
-  const pickTerm = (ms: number) => {
-    setCustom(false);
-    setTermMs(ms);
-    setSize(defaultLoanSize(ms));
-  };
   const post = () => {
     if (check.kind === "no-wallet") {
       open();
       return;
     }
-    if (check.kind !== "ready" || term === null) return;
+    if (check.kind !== "ready" || pool === null) return;
     start({
-      kind: "createOffer",
+      kind: "create",
       terms: {
         principalAmount: check.principal,
-        repayAmount: repayFor(check.principal, extra),
-        collateralLovelace: collateralFor(
-          check.principal,
-          config.adaUsd,
-          size,
-          decimals,
-        ),
-        durationMs: term,
+        ratioBps: ratio,
+        minCollateralLovelace: MIN_COLLATERAL_LOVELACE,
+        termMs,
+        end: check.end,
+        rewardsTo: rewardsTo.trim() || null,
+        proceedsTo: proceedsTo.trim() || null,
       },
-      expiresAt: now() + OFFER_OPEN_MS,
+      expiresAt:
+        check.end.kind === "keepLending"
+          ? check.end.until
+          : t + OFFER_OPEN_DAYS * dayMs,
+      pool,
+      poolLabel: poolLabel(poolList, pool),
     });
   };
 
@@ -160,7 +190,11 @@ function LendBody({ config }: { config: PricedConfig }) {
                 inputMode="decimal"
                 className="display num"
                 value={amount}
-                aria-invalid={message !== null && check.kind !== "checking"}
+                aria-invalid={
+                  check.kind === "invalid" ||
+                  check.kind === "below-min" ||
+                  check.kind === "exceeds-balance"
+                }
                 aria-describedby="lend-msg"
                 onChange={(e) => {
                   setAmount(e.target.value);
@@ -173,146 +207,156 @@ function LendBody({ config }: { config: PricedConfig }) {
             <span className="strong" id="term-label">
               2 · Term
             </span>
-            {presets.length === 0 ? null : (
-              <div
-                role="radiogroup"
-                aria-labelledby="term-label"
-                className="segmented"
-              >
-                {presets.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={!custom && term === p.ms}
-                    onClick={() => {
-                      pickTerm(p.ms);
-                    }}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={custom}
-                  onClick={() => {
-                    setCustom(true);
-                  }}
-                >
-                  Custom
-                </button>
-              </div>
-            )}
-            {custom && (
-              <label className="custom-term">
-                Ends on{" "}
-                <input
-                  type="date"
-                  min={isoDay(now() + config.params.minDurationMs)}
-                  max={isoDay(now() + config.params.maxDurationMs)}
-                  value={isoDay(now() + (term ?? config.params.minDurationMs))}
-                  onChange={(e) => {
-                    const ms = customTerm(e.target.value, now(), config.params);
-                    if (ms !== null) {
-                      setTermMs(ms);
-                      setSize(defaultLoanSize(ms));
-                    }
-                  }}
-                />{" "}
-                <span className="muted">({termLabel(quoteTerm)})</span>
-              </label>
-            )}
-            {env.network === "devnet" && (
-              <Switch checked={demo} onChange={setDemo}>
-                Demo terms
-              </Switch>
+            <Segmented
+              label="Term"
+              options={presets.termDays.map((d) => ({
+                value: d,
+                label: daysWords(d),
+              }))}
+              value={days}
+              onChange={setDays}
+            />
+            {compressedDays(dayMs) && (
+              <span className="small muted">
+                1 day = 1 minute on the devnet.
+              </span>
             )}
           </div>
           <div className="field">
-            <span className="strong">3 · Loan size</span>
+            <span className="strong">3 · Collateral</span>
             <Segmented
-              label="Loan size"
-              options={LOAN_SIZES.map((s) => ({
-                value: s,
-                label: `${String(s)}%`,
+              label="Collateral"
+              options={presets.ratioBps.map((r) => ({
+                value: r,
+                label: ratioText(r),
               }))}
-              value={size}
-              onChange={setSize}
+              value={ratio}
+              onChange={setRatio}
             />
-            <div className="hint-row">
-              <span className="muted">Lower is safer for you.</span>
-              {size > def && (
-                <span className="pill pill--warn">
-                  Riskier: ADA can fall {100 - size}% before this loan is under
-                  water
-                </span>
-              )}
-            </div>
+            <span className="small muted">
+              The borrower locks ADA worth this much of the loan. Higher is
+              safer for you; lower fills faster.
+            </span>
           </div>
-          <details className="field">
-            <summary className="strong">
-              4 · Advanced: extra repayment ({extra}%)
-            </summary>
-            <p className="muted">
-              Ask borrowers to repay a little more, 0–5%. Offers with extra fill
-              more slowly.
-            </p>
-            <input
-              type="range"
-              min="0"
-              max="5"
-              step="0.5"
-              value={extra}
-              aria-label="Extra repayment, percent"
-              onChange={(e) => {
-                setExtra(Number(e.target.value));
-              }}
+          <fieldset className="field end-choice">
+            <legend className="strong">4 · At the end of the term</legend>
+            {END_OPTIONS.map((o) => (
+              <label
+                key={o.value}
+                className={`choice${end === o.value ? " choice--on" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="end"
+                  value={o.value}
+                  checked={end === o.value}
+                  onChange={() => {
+                    setEnd(o.value);
+                  }}
+                />
+                <span>
+                  <span className="strong">{o.label}</span>
+                  <span className="small muted block">{o.hint}</span>
+                </span>
+              </label>
+            ))}
+            {end === "keepLending" && (
+              <UntilInput
+                dayMs={dayMs}
+                now={t}
+                termMs={termMs}
+                until={until}
+                onChange={setUntil}
+              />
+            )}
+          </fieldset>
+          <details className="field advanced">
+            <summary className="strong">Advanced</summary>
+            <label className="stack-tight">
+              <span className="strong small">Stake pool</span>
+              {pools.state === "error" ? (
+                <span className="field-error">Couldn't load the pools.</span>
+              ) : (
+                <select
+                  value={pool ?? ""}
+                  onChange={(e) => {
+                    setPool(e.target.value);
+                  }}
+                >
+                  {poolList.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {poolLabel(poolList, p.id)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </label>
+            <AddressField
+              id="rewards-to"
+              label="Send rewards to"
+              value={rewardsTo}
+              onChange={setRewardsTo}
+              error={
+                check.kind === "bad-address" && check.field === "rewardsTo"
+              }
             />
+            <AddressField
+              id="proceeds-to"
+              label="Send repayments to"
+              value={proceedsTo}
+              onChange={setProceedsTo}
+              error={
+                check.kind === "bad-address" && check.field === "proceedsTo"
+              }
+            />
+            <p className="small muted">
+              Leave empty to pay whoever holds the lender token (recommended):
+              selling the token then moves the payouts too. A custom address
+              keeps getting paid until the lender side changes it.
+            </p>
           </details>
         </form>
-        <section className="card readout" aria-label="What you earn">
+        <section className="card readout" aria-label="Your offer">
           <span className="eyebrow muted">YOU EARN</span>
           <div className="apr-row">
-            <span className="display num apr" key={r.aprPct.toFixed(1)}>
-              ≈ {r.aprPct.toFixed(1)}%
-            </span>
+            <span className="display num apr">≈ {formatPct(yieldPct)}</span>
             <span className="display apr-unit">/yr</span>
-            <span className="pill pill--reward">paid in staking rewards</span>
+            <span className="pill pill--reward">in ADA, while lent</span>
           </div>
-          <p className="num">
-            About{" "}
-            <b>
-              {formatUnits(r.earn, decimals, 1)} {ticker}-worth
-            </b>{" "}
-            over {termWords(quoteTerm || DAY_MS)}.
-            {staking.estimate &&
-              " (estimate: the staking yield isn't live yet)"}
+          <p className="risk-line" data-testid="risk-line">
+            <RiskBadge risk={risk} />{" "}
+            {risk
+              ? `${riskLine(risk)} · about ${formatPct(yieldPct)} a year in ADA while lent`
+              : `about ${formatPct(yieldPct)} a year in ADA while lent`}
           </p>
-          <div className="readout-lines num">
-            <div>
-              Borrower locks <b>{formatWhole(r.collateralLovelace, 6)} ADA</b>{" "}
-              (≈ ${Math.round(r.collateralUsd).toLocaleString("en-US")}).
-            </div>
-            <div>
-              Walk-away price <b>${r.walkAway.toFixed(2)}</b> per ADA. Below it,
-              a borrower may keep the {ticker} and leave you the ADA.
-            </div>
-            <div>
-              If ADA drops 50%, you still hold{" "}
-              {formatWhole(r.collateralLovelace, 6)} ADA worth $
-              {Math.round(r.halfUsd).toLocaleString("en-US")} against {amt}{" "}
-              lent.
-            </div>
-          </div>
-          <TryPrice
-            collateral={r.collateralLovelace}
+          <Quote
+            price={price.state === "ready" ? price.data : null}
             principal={principal}
+            ratio={ratio}
             config={config}
           />
-          <p className="small muted">
-            Some rewards land 2–3 epochs after the loan closes. No protocol fee.
-          </p>
+          <div className="readout-lines num">
+            {risk && (
+              <div>
+                Back-test since 2018: {formatPct(risk.defaultPct)} of these
+                loans defaulted; the worst fall in a term was{" "}
+                {formatPct(risk.worstFallPct)}.
+              </div>
+            )}
+            <div>
+              {end === "payBack"
+                ? `Repaid ${termWords(termMs, dayMs)} after a borrower takes it.`
+                : end === "keepLending"
+                  ? until === null
+                    ? "Reposted after each repayment until your date."
+                    : `Reposted after each repayment until ${formatWhen(until, dayMs)}.`
+                  : `Renews every ${termWords(termMs, dayMs)} until either side gives notice.`}
+            </div>
+            <div>
+              Rewards: 90% to you, 10% to the protocol. No interest is paid in
+              cash.
+            </div>
+          </div>
           {message && (
             <p
               id="lend-msg"
@@ -334,100 +378,184 @@ function LendBody({ config }: { config: PricedConfig }) {
           </button>
         </section>
       </div>
-      {wallet && <OpenOffers address={wallet.address} config={config} />}
+      {wallet && <YourOffers address={wallet.address} config={config} />}
     </>
   );
 }
 
-function TryPrice({
-  collateral,
-  principal,
-  config,
+function AddressField({
+  id,
+  label,
+  value,
+  onChange,
+  error,
 }: {
-  collateral: bigint;
-  principal: bigint;
-  config: PricedConfig;
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error: boolean;
 }) {
-  const [price, setPrice] = useState(config.adaUsd);
-  const worth = (Number(collateral) / 1e6) * price;
-  const lent = Number(principal) / 10 ** config.principal.decimals;
   return (
-    <details className="whatif">
-      <summary>Try a price</summary>
-      <label className="whatif-row">
-        <span>ADA price</span>
-        <span className="num strong">${price.toFixed(2)}</span>
-        <input
-          type="range"
-          min={Math.max(0.01, config.adaUsd * 0.1).toFixed(2)}
-          max={(config.adaUsd * 2).toFixed(2)}
-          step="0.01"
-          value={price}
-          aria-label="Try an ADA price"
-          onChange={(e) => {
-            setPrice(Number(e.target.value));
-          }}
-        />
-      </label>
-      <p aria-live="polite">
-        At ${price.toFixed(2)} the locked ADA is worth $
-        {Math.round(worth).toLocaleString("en-US")}
-        {worth >= lent
-          ? `, more than the ${Math.round(lent).toLocaleString("en-US")} lent.`
-          : `, less than the ${Math.round(lent).toLocaleString("en-US")} lent: the borrower may walk away and leave you the ADA.`}
-      </p>
-    </details>
+    <label className="stack-tight" htmlFor={id}>
+      <span className="strong small">{label}</span>
+      <input
+        id={id}
+        className="text-input mono"
+        placeholder="Whoever holds the lender token"
+        value={value}
+        aria-invalid={error}
+        aria-describedby={error ? "lend-msg" : undefined}
+        spellCheck={false}
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+      />
+    </label>
   );
 }
 
-function OpenOffers({
+/** "Keep lending until [date]"; on the devnet (1 day = 1 minute) a count of days instead. */
+function UntilInput({
+  dayMs,
+  now,
+  termMs,
+  until,
+  onChange,
+}: {
+  dayMs: number;
+  now: number;
+  termMs: number;
+  until: number | null;
+  onChange: (t: number | null) => void;
+}) {
+  if (compressedDays(dayMs)) {
+    const days =
+      until === null ? "" : String(Math.round((until - now) / dayMs));
+    return (
+      <label className="custom-term">
+        Keep lending for{" "}
+        <input
+          type="number"
+          min={Math.ceil(termMs / dayMs)}
+          className="text-input num short"
+          value={days}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            onChange(
+              e.target.value === "" || !Number.isFinite(n)
+                ? null
+                : now + n * dayMs,
+            );
+          }}
+        />{" "}
+        days (minutes on the devnet)
+      </label>
+    );
+  }
+  return (
+    <label className="custom-term">
+      Keep lending until{" "}
+      <input
+        type="date"
+        min={isoDay(now + termMs)}
+        value={until === null ? "" : isoDay(until)}
+        onChange={(e) => {
+          onChange(endOfDay(e.target.value));
+        }}
+      />
+    </label>
+  );
+}
+
+function Quote({
+  price,
+  principal,
+  ratio,
+  config,
+}: {
+  price: PriceView | null;
+  principal: bigint;
+  ratio: number;
+  config: AppConfig;
+}) {
+  if (price === null)
+    return (
+      <p className="muted">
+        No published price yet: the ADA a borrower locks is set when they take
+        the offer.
+      </p>
+    );
+  const lock = collateralFor(principal, ratio, MIN_COLLATERAL_LOVELACE, price);
+  return (
+    <p className="num">
+      A borrower would lock about <b>{formatAda(lock, 0)}</b> today (1 ADA ={" "}
+      {price.adaPrice.toFixed(2)} {config.principal.ticker}, published by the
+      protocol). The amount is set at the price of the day they borrow.
+    </p>
+  );
+}
+
+/** The lender's offers: waiting for a borrower, or expired. */
+function YourOffers({
   address,
   config,
 }: {
   address: string;
-  config: PricedConfig;
+  config: AppConfig;
 }) {
   const { now } = useDeps();
-  const mine = useApi(
-    (a) => a.offers({ lender: address }),
-    `offers:lender:${address}`,
-    { pollMs: 20_000 },
-  );
+  const mine = useApi((a) => a.portfolio([address]), `portfolio:${address}`, {
+    pollMs: 20_000,
+  });
   const { decimals, ticker } = config.principal;
   return (
-    <section className="stack" aria-label="Your open offers">
-      <h2 className="display">Your open offers</h2>
+    <section className="stack" aria-label="Your offers">
+      <h2 className="display">Your offers</h2>
       <Load value={mine} skeleton={<Skeleton lines={2} height={40} />}>
-        {({ offers }) =>
-          offers.length === 0 ? (
-            <p className="muted">
-              None yet. Your posted offers show here until someone borrows.
-            </p>
-          ) : (
+        {({ items }) => {
+          const offers = items.filter(
+            (i) => i.side === "lender" && i.position.state === "offer",
+          );
+          if (offers.length === 0)
+            return (
+              <p className="muted">
+                None yet. Your offers show here until someone borrows.
+              </p>
+            );
+          return (
             <ul className="offer-list">
-              {offers.map((o) => {
-                const amt = `${formatWhole(o.principalAmount, decimals)} ${ticker}`;
+              {offers.map(({ position: p }) => {
+                const s = statusOf(p, "lender", true, {
+                  now: now(),
+                  dayMs: config.dayMs,
+                  ticker,
+                  decimals,
+                  tok: (n) => `${formatWhole(n, decimals)} ${ticker}`,
+                  ada: (n) => formatAda(n, 0),
+                });
                 return (
-                  <li key={o.name} className="card offer-line">
+                  <li key={p.id} className="card offer-line">
                     <span className="num">
-                      <b>{amt}</b> · {termLabel(o.durationMs)} ·{" "}
-                      {o.loanSizePct === null
-                        ? "—"
-                        : `${String(Math.round(o.loanSizePct))}%`}{" "}
-                      ·{" "}
-                      {o.expiresAt === null
-                        ? "not indexed yet"
-                        : o.expiresAt <= now()
-                          ? "expired"
-                          : `expires in ${formatLeft(o.expiresAt, now())}`}
+                      <b>
+                        {formatWhole(p.terms.principalAmount, decimals)}{" "}
+                        {ticker}
+                      </b>{" "}
+                      · {termWords(p.terms.termMs, config.dayMs)} ·{" "}
+                      {ratioText(p.terms.ratioBps)} · {s.pill}
                     </span>
-                    <CancelOffer offer={o} amount={amt} />
+                    <Link
+                      className="btn btn-secondary"
+                      to={`/positions/${p.id}`}
+                    >
+                      Open
+                    </Link>
                   </li>
                 );
               })}
             </ul>
-          )
-        }
+          );
+        }}
       </Load>
     </section>
   );

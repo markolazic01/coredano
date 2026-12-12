@@ -3,7 +3,7 @@
 // tracked on its own until the indexer shows it, the chain drops it, or its
 // validity runs out. Events carry their flow id, so a flow the user abandoned
 // can never move the sheet of the next one (TX-1, TX-3).
-import type { TxAction } from "./summary";
+import { TX_KINDS, type TxAction } from "./summary";
 
 export type FlowStep = "building" | "signing" | "submitting";
 
@@ -71,7 +71,8 @@ export type TxEvent =
   | { type: "close" }
   | { type: "status"; txHash: string; status: TrackStatus }
   | { type: "dismiss"; txHash: string }
-  | { type: "resume"; tracked: Tracked[] };
+  | { type: "resume"; tracked: Tracked[] }
+  | { type: "update"; action: TxAction };
 
 export const SLOW_MS = 90_000;
 
@@ -125,6 +126,8 @@ export function txReducer(state: TxState, e: TxEvent): TxState {
             : t,
         ),
       };
+    case "update":
+      return updateAction(state, e.action);
     case "resume":
       return {
         ...state,
@@ -215,18 +218,23 @@ export function nextStatus(
   return now - t.submittedAt > SLOW_MS ? "slow" : "confirming";
 }
 
-/** The position a transaction acts on. */
+/** The position a transaction acts on (a Create's is known only once built). */
 export function positionNameOf(action: TxAction): string | null {
   switch (action.kind) {
-    case "createOffer":
+    case "create":
       return null;
-    case "acceptOffer":
-    case "cancelOffer":
-      return action.offer.name;
-    case "repay":
-    case "claimDefault":
-      return action.loan.name;
+    case "take":
+      return action.offer.id;
+    default:
+      return action.position.id;
   }
+}
+
+/** Replace the action under review (the DRep picker edits a Take before signing). */
+export function updateAction(state: TxState, action: TxAction): TxState {
+  const s = state.sheet;
+  if (s.kind !== "review" || s.action.kind !== action.kind) return state;
+  return { ...state, sheet: { ...s, action } };
 }
 
 const STORAGE_KEY = "yieldloan.tracked";
@@ -236,13 +244,7 @@ export function serializeTracked(list: Tracked[]): string {
   return JSON.stringify(list.filter((t) => isLive(t.status)));
 }
 
-const KINDS = new Set([
-  "acceptOffer",
-  "createOffer",
-  "cancelOffer",
-  "repay",
-  "claimDefault",
-]);
+const KINDS = new Set<string>(TX_KINDS);
 const STATUSES = new Set(["confirming", "slow", "unknown", "done", "dropped"]);
 
 /** Reads what `serializeTracked` wrote; anything malformed is skipped. */
