@@ -1,7 +1,7 @@
 // Accessibility: axe-core on every screen and state, in jsdom (spec 7; QUALITY.md).
 // jsdom cannot compute colours, so colour contrast is checked in a real browser
 // by the screenshot run (e2e/screens.spec.ts); everything else is checked here.
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it } from "vitest";
@@ -50,17 +50,30 @@ describe("axe: no violations", () => {
 
   it("Borrow, with a wallet", async () => {
     renderApp("/", { wallet: richWallet(4120) });
-    await screen.findByRole("region", { name: "Best for you" });
+    await screen.findByTestId("max-borrow");
+    expect(await violations()).toEqual([]);
+  });
+
+  it("Borrow, the ADA price sheet", async () => {
+    renderApp("/");
+    await screen.findByRole("table");
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: /^ADA price .*Open price history$/,
+      }),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "ADA price" });
+    await within(sheet).findByRole("radiogroup", { name: "Range" });
     expect(await violations()).toEqual([]);
   });
 
   it("Borrow, the review sheet", async () => {
     renderApp("/", { wallet: richWallet(4120) });
-    const best = await screen.findByRole("region", { name: "Best for you" });
-    await waitFor(() => {
-      expect(within(best).getByRole("button")).toHaveTextContent(/^Borrow/);
-    });
-    await userEvent.click(within(best).getByRole("button"));
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Review: borrow 500 tUSDC for 90 days",
+      }),
+    );
     const sheet = await screen.findByRole("dialog");
     expect(
       (await within(sheet).findAllByText(/^You lock/)).length,
@@ -70,15 +83,28 @@ describe("axe: no violations", () => {
 
   it("Lend, with Keep lending and Advanced open", async () => {
     renderApp("/lend", { wallet: richWallet(100, 2000) });
-    await settle(/A borrower would lock about/);
+    await settle(/^~[\d,]+ ADA$/);
     await userEvent.click(screen.getByRole("radio", { name: "Keep lending" }));
-    await userEvent.click(screen.getByText("Advanced"));
+    await userEvent.click(screen.getByText("Advanced · payouts"));
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Rewards go to" }),
+      "A fixed address",
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Send rewards to" }),
+      "addr1nope",
+    );
+    // An info tip open: the popover is part of the page axe checks.
+    await userEvent.click(
+      screen.getByRole("button", { name: "About the yield" }),
+    );
+    expect(screen.getByRole("tooltip")).toBeVisible();
     expect(await violations()).toEqual([]);
   });
 
   it("Portfolio", async () => {
     renderApp("/portfolio", { wallet: richWallet(4120) });
-    await screen.findByRole("region", { name: "Needs action" });
+    await screen.findByRole("region", { name: /^Needs you/ });
     expect(await violations()).toEqual([]);
   });
 

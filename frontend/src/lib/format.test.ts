@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatSpan,
   formatWhen,
   poolLabel,
   formatAda,
@@ -110,10 +111,36 @@ describe("dates and countdowns (UX_SPEC.md: dates, not durations)", () => {
 });
 
 describe("v1 helpers", () => {
+  const d = (s: string) => Date.parse(s);
   const t = Date.parse("2026-12-11T14:32:05Z");
-  it("formatWhen: a date on real networks, the time on a 1-minute-day devnet", () => {
+  it("formatWhen: a date on real networks, the time without seconds on a 1-minute-day devnet", () => {
     expect(formatWhen(t, 86_400_000)).toBe(formatDate(t));
-    expect(formatWhen(t, 60_000)).toBe("11 Dec, 14:32:05 UTC");
+    expect(formatWhen(t, 60_000)).toBe("11 Dec, 14:32 UTC");
+    expect(formatWhen(t, 60_000)).not.toMatch(/:\d\d:\d\d/);
+  });
+  it("formatSpan: one value per window; the devnet's shown window sits inside the real one", () => {
+    const from = Date.parse("2026-12-12T21:41:30Z");
+    const to = Date.parse("2026-12-12T21:44:50Z");
+    expect(formatSpan(from, to, 60_000)).toBe("12 Dec, 21:42–21:44 UTC");
+    // Across midnight: both ends with their day.
+    expect(
+      formatSpan(
+        Date.parse("2026-12-12T23:59:00Z"),
+        Date.parse("2026-12-13T00:02:00Z"),
+        60_000,
+      ),
+    ).toBe("12 Dec, 23:59 UTC – 13 Dec, 00:02 UTC");
+    // A window under a minute never shows its end before its start.
+    expect(
+      formatSpan(
+        Date.parse("2026-12-12T21:42:10Z"),
+        Date.parse("2026-12-12T21:42:50Z"),
+        60_000,
+      ),
+    ).toBe("12 Dec, 21:42–21:42 UTC");
+    expect(
+      formatSpan(d("2027-03-03T00:00:00Z"), d("2027-03-10T00:00:00Z")),
+    ).toBe("3–10 Mar 2027");
   });
   it("poolLabel: ticker and a short id, or just the id", () => {
     const pools = [{ id: "pool1abcdefghijklmnop", hex: "aa", ticker: "LEAF" }];

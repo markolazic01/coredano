@@ -116,4 +116,57 @@ EXIT 0
 
 - **Fix round (12 Dec, integration):** owner UI decisions applied (no pool picker, no voting, three compact end-of-term choices with one hint line, no Earn). The app's Take passes `drep: null`. Uses the additive backend route `GET /api/chain/tx-status/:hash` (QA-5). The builder adapter keeps `changePool` / `changeVote` / `drep` so the SDK surface is unchanged.
 
+## Redesign foundation (12 Dec, approved redesign)
+
+Done on `v1/integration`: tokens (light + dark, AA pairs tested), Inter Tight, `design.css` (shell + shared components), the app shell (inlined brand logo, sliding nav pill, pages slide in from their side, phone bottom tab bar), shared components in `src/components/` (Card, LabelValue(s), InfoTooltip, Button by importance, SegmentedControl, Status/Filter chips, RiskMeter, AmountInput, Sheet, CountUp, Ribbon, ConfirmMoment, Sparkline, PriceChart), the ADA history asset `public/data/ada-daily.json` with `deps.adaHistory` / `useAdaHistory`. Screens are not restyled yet. Frame map and per-agent file ownership: `docs/v1/design/README.md`.
+
+`just check` (frontend), tail: prettier, eslint, tsc clean; vitest 39 files, 697 tests; coverage lines 99.09%; npm audit 0; bundle-check "preprod bundle has no demo wallets".
+
+Interface requests: none (no API, SDK or backend change). The ADA history is a static frontend asset, context only; the current price stays the protocol price from the API.
+
+## Redesign B: Lend (13 Dec, branch `v1/ui-lend`)
+
+Done: Lend and its amount error state to the approved frames. Editor card: `AmountInput` (separators, at most 6 decimals, min from `settings.minPrincipal`, max = wallet balance with the Max chip, one-line error with shake, hint "Wallet 2,000 tUSDC · min 1"), `SegmentedControl` for term, collateral and the end of the term (one hint line), "Advanced · payouts" as two choices (whoever holds the lender token, or a fixed address with its input; the old typed-address check is unchanged). Summary card (`Card raised`, region "Your offer"): drawn ribbon, "You earn ~6.3% /yr" easing to new values (220ms, off under reduced motion), `LabelValues` (Risk with `RiskMeter`, Borrower locks, Term, Your share, each with an (i)), one helper line (what the collateral covers, or paused / loading), one primary button whose disabled label is the reason (`postBlockedLabel` in `lib/lendForm.ts`: "Not enough tUSDC", "Enter at least 1 tUSDC", "Pick a date", "Pick a later date", "Check the payout address", "New loans are paused"). Your offers: porcelain rows with a status chip. Data paths, the Create call and its terms are unchanged. CSS in `src/screens/Lend.css`; Lend-only legacy rules removed from the `/* Lend */` section of `styles.css`.
+
+Tests: `Lend.test.tsx` 18 (was 14), `lendForm.test.ts` +3 (`postBlockedLabel`), a11y Lend case now opens a fixed payout address with an error. E2E selectors changed: `demo/e2e/ui.ts` (`fillLend` picks "A fixed address" before typing, `postButton`, `ERRORS.notEnough` / `belowMin` are the amount field's lines), `demo/e2e/uc1-offer.spec.ts` (refusals read the button's reason and the field's alert), `frontend/e2e/screens.spec.ts` (Advanced · payouts, new "lend, amount error" shot).
+
+`just check` (frontend), tail: prettier, eslint, tsc clean; vitest 39 files, 704 tests; coverage lines 99.1%; npm audit 0; "preprod bundle has no demo wallets". `demo` check green.
+
+Deviations: the summary ribbon draws in but has no light loop (the frame has one; the approved rule keeps the loop for where rewards accrue). Risk and Borrower locks keep their (i) (the back-test numbers and the price behind the lock; e2e reads them). The posted state stays in the shared review sheet (TxSheet), not in the summary card as in the frame. The button says "Post offer" (no amount), as in the frame.
+
+Interface requests (foundation, not edited):
+1. `CountUp` times its frames from `performance.now()` but steps on the frame timestamp; where the two clocks differ (jsdom) the progress leaves 0..1 and the value overshoots wildly. Clamp the progress and take `t0` from the first frame (done locally in Lend's `useTween`).
+2. `CountUp` renders the value twice (aria-hidden + sr-only), so `textContent`-based checks of a row see it twice; Lend uses a local tween for that reason.
+3. Disabled `yl-btn--primary` is grey; the frame shows a pale ultramarine fill. Keep if intentional.
+4. Dead legacy rules outside the Lend section (`.big-yield`, `.end-choice .custom-term`, `.advanced[open]`, `.offer-line-facts`, mobile `.lend-grid` / `.form-card` / `.readout`) can go in the final cleanup.
+
+## Redesign C: Portfolio and Position (13 Dec)
+
+Done (branch `v1/ui-portfolio`): Portfolio (totals, "Needs you" strip with one solid action
+per row, Lending / Borrowing with counts hidden when one side only, status chips All / Active /
+Offers / Ended with counts, sort Most urgent / Newest / Largest, porcelain cards with the role
+token, one figure, two rows, the flowing ribbon only on accruing lender loans) and Position in
+every state (head with role token, chip, title, next date; lender rewards card with the ribbon;
+borrower repay card with the solid Repay; four-step timeline with today; collateral gauge;
+details; actions card with disabled reasons; terms and history). Transfer and Change payouts open
+in a sheet (frame Transfer); the forms keep their names, so `demo/e2e/ui.ts` still finds them
+inside the side's region. Pure logic in `lib/portfolio.ts` (`faceOf`, `groupOf`, `needsYou`,
+`sortCards`, `totalsOf`) and `lib/position.ts` (`chipOf`, `refOf`, `stepsOf`), all tested.
+Legacy Portfolio / position rules removed from `styles.css` (only these screens used them).
+
+Deviations: the status headline stays under the title (it is the page's live status); the
+collateral gauge and "Terms and history" stay (spec 7 data paths, not in the frames); notices
+the chip already says are not repeated. The region "Your lender side" / "Your borrower side" now
+wraps the side's whole page body (hero card, timeline, details, actions), because the frames put
+the side's buttons in two cards (Withdraw / Repay in the hero, the rest in the aside).
+
+Interface requests:
+- To A (TxSheet): the repay / claim / close / notice sheets are rendered by `TxSheet`; C did
+  not edit it. Copy C would like there, if A agrees: Claim's sign button in ink (the frame's
+  "Claim the ADA solid ink"), Repay's in primary.
+- Shared: `RoleToken` (`screens/Portfolio.tsx`, CSS `.yl-tok` in `Portfolio.css`) is used by
+  Portfolio and Position; worth moving to `components/` with the foundation.
+
+`just check` (frontend): green; vitest 717 passed; coverage statements 98.42%, branches 92.64%.
+
 - **Test funds (13 Dec, `v1/faucet`):** `useFaucet` (`src/app/useFaucet.ts`, logic in `src/lib/faucet.ts`) and `FaucetChip` / `FaucetSheet` / `FaucetMenuItem` / `FaucetNudge` (`src/components/Faucet.tsx`, `faucet-*` classes, tokens only) replace the stage 1 `FaucetButton`. Header chip (wallet menu on phones); nudges on Lend (over balance) and Borrow (no affordable offer). `just check` green: 552 tests.

@@ -16,9 +16,16 @@ import {
   type Tracked,
 } from "../lib/tx/machine";
 import { describeTx, type TxAction, type TxSummary } from "../lib/tx/summary";
+import { termWords } from "../lib/terms";
+import { Button } from "./Button";
+import { ConfirmMoment } from "./ConfirmMoment";
 import { ErrorMessage } from "./ErrorMessage";
+import { InfoTooltip } from "./InfoTooltip";
+import { LabelValues } from "./LabelValue";
+import { RiskMeter } from "./RiskMeter";
 import { Sheet } from "./Sheet";
 import { Skeleton } from "./ui";
+import "./TxSheet.css";
 
 export function explorerUrl(network: Network, txHash: string): string | null {
   return network === "devnet"
@@ -102,23 +109,18 @@ function SheetBody({
       return (
         <>
           <Stepper step={sheet.step} summary={summary} />
-          <p className="well muted">
-            If you decline in your wallet, nothing is sent.
+          <p className="muted small">
+            Decline in your wallet and nothing is sent.
           </p>
-          <button type="button" className="btn btn-quiet" onClick={close}>
-            Stop waiting
-          </button>
+          <Button onClick={close}>Stop waiting</Button>
         </>
       );
     case "declined":
       return (
-        <Ending
-          tone="neutral"
-          text="You declined in your wallet. Nothing was sent."
-        >
-          <button type="button" className="btn btn-primary" onClick={sign}>
+        <Ending tone="neutral" text="Declined. Nothing was sent.">
+          <Button importance="primary" wide onClick={sign}>
             Try again
-          </button>
+          </Button>
         </Ending>
       );
     case "taken":
@@ -127,24 +129,24 @@ function SheetBody({
           tone="warn"
           text={
             sheet.action.kind === "take"
-              ? "This offer was taken by someone else. Refresh and pick another."
+              ? "Someone else took this offer."
               : sheet.action.kind === "create"
-                ? "Your wallet's coins changed meanwhile. Try again."
-                : "This position changed in another tab or wallet. Refresh to see it now."
+                ? "Your wallet changed. Try again."
+                : "This position changed. Refresh."
           }
         >
-          <button type="button" className="btn btn-primary" onClick={close}>
+          <Button importance="primary" wide onClick={close}>
             {sheet.action.kind === "take" ? "Back to offers" : "Close"}
-          </button>
+          </Button>
         </Ending>
       );
     case "error":
       return (
         <>
           <ErrorMessage error={sheet.error} />
-          <button type="button" className="btn btn-primary" onClick={sign}>
+          <Button importance="primary" wide onClick={sign}>
             Try again
-          </button>
+          </Button>
         </>
       );
     case "tracking": {
@@ -251,12 +253,12 @@ function Ending({
   return (
     <div className="ending">
       <p
-        className={`well${tone === "warn" ? " well--warn" : ""}`}
+        className={`txs-line${tone === "warn" ? " txs-line--warn" : ""}`}
         role="status"
       >
         {text}
       </p>
-      <div className="row-actions">{children}</div>
+      <div className="txs-actions">{children}</div>
     </div>
   );
 }
@@ -281,13 +283,10 @@ function Tracking({
       return (
         <>
           <Stepper step="confirming" summary={summary} txHash={t.txHash} />
-          <Ending
-            tone="neutral"
-            text="Taking longer than usual. Safe to close. We'll let you know."
-          >
-            <button type="button" className="btn btn-secondary" onClick={close}>
+          <Ending tone="neutral" text="Slower than usual. Safe to close.">
+            <Button wide onClick={close}>
               Close
-            </button>
+            </Button>
           </Ending>
         </>
       );
@@ -297,23 +296,20 @@ function Tracking({
           <Stepper step="confirming" summary={summary} txHash={t.txHash} />
           <Ending
             tone="warn"
-            text="We couldn't confirm it was sent. We're checking the chain; signing again stays off until we know."
+            text="Not confirmed yet. Signing again is off until the chain answers."
           >
-            <button type="button" className="btn btn-secondary" onClick={close}>
+            <Button wide onClick={close}>
               Close
-            </button>
+            </Button>
           </Ending>
         </>
       );
     case "dropped":
       return (
-        <Ending
-          tone="warn"
-          text="It didn't go through. Nothing changed. You can try again."
-        >
-          <button type="button" className="btn btn-primary" onClick={retry}>
+        <Ending tone="warn" text="Didn't go through. Nothing changed.">
+          <Button importance="primary" wide onClick={retry}>
             Try again
-          </button>
+          </Button>
         </Ending>
       );
     case "done":
@@ -335,26 +331,29 @@ function Done({
   const { now } = useDeps();
   const w = summary.repayWindow;
   return (
-    <div className="done" role="status">
-      <div className="done-check ring" aria-hidden="true">
-        ✓
-      </div>
-      <h3 className="display">{t.doneText}</h3>
-      {summary.doneSub && <p className="muted">{summary.doneSub}</p>}
-      <TxHashLine txHash={t.txHash} />
-      <div className="row-actions">
+    <ConfirmMoment
+      title={t.doneText}
+      detail={<TxHashLine txHash={t.txHash} />}
+      testId="tx-done"
+    >
+      <LabelValues
+        rows={t.doneRows ?? summary.doneRows}
+        label="Result"
+        closed
+      />
+      <div className="txs-actions">
         {(action.kind === "take" || action.kind === "create") && t.name ? (
           <Link
-            className="btn btn-primary"
+            className="yl-btn yl-btn--primary yl-btn--wide"
             to={`/positions/${t.name}`}
             onClick={close}
           >
             {action.kind === "take" ? "See loan" : "See offer"}
           </Link>
         ) : (
-          <button type="button" className="btn btn-primary" onClick={close}>
+          <Button importance="primary" wide onClick={close}>
             Close
-          </button>
+          </Button>
         )}
         {w && (
           <CalendarButton
@@ -366,7 +365,7 @@ function Done({
           />
         )}
       </div>
-    </div>
+    </ConfirmMoment>
   );
 }
 
@@ -378,9 +377,7 @@ export function CalendarButton(props: {
   now: number;
 }) {
   return (
-    <button
-      type="button"
-      className="btn btn-secondary"
+    <Button
       onClick={() => {
         const ics = repayIcs({
           ...props,
@@ -397,7 +394,7 @@ export function CalendarButton(props: {
       }}
     >
       Add to calendar
-    </button>
+    </Button>
   );
 }
 
@@ -425,10 +422,10 @@ function Review({
     !book.data.offers.some((o) => o.id === offerId);
   if (gone) {
     return (
-      <Ending tone="warn" text="This offer was taken by someone else. Refresh.">
-        <button type="button" className="btn btn-primary" onClick={close}>
+      <Ending tone="warn" text="Someone else took this offer.">
+        <Button importance="primary" wide onClick={close}>
           Back to offers
-        </button>
+        </Button>
       </Ending>
     );
   }
@@ -447,66 +444,64 @@ function Review({
   const blocked = !wallet
     ? null
     : issue === "wrong-network"
-      ? "Your wallet is on another network. Switch it, then try again."
+      ? "Wallet on another network. Switch it."
       : issue === "locked"
         ? "Unlock your wallet to continue."
         : issue === "account-changed"
-          ? "Your wallet switched account. Reconnect to use it."
+          ? "Wallet switched account. Reconnect."
           : busy
-            ? "A transaction for this is still confirming."
+            ? "Still confirming a transaction."
             : stale
-              ? "The price is being updated. Try again in a minute."
+              ? "Price updating. Try again in a minute."
               : null;
   return (
     <div className="review">
       {action.kind === "take" && (
-        <BeforeAfter
-          offer={fresh ?? action.offer}
-          config={config}
-          funds={funds}
-        />
-      )}
-      <ul className="sentences">
-        {summary.sentences.map((s) => (
-          <li key={s}>{s}</li>
-        ))}
-      </ul>
-      <details className="details">
-        <summary>Details</summary>
-        <dl className="rows">
-          {summary.lines.map((l) => (
-            <div key={l.label}>
-              <dt>{l.label}</dt>
-              <dd>{l.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
-      {summary.warning && <p className="well well--warn">{summary.warning}</p>}
-      {blocked && <p className="well well--warn">{blocked}</p>}
-      {wallet ? (
-        <button
-          type="button"
-          className="btn btn-primary btn-lg"
-          disabled={blocked !== null}
-          onClick={sign}
-        >
-          {summary.title}
-        </button>
-      ) : (
         <>
-          <p className="muted">
-            Connect a wallet to continue. Nothing is signed until you confirm.
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary btn-lg"
-            onClick={open}
-          >
-            Connect wallet
-          </button>
+          <TakeHero offer={fresh ?? action.offer} config={config} />
+          <BeforeAfter
+            offer={fresh ?? action.offer}
+            config={config}
+            funds={funds}
+          />
         </>
       )}
+      <LabelValues rows={summary.rows} label="Summary" closed />
+      {summary.lines.length > 0 && (
+        <details className="details">
+          <summary>Details</summary>
+          <LabelValues rows={summary.lines} />
+        </details>
+      )}
+      {summary.warning && (
+        <p className="txs-line txs-line--warn">
+          <WarnIcon />
+          <span>{summary.warning}</span>
+          {summary.warningTip && (
+            <InfoTooltip label="this warning" align="end">
+              {summary.warningTip}
+            </InfoTooltip>
+          )}
+        </p>
+      )}
+      {blocked && <p className="txs-line txs-line--warn">{blocked}</p>}
+      <div className="txs-foot">
+        {wallet ? (
+          <Button
+            importance="primary"
+            wide
+            disabled={blocked !== null}
+            onClick={sign}
+          >
+            {summary.title}
+          </Button>
+        ) : (
+          <Button importance="primary" wide onClick={open}>
+            Connect wallet
+          </Button>
+        )}
+        <p className="muted small txs-hint">You sign in your wallet.</p>
+      </div>
     </div>
   );
 }
@@ -525,22 +520,71 @@ function BeforeAfter({
   const ada = funds.data.spendableLovelace;
   const after = ada - offer.quote.collateralLovelace;
   return (
-    <div className="before-after">
-      <div className="well">
-        <div className="muted small">ADA in wallet</div>
-        <div className="display num">
-          {formatWhole(ada, 6)} <span className="muted">→</span>{" "}
+    <div className="txs-tiles">
+      <div className="txs-tile">
+        <span className="txs-tile-label">ADA in wallet</span>
+        <span className="num txs-tile-value">
+          {formatWhole(ada, 6)} <span className="txs-arrow">→</span>{" "}
           {formatWhole(after < 0n ? 0n : after, 6)}
-        </div>
+        </span>
       </div>
-      <div className="well">
-        <div className="muted small">{config.principal.ticker} in wallet</div>
-        <div className="display num">
+      <div className="txs-tile">
+        <span className="txs-tile-label">
+          {config.principal.ticker} in wallet
+        </span>
+        <span className="num txs-tile-value">
           {formatWhole(funds.data.principal, d)}{" "}
-          <span className="muted">→</span>{" "}
+          <span className="txs-arrow">→</span>{" "}
           {formatWhole(funds.data.principal + offer.terms.principalAmount, d)}
-        </div>
+        </span>
       </div>
     </div>
+  );
+}
+
+/** The take review's headline: what you get, for how long, and the risk (design "Review loan"). */
+function TakeHero({ offer, config }: { offer: OfferRow; config: AppConfig }) {
+  return (
+    <div className="txs-hero">
+      <p className="txs-hero-label">You get</p>
+      <p className="txs-hero-amount">
+        <span className="yl-fig">
+          {formatWhole(offer.terms.principalAmount, config.principal.decimals)}
+        </span>{" "}
+        <span className="yl-unit">{config.principal.ticker}</span>
+      </p>
+      <p className="txs-hero-meta">
+        <span className="muted">
+          for {termWords(offer.terms.termMs, config.dayMs)}
+        </span>
+        <RiskMeter risk={offer.risk} />
+      </p>
+    </div>
+  );
+}
+
+function WarnIcon() {
+  return (
+    <svg
+      className="txs-warn-icon"
+      width="18"
+      height="18"
+      viewBox="0 0 18 18"
+      aria-hidden="true"
+    >
+      <path
+        d="M9 2.2L16.4 15H1.6L9 2.2z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9 7.2v3.6M9 12.9v.1"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }

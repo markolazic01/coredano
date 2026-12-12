@@ -12,7 +12,9 @@ import {
   fillLend,
   nav,
   offerPanel,
+  postButton,
   ACTIONS,
+  tip,
 } from "./ui.js";
 
 const test = specTest("uc1");
@@ -45,16 +47,13 @@ test("UC1 SM-C01 SM-C02 SM-S01: Pay back offer goes live, in the book, with its 
   await fillLend(lender, { amount, termDays: 30, ratioPct: 300, end: "Pay back" });
   // Risk line from docs/v1/backtest/risk.json: 300% for 30 days is safe, covers a 66.7% fall.
   await expect(offerPanel(lender).getByText(/Safe/)).toBeVisible();
-  await expect(
-    lender
-      .getByRole("region", { name: "Your offer" })
-      .getByText(/covered unless ADA falls more than 66\.7%/),
-  ).toBeVisible();
-  await expect(
-    lender
-      .getByRole("region", { name: "Your offer" })
-      .getByText(/about [\d.]+% a year in ADA while lent/),
-  ).toBeVisible();
+  await expect(tip(offerPanel(lender), "Risk")).toHaveAccessibleDescription(
+    /covered unless ADA falls more than 66\.7%/i,
+  );
+  await expect(offerPanel(lender).getByTestId("yield")).toHaveText(/^~[\d.]+%\/yr/);
+  await expect(tip(offerPanel(lender), "the yield")).toHaveAccessibleDescription(
+    /^In ADA, only while lent\./,
+  );
   await offerPanel(lender).getByRole("button", { name: ACTIONS.post }).click();
   expect(await confirmSheet(lender, ACTIONS.post, DONE.post)).toMatch(DONE.post);
 
@@ -141,9 +140,12 @@ test("UC1 fails: more tUSDC than the wallet holds is refused before signing", as
     ratioPct: 300,
     end: "Pay back",
   });
-  // Refused before signing: Post stays disabled and the panel says why.
-  await expect(offerPanel(lender).getByRole("button", { name: ACTIONS.post })).toBeDisabled();
-  await expect(offerPanel(lender).getByText(ERRORS.notEnough)).toBeVisible();
+  // Refused before signing: the button is disabled and says why; the amount field says how much.
+  await expect(postButton(lender)).toBeDisabled();
+  await expect(postButton(lender)).toHaveText(/^Not enough tUSDC$/);
+  await expect(lender.getByRole("form", { name: "New offer" }).getByRole("alert")).toHaveText(
+    ERRORS.notEnough,
+  );
 });
 
 test("@full UC1 SM-C03 fails: an amount under the minimum principal is outside the allowed range", async ({
@@ -156,11 +158,11 @@ test("@full UC1 SM-C03 fails: an amount under the minimum principal is outside t
     end: "Pay back",
   });
   // Either the form refuses it, or the SDK does at signing: never a transaction.
-  const post = offerPanel(lender).getByRole("button", { name: ACTIONS.post });
+  const post = postButton(lender);
   if (await post.isEnabled()) {
     await post.click();
     await confirmSheetFails(lender, ACTIONS.post, ERRORS.badTerms);
   } else {
-    await expect(form.getByText(ERRORS.badTerms).first()).toBeVisible();
+    await expect(form.getByRole("alert")).toHaveText(ERRORS.belowMin);
   }
 });

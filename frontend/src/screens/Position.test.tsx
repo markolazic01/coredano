@@ -32,7 +32,13 @@ const head = () => screen.getByRole("region", { name: "Position" });
 const enabledButtons = (region: HTMLElement) =>
   within(region)
     .queryAllByRole("button")
-    .filter((b) => !b.hasAttribute("disabled") && b.closest(".action-grid"))
+    .filter(
+      (b) =>
+        !b.hasAttribute("disabled") &&
+        b.hasAttribute("data-action") &&
+        // "Anyone can" sits in the side's column but is not the side's own
+        b.closest('[aria-label="Anyone can"]') === null,
+    )
     .map((b) => b.textContent);
 const labelsOf = (key: FixtureKey, list: ActionState[]) =>
   enabledIds(list).map((id) =>
@@ -45,15 +51,15 @@ const labelsOf = (key: FixtureKey, list: ActionState[]) =>
 
 describe("every state renders, never blank (spec 7)", () => {
   it.each(FIXTURE_KEYS)(
-    "%s: the header has a status, a headline and a detail",
+    "%s: the header has a status and a short headline",
     async (key) => {
       renderApp(at(key), { wallet: richWallet(4120) });
       const h = await screen.findByRole("region", { name: "Position" });
       expect(within(h).getByRole("heading", { level: 1 })).toHaveTextContent(
-        /^(Offer|Loan) · [\d,]+ tUSDC$/,
+        /^[\d,]+ tUSDC (offer|loan|lent|borrowed)$/,
       );
       expect(within(h).getByRole("status").textContent.length).toBeGreaterThan(
-        10,
+        3,
       );
     },
   );
@@ -70,9 +76,9 @@ describe("the holder's buttons match the state machine (STATE_MACHINES 1.3)", ()
     if (key === "borrower-defaulted") {
       // An orphaned borrower token: no buttons, a plain note.
       expect(await panel("Your old borrower token")).toHaveTextContent(
-        "the token no longer does anything",
+        "Old borrower token: no longer does anything.",
       );
-      expect(head()).toHaveTextContent("Defaulted: the lender took the ADA.");
+      expect(head()).toHaveTextContent("The lender took the ADA");
       return;
     }
     const region = await panel(
@@ -95,12 +101,12 @@ describe("the holder's buttons match the state machine (STATE_MACHINES 1.3)", ()
 });
 
 describe("lender side (UC1, UC3, UC7, UC8)", () => {
-  it("shows rewards so far, withdrawable and the pool", async () => {
+  it("shows rewards so far and withdrawable; no pool copy (owner decision, 12 Dec)", async () => {
     renderApp(at("lender-running"), { wallet: richWallet(4120) });
     const r = await panel("Your lender side");
-    expect(r).toHaveTextContent("Rewards so far9.4 ADA");
-    expect(r).toHaveTextContent("Ready to withdraw9.4 ADA");
-    expect(r).toHaveTextContent(/Stake pool(LEAF|SEED) · pool1/);
+    expect(r).toHaveTextContent(/Rewards so far.*9\.4 ADA/);
+    expect(r).toHaveTextContent("Ready to withdraw 9.4 ADA");
+    expect(r).not.toHaveTextContent(/pool/i);
   });
 
   it("UC7: claim is disabled before the grace ends, with the date", async () => {
@@ -125,9 +131,8 @@ describe("lender side (UC1, UC3, UC7, UC8)", () => {
   it("UC8: close collects what waits at the position", async () => {
     renderApp(at("lender-proceeds"), { wallet: richWallet(4120) });
     expect(await panel("Your lender side")).toBeInTheDocument();
-    expect(head()).toHaveTextContent(
-      "Repaid. 500 tUSDC is waiting for you: close to collect.",
-    );
+    expect(head()).toHaveTextContent("Close to collect");
+    expect(head()).toHaveTextContent("Repaid");
     await userEvent.click(
       within(await panel("Your lender side")).getByRole("button", {
         name: "Close",
@@ -193,7 +198,7 @@ describe("lender side (UC1, UC3, UC7, UC8)", () => {
     });
     expect(
       await screen.findByRole("region", { name: "Renewal" }),
-    ).toHaveTextContent(/Give notice by .* to end it then/);
+    ).toHaveTextContent(/Notice by.*\d{4}/);
     const r = await panel("Your lender side");
     await userEvent.click(
       within(r).getByRole("button", { name: "Give notice" }),
@@ -215,10 +220,11 @@ describe("borrower side (UC2, UC4, UC6)", () => {
     expect(
       within(r).getByRole("button", { name: "Repay 620 tUSDC" }),
     ).toBeEnabled();
-    expect(head()).toHaveTextContent(/Due in \d+ d/);
-    expect(head()).toHaveTextContent(
-      "Repay 620 tUSDC to get your 3,000 ADA back.",
+    expect(head()).toHaveTextContent(/Due.*in \d+ days?$/);
+    expect(within(head()).getByRole("status")).toHaveTextContent(
+      "Repay 620 tUSDC",
     );
+    expect(r).toHaveTextContent(/You get back\s*3,000\s*ADA/);
     expect(
       screen.getByRole("img", {
         name: /^Opened .* repay from .* due .* the lender may claim from/,
@@ -234,7 +240,7 @@ describe("borrower side (UC2, UC4, UC6)", () => {
     expect(repay).toHaveAccessibleDescription(
       /Repayment opens on 3 May 2027\. There is no early repayment\./,
     );
-    expect(head()).toHaveTextContent(/Repayment opens in \d+ d/);
+    expect(head()).toHaveTextContent(/Repayment opens.*in \d+ days?$/);
   });
 
   it("after the grace: repayment closed, the lender may claim", async () => {
@@ -275,11 +281,19 @@ describe("UC9 transfer (Sell)", () => {
     const r = await panel("Your lender side");
     await userEvent.click(within(r).getByRole("button", { name: "Transfer" }));
     const form = within(r).getByRole("form", { name: "Transfer" });
-    expect(form).toHaveTextContent("Sending to a wrong address is permanent.");
-    expect(form).toHaveTextContent("custom payout address");
+    expect(
+      screen.getByRole("dialog", { name: "Transfer lender side" }),
+    ).toContainElement(form);
+    expect(form).toHaveTextContent("Sending it is permanent.");
     expect(form).toHaveTextContent(
-      "Selling on a marketplace is on the roadmap.",
+      "Custom payouts keep paying the old address.",
     );
+    expect(
+      within(form).getByRole("button", { name: "About selling" }),
+    ).toHaveAccessibleDescription(/marketplace in the app is on the roadmap/);
+    // what moves with the token
+    expect(form).toHaveTextContent("You send1 lender token");
+    expect(form).toHaveTextContent("Repayment of620 tUSDC");
     const to = within(form).getByPlaceholderText("addr_test1…");
     await userEvent.type(to, "nope");
     expect(
@@ -293,7 +307,9 @@ describe("UC9 transfer (Sell)", () => {
     const sheet = await screen.findByRole("dialog", {
       name: "Transfer the lender token",
     });
-    expect(sheet).toHaveTextContent(/custom payout address/);
+    expect(sheet).toHaveTextContent(
+      /Custom payouts.*Keeps paying the old address/,
+    );
     await userEvent.click(
       within(sheet).getByRole("button", { name: "Transfer the lender token" }),
     );
@@ -311,7 +327,7 @@ describe("UC9 transfer (Sell)", () => {
     await userEvent.click(within(r).getByRole("button", { name: "Transfer" }));
     expect(
       within(r).getByRole("form", { name: "Transfer" }),
-    ).not.toHaveTextContent("custom payout address");
+    ).not.toHaveTextContent(/custom payout/i);
   });
 });
 
@@ -326,7 +342,7 @@ describe("a passer-by", () => {
     const sheet = await screen.findByRole("dialog", {
       name: "Borrow 500 tUSDC",
     });
-    expect(sheet).toHaveTextContent(/You lock 2,419 ADA/);
+    expect(sheet).toHaveTextContent(/You lock2,419 ADA/);
   });
 
   it("without a fresh price the take is priced at signing", async () => {
@@ -341,7 +357,7 @@ describe("a passer-by", () => {
     const sheet = await screen.findByRole("dialog", {
       name: "Borrow 500 tUSDC",
     });
-    expect(sheet).toHaveTextContent(/You lock ADA ·/);
+    expect(sheet).toHaveTextContent(/You lockSet at signing/);
   });
 
   it("anyone may withdraw rewards when they go to a custom address", async () => {
@@ -358,7 +374,7 @@ describe("a passer-by", () => {
   it("an expired offer: nothing to do but read", async () => {
     renderApp(at("lender-expired"));
     await screen.findByRole("region", { name: "Position" });
-    expect(head()).toHaveTextContent("This offer expired.");
+    expect(head()).toHaveTextContent("Offer expired");
     expect(
       screen.queryByRole("region", { name: "What you can do" }),
     ).not.toBeInTheDocument();

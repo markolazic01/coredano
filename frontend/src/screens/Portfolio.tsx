@@ -1,17 +1,20 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { useTx } from "../app/tx";
 import { useApi } from "../app/useApi";
 import { useConfig } from "../app/useMarket";
 import { useNow } from "../app/useNow";
 import { useWallet } from "../app/wallet";
-import {
-  Countdown,
-  Load,
-  Notices,
-  Pill,
-  Skeleton,
-  pillTone,
-} from "../components/ui";
+import borrowerMark from "../assets/brand/borrower.svg";
+import lenderMark from "../assets/brand/lender.svg";
+import { Button } from "../components/Button";
+import { Card as Panel } from "../components/Card";
+import { Dot, FilterChip, StatusChip } from "../components/Chip";
+import { CountUp } from "../components/CountUp";
+import { InfoTooltip } from "../components/InfoTooltip";
+import { Ribbon } from "../components/Ribbon";
+import { SegmentedControl } from "../components/SegmentedControl";
+import { Load, Skeleton } from "../components/ui";
 import type { AppConfig } from "../lib/api/schemas";
 import {
   formatAda,
@@ -19,35 +22,68 @@ import {
   formatWhole,
   shortAddress,
 } from "../lib/format";
-import { ratioText } from "../lib/loan";
 import {
-  lenderRewards,
-  nextRepayment,
-  portfolioSections,
+  cardsOf,
+  faceOf,
+  FILTERS,
+  matches,
+  needLine,
+  needsYou,
+  sortCards,
+  SORTS,
+  totalsOf,
   type Card,
+  type Filter,
+  type PortfolioCtx,
+  type Sort,
 } from "../lib/portfolio";
-import { noticesOf } from "../lib/position";
-import { termChip } from "../lib/terms";
+import type { Side } from "../lib/position";
+import "./Portfolio.css";
 
 export default function Portfolio() {
   const { wallet, open } = useWallet();
   const config = useConfig();
   return (
-    <>
-      <h1 className="display h-page">Portfolio</h1>
+    <div className="pf">
       {!wallet ? (
-        <section className="card empty">
-          <p>Connect your wallet to see your loans and offers.</p>
-          <button type="button" className="btn btn-primary" onClick={open}>
-            Connect wallet
-          </button>
-        </section>
+        <>
+          <h1 className="pf-h1">Portfolio</h1>
+          <Panel className="pf-empty">
+            <p>Connect your wallet to see your loans and offers.</p>
+            <Button importance="primary" onClick={open}>
+              Connect wallet
+            </Button>
+          </Panel>
+        </>
       ) : (
-        <Load value={config} skeleton={<Skeleton lines={6} height={40} />}>
+        <Load
+          value={config}
+          skeleton={
+            <>
+              <h1 className="pf-h1">Portfolio</h1>
+              <Skeleton lines={6} height={40} />
+            </>
+          }
+        >
           {(c) => <PortfolioBody address={wallet.address} config={c} />}
         </Load>
       )}
-    </>
+    </div>
+  );
+}
+
+/** The role token (frame Portfolio): ultramarine for the lender side, porcelain for the borrower. */
+export function RoleToken({
+  side,
+  big = false,
+}: {
+  side: Side;
+  big?: boolean;
+}) {
+  return (
+    <span className={`yl-tok yl-tok--${side}${big ? " yl-tok--big" : ""}`}>
+      <img src={side === "lender" ? lenderMark : borrowerMark} alt="" />
+    </span>
   );
 }
 
@@ -63,90 +99,109 @@ function PortfolioBody({
     pollMs: 20_000,
   });
   const { decimals, ticker } = config.principal;
+  const ctx: PortfolioCtx = { now, dayMs: config.dayMs, ticker, decimals };
   return (
     <Load
       value={data}
       skeleton={
-        <Skeleton lines={6} height={40} label="Loading your positions" />
+        <>
+          <h1 className="pf-h1">Portfolio</h1>
+          <Skeleton lines={6} height={40} label="Loading your positions" />
+        </>
       }
     >
       {({ items, syncing }) => {
         if (items.length === 0) {
           return (
-            <section className="card empty">
-              <p>No positions yet. Borrow against your ADA, or lend tUSDC.</p>
-              <div className="row-actions">
-                <Link className="btn btn-primary" to="/">
-                  Browse offers
-                </Link>
-                <Link className="btn btn-secondary" to="/lend">
-                  Post an offer
-                </Link>
-              </div>
-            </section>
+            <>
+              <h1 className="pf-h1">Portfolio</h1>
+              <Panel className="pf-empty">
+                <p>No positions yet.</p>
+                <div className="pf-row">
+                  <Link className="yl-btn yl-btn--primary" to="/">
+                    Browse offers
+                  </Link>
+                  <Link className="yl-btn yl-btn--quiet" to="/lend">
+                    Post an offer
+                  </Link>
+                </div>
+              </Panel>
+            </>
           );
         }
-        const s = portfolioSections(items, {
-          now,
-          dayMs: config.dayMs,
-          ticker,
-          decimals,
-        });
-        const next = nextRepayment(items, now);
-        const lent = items.filter((i) => i.side === "lender").length;
-        const borrowed = items.length - lent;
-        const rewards = lenderRewards(items);
+        const cards = cardsOf(items, ctx);
+        const t = totalsOf(items, now);
         return (
           <>
-            <p className="lede page-sub num">
-              {lent} lender token{lent === 1 ? "" : "s"} · {borrowed} borrower
-              token
-              {borrowed === 1 ? "" : "s"}
-              {rewards > 0n && ` · ${formatAda(rewards, 1)} rewards so far`}
-              {next !== null &&
-                ` · next repayment opens ${formatWhen(next, config.dayMs)}`}
-            </p>
+            <div className="pf-top">
+              <h1 className="pf-h1">Portfolio</h1>
+              <dl className="pf-totals" aria-label="Totals">
+                <div>
+                  <dt>Lent</dt>
+                  <dd>
+                    <span className="pf-stat num">
+                      {formatWhole(t.lent, decimals)}
+                    </span>{" "}
+                    <span className="pf-stat-unit">{ticker}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Borrowed</dt>
+                  <dd>
+                    <span className="pf-stat num">
+                      {formatWhole(t.borrowed, decimals)}
+                    </span>{" "}
+                    <span className="pf-stat-unit">{ticker}</span>
+                  </dd>
+                </div>
+                {t.rewards > 0n && (
+                  <div>
+                    <dt>
+                      Rewards so far
+                      <InfoTooltip label="rewards">
+                        Realised ADA staking rewards across your lender
+                        positions. Not an estimate.
+                      </InfoTooltip>
+                    </dt>
+                    <dd>
+                      <CountUp
+                        className="pf-stat num"
+                        value={t.rewards}
+                        from={0n}
+                        duration={900}
+                        format={(n) => formatAda(n).replace(/ ADA$/, "")}
+                      />{" "}
+                      <span className="pf-stat-unit">ADA</span>
+                    </dd>
+                  </div>
+                )}
+                {t.next !== null && (
+                  <div>
+                    <dt>
+                      Next repayment
+                      <InfoTooltip label="next repayment" align="end">
+                        When the next repay window of your loans opens.
+                      </InfoTooltip>
+                    </dt>
+                    <dd>
+                      <span className="pf-stat pf-stat--date num">
+                        {formatWhen(t.next, config.dayMs)}
+                      </span>
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </div>
             {syncing && (
-              <p className="muted small" role="status">
-                Catching up with the chain; a recent change may take a minute to
-                show.
+              <p className="pf-sync" role="status">
+                Catching up with the chain.
+                <InfoTooltip label="syncing">
+                  A recent change may take a minute to show.
+                </InfoTooltip>
               </p>
             )}
-            <Section
-              title="Needs action"
-              cards={s.needsAction}
-              config={config}
-              now={now}
-              grid
-            />
-            <Section
-              title="Borrowing"
-              cards={s.borrowing}
-              config={config}
-              now={now}
-              grid
-            />
-            <Section
-              title="Lending"
-              cards={s.lending}
-              config={config}
-              now={now}
-              grid
-            />
-            <Section
-              title="Offers waiting for a borrower"
-              cards={s.waiting}
-              config={config}
-              now={now}
-              grid
-            />
-            <Section
-              title="Settled"
-              cards={s.done}
-              config={config}
-              now={now}
-              grid
-            />
+            <NeedsYou cards={needsYou(cards)} ctx={ctx} />
+            <Positions cards={cards} ctx={ctx} />
           </>
         );
       }}
@@ -154,116 +209,224 @@ function PortfolioBody({
   );
 }
 
-function Section({
-  title,
-  cards,
-  config,
-  now,
-  grid = false,
-}: {
-  title: string;
-  cards: Card[];
-  config: AppConfig;
-  now: number;
-  grid?: boolean;
-}) {
+/** Needs you: one row per token to act on, its one solid action (Repay; Claim the ADA in ink). */
+function NeedsYou({ cards, ctx }: { cards: Card[]; ctx: PortfolioCtx }) {
+  const { pending } = useTx();
   if (cards.length === 0) return null;
   return (
-    <section className="stack" aria-label={title}>
-      <h2 className="display">{title}</h2>
-      <div className={grid ? "card-grid" : "stack"}>
-        {cards.map((c) => (
-          <PositionCard key={c.item.unit} card={c} config={config} now={now} />
-        ))}
+    <section className="pf-need" aria-labelledby="pf-need-h">
+      <h2 id="pf-need-h" className="pf-h2">
+        <Dot />
+        Needs you <span className="pf-count num">{cards.length}</span>
+      </h2>
+      <div className="pf-need-grid">
+        {cards.map((c) => {
+          const v = c.item.position;
+          const claim = c.item.side === "lender" && c.phase === "claimable";
+          const repay = c.item.side === "borrower";
+          const busy = pending.has(v.id);
+          return (
+            <Panel
+              as="article"
+              key={c.item.unit}
+              className="pf-need-row"
+              aria-label={`${c.item.side} token, ${c.status.headline}`}
+              data-position-id={v.id}
+            >
+              <RoleToken side={c.item.side} />
+              <div className="pf-need-text">
+                <p className="pf-need-head num">{c.status.headline}</p>
+                <p className="pf-need-sub num">{needLine(c, ctx)}</p>
+              </div>
+              {busy ? (
+                <span className="pf-pending">Pending</span>
+              ) : (
+                <Link
+                  className={`yl-btn yl-btn--sm ${claim ? "yl-btn--ink" : repay ? "yl-btn--primary" : "yl-btn--primary"}`}
+                  to={`/positions/${v.id}`}
+                >
+                  {claim ? "Claim the ADA" : repay ? "Repay" : "Close"}
+                  <span className="sr-only">
+                    : {c.status.headline}, {c.item.side} side
+                  </span>
+                </Link>
+              )}
+            </Panel>
+          );
+        })}
       </div>
     </section>
   );
 }
 
-/** One token held: its side, state, next date and rewards (spec 7, Portfolio). */
-export function PositionCard({
-  card,
-  config,
-  now,
-}: {
-  card: Card;
-  config: AppConfig;
-  now: number;
-}) {
-  const { item, status } = card;
+function Positions({ cards, ctx }: { cards: Card[]; ctx: PortfolioCtx }) {
+  const lending = cards.filter((c) => c.item.side === "lender");
+  const borrowing = cards.filter((c) => c.item.side === "borrower");
+  const both = lending.length > 0 && borrowing.length > 0;
+  const [picked, setPicked] = useState<Side>(
+    lending.length > 0 ? "lender" : "borrower",
+  );
+  const side: Side = both ? picked : lending.length > 0 ? "lender" : "borrower";
+  const [filter, setFilter] = useState<Filter>("all");
+  const [sort, setSort] = useState<Sort>("urgent");
+  const mine = side === "lender" ? lending : borrowing;
+  const shown = sortCards(
+    mine.filter((c) => matches(c, filter)),
+    sort,
+  );
+  return (
+    <section className="pf-list" aria-labelledby="pf-list-h">
+      <h2 id="pf-list-h" className="sr-only">
+        Positions
+      </h2>
+      <div className="pf-tools">
+        {both && (
+          <SegmentedControl<Side>
+            label="Side"
+            className="pf-side"
+            value={side}
+            onChange={(s) => {
+              setPicked(s);
+              setFilter("all");
+            }}
+            options={[
+              { value: "lender", label: "Lending", count: lending.length },
+              {
+                value: "borrower",
+                label: "Borrowing",
+                count: borrowing.length,
+              },
+            ]}
+          />
+        )}
+        <div className="pf-filters" role="group" aria-label="Status">
+          {FILTERS.map((f) => (
+            <FilterChip
+              key={f.value}
+              pressed={filter === f.value}
+              count={mine.filter((c) => matches(c, f.value)).length}
+              onClick={() => {
+                setFilter(f.value);
+              }}
+            >
+              {f.label}
+            </FilterChip>
+          ))}
+        </div>
+        <label className="pf-sort">
+          Sort
+          <select
+            className="yl-select"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value as Sort);
+            }}
+          >
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div
+        key={`${side}-${filter}-${sort}`}
+        className="pf-grid yl-rise"
+        aria-label={side === "lender" ? "Lending" : "Borrowing"}
+        role="list"
+      >
+        {shown.map((c) => (
+          <div role="listitem" key={c.item.unit} className="pf-cell">
+            <PositionCard card={c} ctx={ctx} />
+          </div>
+        ))}
+      </div>
+      {shown.length === 0 && <p className="pf-none">Nothing here yet.</p>}
+    </section>
+  );
+}
+
+/** One token held (frame Portfolio): side, reference, chip, one big figure, two rows. */
+export function PositionCard({ card, ctx }: { card: Card; ctx: PortfolioCtx }) {
+  const { item } = card;
   const v = item.position;
   const pending = useTx().pending.has(v.id);
-  const { decimals, ticker } = config.principal;
+  const f = faceOf(card, ctx);
   const custom =
     item.side === "lender" &&
     (v.terms.rewardsTo !== null || v.terms.proceedsTo !== null);
-  const tone = status.tone;
-  const cls =
-    tone === "danger" && status.urgent
-      ? " loan-card--danger"
-      : status.urgent
-        ? " loan-card--action ring"
-        : "";
   return (
-    <article
-      className={`card loan-card${cls}${pending ? " shimmer" : ""}`}
-      aria-label={`${item.side} token, ${status.pill}`}
+    <Panel
+      as="article"
+      lift
+      className={`pf-card${pending ? " shimmer" : ""}`}
+      aria-label={`${item.side} token, ${pending ? "Pending" : f.chip.word}`}
       data-position-id={v.id}
     >
-      <div className="card-top">
-        <span className="tag-caps">
-          {item.side === "lender" ? "LENDER TOKEN" : "BORROWER TOKEN"}
+      <div className="pf-card-top">
+        <RoleToken side={item.side} />
+        <div>
+          <Link className="pf-card-link" to={`/positions/${v.id}`}>
+            {f.role}
+            <span className="sr-only">
+              : {f.big} {f.unit}
+            </span>
+          </Link>
+          <p className="pf-card-ref">{f.ref}</p>
+        </div>
+        <span className="pf-card-chip">
+          {pending ? (
+            <StatusChip tone="offer">Pending</StatusChip>
+          ) : (
+            <StatusChip tone={f.chip.tone}>{f.chip.word}</StatusChip>
+          )}
         </span>
-        <Pill tone={pillTone(tone)}>{pending ? "Pending" : status.pill}</Pill>
       </div>
-      <div className="display num card-sub">
-        {formatWhole(v.terms.principalAmount, decimals)} {ticker}{" "}
-        <span className="muted">
-          · {termChip(v.terms.termMs, config.dayMs)} ·{" "}
-          {ratioText(v.terms.ratioBps)}
-        </span>
-      </div>
-      <p className="card-headline">{status.headline}</p>
-      <p className="muted small">{status.detail}</p>
-      <div className="card-meta">
-        {status.next && (
-          <Countdown at={status.next.at} now={now} label={status.next.label} />
-        )}
-        {item.side === "lender" && v.stake.earnedLovelace > 0n && (
-          <Pill tone="reward">
-            +{formatAda(v.stake.earnedLovelace, 1)} rewards so far
-          </Pill>
-        )}
-      </div>
-      <Notices
-        list={noticesOf(v, now, config.dayMs).filter(
-          (n) => n.text !== status.pill,
-        )}
-      />
+      <p className="pf-card-fig">
+        <span className="yl-fig num">{f.big}</span>{" "}
+        <span className="yl-unit">{f.unit}</span>
+      </p>
+      {f.rows.length > 0 && (
+        <dl className="yl-kvs pf-card-rows">
+          {f.rows.map((r) => (
+            <div className="yl-kv" key={r.label}>
+              <dt>{r.label}</dt>
+              <dd className={`num${r.tone ? ` yl-kv--${r.tone}` : ""}`}>
+                {r.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {custom && (
-        <p className="well well--warn small">
-          Custom payouts:{" "}
-          {v.terms.rewardsTo !== null &&
-            `rewards to ${shortAddress(v.terms.rewardsTo)}`}
-          {v.terms.rewardsTo !== null && v.terms.proceedsTo !== null && "; "}
-          {v.terms.proceedsTo !== null &&
-            `repayments to ${shortAddress(v.terms.proceedsTo)}`}
-          . If you transfer this token, it keeps paying the old address until
-          the new holder changes it.
+        <p className="pf-card-warn">
+          <span>A transfer keeps paying the old address.</span>
+          <InfoTooltip label="custom payouts" align="end">
+            {customPayoutsTip(v.terms.rewardsTo, v.terms.proceedsTo)}
+          </InfoTooltip>
         </p>
       )}
-      <div className="row-actions">
-        <Link
-          className={status.urgent ? "btn btn-primary" : "btn btn-secondary"}
-          to={`/positions/${v.id}`}
-        >
-          {status.urgent ? "Open and act" : "Open"}
-          <span className="sr-only">
-            : {formatWhole(v.terms.principalAmount, decimals)} {ticker}{" "}
-            {item.side} position
-          </span>
-        </Link>
-      </div>
-    </article>
+      {f.flow && (
+        <div className="pf-card-ribbon" aria-hidden="true">
+          <Ribbon height={44} strokeWidth={2.2} flow />
+        </div>
+      )}
+    </Panel>
   );
+}
+
+/** Where custom payouts go; they keep paying the old address after a transfer (spec 5). */
+export function customPayoutsTip(
+  rewardsTo: string | null,
+  proceedsTo: string | null,
+): string {
+  const parts = [
+    ...(rewardsTo === null ? [] : [`Rewards to ${shortAddress(rewardsTo)}`]),
+    ...(proceedsTo === null
+      ? []
+      : [`repayments to ${shortAddress(proceedsTo)}`]),
+  ];
+  const list = parts.join("; ");
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)}. If you transfer this token, it keeps paying the old address until the new holder changes it.`;
 }

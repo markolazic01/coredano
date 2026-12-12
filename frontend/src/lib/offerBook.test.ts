@@ -12,12 +12,14 @@ import {
   compareBest,
   fillability,
   matches,
+  maxBorrow,
   NETWORK_COSTS_LOVELACE,
   SORT_LABELS,
   type BookContext,
   type BookFilter,
   type SortKey,
 } from "./offerBook";
+import { collateralFor } from "./loan";
 import { SUBMIT_MARGIN_MS } from "./position";
 
 const ADA = 1_000_000n;
@@ -272,6 +274,56 @@ describe("buildBook", () => {
         },
       ),
       { seed: 42 },
+    );
+  });
+});
+
+describe("maxBorrow (the wallet card's Max borrow)", () => {
+  // 1 ADA = 0.45 tUSDC (6 decimals): num / den = 450_000 / 1.
+  const price = { num: 450_000n, den: 1n };
+  const floor = 5n * ADA;
+
+  it("4,210 ADA at 250% and 0.45: the collateral fits after the network costs", () => {
+    const p = maxBorrow(4210n * ADA, 25_000, floor, price);
+    // (4,210 − 2) × 0.45 / 2.5 = 757.44 tUSDC
+    expect(p).toBe(757_440_000n);
+    expect(
+      collateralFor(p, 25_000, floor, price) + NETWORK_COSTS_LOVELACE,
+    ).toBeLessThanOrEqual(4210n * ADA);
+  });
+
+  it("fails: below the collateral floor plus the network costs, nothing", () => {
+    expect(
+      maxBorrow(floor + NETWORK_COSTS_LOVELACE - 1n, 25_000, floor, price),
+    ).toBe(0n);
+    expect(maxBorrow(0n, 25_000, floor, price)).toBe(0n);
+  });
+
+  it("fails: a zero price or ratio gives nothing, never a throw", () => {
+    expect(maxBorrow(100n * ADA, 25_000, floor, { num: 0n, den: 1n })).toBe(0n);
+    expect(maxBorrow(100n * ADA, 0, floor, price)).toBe(0n);
+  });
+
+  it("property: the max fits, and one unit more does not (above the floor)", () => {
+    fc.assert(
+      fc.property(
+        fc.bigInt({ min: 0n, max: 10_000_000n * ADA }),
+        fc.constantFrom(25_000, 30_000, 40_000),
+        fc.bigInt({ min: 1n, max: 5_000_000n }),
+        fc.bigInt({ min: 1n, max: 1_000n }),
+        (spendable, ratio, num, den) => {
+          const pr = { num, den };
+          const p = maxBorrow(spendable, ratio, floor, pr);
+          const usable = spendable - NETWORK_COSTS_LOVELACE;
+          if (p === 0n) return;
+          expect(collateralFor(p, ratio, floor, pr)).toBeLessThanOrEqual(
+            usable,
+          );
+          expect(collateralFor(p + 1n, ratio, floor, pr)).toBeGreaterThan(
+            usable,
+          );
+        },
+      ),
     );
   });
 });

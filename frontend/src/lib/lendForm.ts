@@ -1,5 +1,6 @@
 // The Lend form's states (spec/v1.md 3 and 7, Lend; SM-C03 as the app sees
 // it): one discriminated answer to "can this offer be posted, and if not, why".
+import { amountBlockedLabel, type AmountProblem } from "./amountInput";
 import type { EndOfTerm } from "./api/schemas";
 import { formatUnits, formatWhen, parseUnits } from "./format";
 
@@ -116,11 +117,47 @@ export function lendMessage(
     case "bad-address":
       return `${c.field === "rewardsTo" ? "Send rewards to" : "Send repayments to"}: ${c.why}`;
     case "no-pool":
-      return "The stake pools are still loading. Try again in a moment.";
+      return "Still loading. Try again in a moment.";
     case "checking":
       return "Checking your wallet…";
     case "exceeds-balance":
       return `You have ${tok(c.have)}. Lower the amount or get test funds.`;
+    case "no-wallet":
+    case "ready":
+      return null;
+  }
+}
+
+/**
+ * The disabled Post button's label: the reason, short (the approved Lend design: "Not enough
+ * tUSDC"). The amount's own problem (from the amount field) wins after a pause; null when the
+ * button can act (ready, or no wallet: it connects one).
+ */
+export function postBlockedLabel(
+  c: LendCheck,
+  amount: AmountProblem | null,
+  ticker: string,
+  decimals: number,
+): string | null {
+  if (c.kind === "paused") return "New loans are paused";
+  if (amount) return amountBlockedLabel(amount, decimals, ticker);
+  switch (c.kind) {
+    case "empty":
+      return amountBlockedLabel({ kind: "empty" }, decimals, ticker);
+    case "invalid":
+      return amountBlockedLabel({ kind: "invalid" }, decimals, ticker);
+    case "below-min":
+      return amountBlockedLabel(c, decimals, ticker);
+    case "exceeds-balance":
+      return `Not enough ${ticker}`;
+    case "bad-until":
+      return "Pick a later date";
+    case "bad-address":
+      return "Check the payout address";
+    case "no-pool":
+      return "Loading…";
+    case "checking":
+      return "Checking your wallet…";
     case "no-wallet":
     case "ready":
       return null;

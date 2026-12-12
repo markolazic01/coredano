@@ -5,7 +5,17 @@ import { collateralFor } from "../src/price.js";
 import { MIN_COLLATERAL_LOVELACE } from "../src/scenarios.js";
 import { chainFor, expect, specTest } from "./fixtures.js";
 import { MINUTE, rest, waitFor } from "./support.js";
-import { card, confirmSheet, COPY, DONE, ERRORS, gotoPosition, nav, openBorrow } from "./ui.js";
+import {
+  card,
+  confirmSheet,
+  COPY,
+  DONE,
+  ERRORS,
+  fact,
+  gotoPosition,
+  nav,
+  openBorrow,
+} from "./ui.js";
 
 const test = specTest("uc2");
 
@@ -16,7 +26,8 @@ test("UC2 SM-T05 SM-T07: the borrower sees the summary, with no vote, and the lo
   const chain = await chainFor("uc2");
   const id = await chain.offer({ amountUsdc: 40, ratioBps: 30_000, termMs: 30 * MINUTE });
   const sheet = await openBorrow(borrower, id);
-  for (const line of COPY.summary) await expect(sheet.getByText(line)).toBeVisible();
+  for (const [label, value] of COPY.summary) await expect(fact(sheet, label)).toHaveText(value);
+  await expect(sheet.getByText(COPY.missWindow)).toBeVisible();
   // The price line sits in the sheet's Details, next to the other numbers.
   await sheet.getByText("Details", { exact: true }).click();
   await expect(sheet.getByText(COPY.publishedPrice).first()).toBeVisible();

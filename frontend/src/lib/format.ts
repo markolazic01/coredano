@@ -114,14 +114,39 @@ export function formatLeft(at: number, now: number): string {
 }
 
 /**
- * A moment in a sentence. Real networks: "11 Dec 2026". A compressed devnet
- * (1 day = 1 minute) needs the time: "11 Dec, 14:32:05 UTC".
+ * A moment on a screen. Real networks: "11 Dec 2026". A compressed devnet
+ * (1 day = 1 minute) needs the time: "11 Dec, 14:32 UTC" (no seconds, owner decision 12 Dec).
  */
 export function formatWhen(ms: number, dayMs = 86_400_000): string {
   if (dayMs >= 86_400_000) return formatDate(ms);
+  return `${formatDayMonth(ms)}, ${clock(ms)} UTC`;
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+/** "14:32" (UTC). */
+const clock = (ms: number) => {
   const d = new Date(ms);
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${formatDayMonth(ms)}, ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())} UTC`;
+  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+};
+
+const MINUTE = 60_000;
+
+/**
+ * A window as one value: "12 Dec, 21:42–21:44 UTC" on a devnet, "3–10 Mar 2027" on a real
+ * network. On the devnet the start rounds up and the end down to the minute, so the shown
+ * window is always inside the real one.
+ */
+export function formatSpan(
+  from: number,
+  to: number,
+  dayMs = 86_400_000,
+): string {
+  if (dayMs >= 86_400_000) return formatDateRange(from, to);
+  const a = Math.min(Math.ceil(from / MINUTE) * MINUTE, to);
+  const b = Math.max(Math.floor(to / MINUTE) * MINUTE, a);
+  return formatDayMonth(a) === formatDayMonth(b)
+    ? `${formatDayMonth(a)}, ${clock(a)}–${clock(b)} UTC`
+    : `${formatWhen(a, dayMs)} – ${formatWhen(b, dayMs)}`;
 }
 
 /** "in 12 days", "in 5 hours", "in 3 minutes". */

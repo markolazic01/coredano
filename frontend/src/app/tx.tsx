@@ -95,6 +95,7 @@ export function TxProvider({ children }: { children: ReactNode }) {
           name: sent.positionId || positionNameOf(action),
           title: summary.title,
           doneText: summary.doneText,
+          doneRows: summary.doneRows,
           submittedAt: at,
           deadline: deadlineFor(cfg, at, sent.validTo),
           status,

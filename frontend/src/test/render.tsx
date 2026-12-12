@@ -18,6 +18,7 @@ import {
 } from "../lib/api/mocks/fixtures";
 import { mockTxBuilders } from "../lib/tx/builders";
 import type { ConnectedWallet } from "../lib/wallet/types";
+import { TEST_ADA_HISTORY } from "./adaHistory";
 import { TEST_API } from "./msw";
 
 export const NOW = MOCK_NOW;
@@ -85,6 +86,7 @@ export function testDeps(overrides: Partial<AppDeps> = {}): AppDeps {
     builders: mockTxBuilders(MOCK_NEW_POSITION_ID),
     now: () => NOW,
     confirmPollMs: 5,
+    adaHistory: () => Promise.resolve(TEST_ADA_HISTORY),
     ...overrides,
   };
 }

@@ -1,9 +1,11 @@
 // Portfolio (spec/v1.md 7): one card per token held, both sides, with state,
 // next date and rewards so far; offers waiting for a borrower.
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { fixtureId } from "../lib/api/mocks/ids";
+import type { PortfolioItem } from "../lib/api/schemas";
 import { trackedStore } from "../lib/tx/machine";
 import { server, setupMockServer, TEST_API } from "../test/msw";
 import { fakeWallet, NOW, renderApp } from "../test/render";
@@ -30,11 +32,7 @@ describe("Portfolio", () => {
       ),
     );
     renderApp("/portfolio", { wallet: fakeWallet() });
-    expect(
-      await screen.findByText(
-        "No positions yet. Borrow against your ADA, or lend tUSDC.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No positions yet.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Browse offers" })).toHaveAttribute(
       "href",
       "/",
@@ -45,29 +43,115 @@ describe("Portfolio", () => {
     );
   });
 
-  it("the summary line: tokens per side, rewards so far, the next repayment", async () => {
+  it("the totals: lent, borrowed, rewards so far, the next repayment", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
-    expect(
-      await screen.findByText(
-        "10 lender tokens · 8 borrower tokens · 44.9 ADA rewards so far · next repayment opens 14 Dec 2026",
-      ),
-    ).toBeInTheDocument();
+    const totals = await screen.findByLabelText("Totals");
+    expect(totals).toHaveTextContent(/Lent\s*[\d,]+\s*tUSDC/);
+    expect(totals).toHaveTextContent(/Borrowed\s*[\d,]+\s*tUSDC/);
+    expect(totals).toHaveTextContent(/Rewards so far.*44\.9/);
+    expect(totals).toHaveTextContent(/Next repayment.*14 Dec 2026/);
   });
 
-  it("one card per token, in five sections", async () => {
+  it("needs you: the borrower's open window and the lender's claim, each with its one action", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
-    expect(cards(await section("Needs action"))).toHaveLength(6);
-    expect(cards(await section("Borrowing"))).toHaveLength(5);
-    expect(cards(await section("Lending"))).toHaveLength(3);
-    expect(cards(await section("Offers waiting for a borrower"))).toHaveLength(
-      2,
+    const s = await section("Needs you 6");
+    expect(cards(s)).toHaveLength(6);
+    const repay = within(s).getByRole("article", {
+      name: "borrower token, Repay 620 tUSDC",
+    });
+    expect(repay).toHaveTextContent(/Due 14 Dec 2026/);
+    const repayLink = within(repay).getByRole("link", { name: /^Repay/ });
+    expect(repayLink).toHaveAttribute(
+      "href",
+      `/positions/${fixtureId("borrower-window")}`,
     );
-    expect(cards(await section("Settled"))).toHaveLength(2);
+    expect(repayLink).toHaveClass("yl-btn--primary");
+    const claim = within(s).getByRole("article", {
+      name: "lender token, Claim 3,000 ADA",
+    });
+    const claimLink = within(claim).getByRole("link", {
+      name: /^Claim the ADA/,
+    });
+    expect(claimLink).toHaveClass("yl-btn--ink");
+  });
+
+  it("no needs-you strip when nothing needs the holder", async () => {
+    const { portfolioOf, wire, MOCK_ADDRESS } =
+      await import("../lib/api/mocks/fixtures");
+    const calm = (portfolioOf([MOCK_ADDRESS]) as PortfolioItem[]).filter(
+      (i) => i.positionId === fixtureId("lender-lent"),
+    );
+    server.use(
+      http.get(`${TEST_API}/api/portfolio`, () =>
+        HttpResponse.json(wire({ items: calm as never, syncing: false })),
+      ),
+    );
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    expect(await screen.findByRole("list", { name: "Lending" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: /^Needs you/ })).toBeNull();
+    // one side only: no Lending / Borrowing switch
+    expect(screen.queryByRole("radiogroup", { name: "Side" })).toBeNull();
+  });
+
+  it("Lending / Borrowing with counts; one card per token on each side", async () => {
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    const sideGroup = await screen.findByRole("radiogroup", { name: "Side" });
+    expect(
+      within(sideGroup).getByRole("radio", { name: /Lending\s*10/ }),
+    ).toBeChecked();
+    expect(cards(screen.getByRole("list", { name: "Lending" }))).toHaveLength(
+      10,
+    );
+    await userEvent.click(
+      within(sideGroup).getByRole("radio", { name: /Borrowing\s*8/ }),
+    );
+    expect(cards(screen.getByRole("list", { name: "Borrowing" }))).toHaveLength(
+      8,
+    );
+  });
+
+  it("status filters with counts: All, Active, Offers, Ended", async () => {
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    const status = await screen.findByRole("group", { name: "Status" });
+    const chip = (name: RegExp) => within(status).getByRole("button", { name });
+    expect(chip(/^All\s*10$/)).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(chip(/^Offers\s*3$/));
+    expect(chip(/^Offers/)).toHaveAttribute("aria-pressed", "true");
+    const offers = cards(screen.getByRole("list", { name: "Lending" }));
+    expect(offers).toHaveLength(3);
+    for (const o of offers)
+      expect(o).toHaveTextContent(/tUSDC (on offer|to take back)/);
+    await userEvent.click(chip(/^Ended\s*3$/));
+    expect(cards(screen.getByRole("list", { name: "Lending" }))).toHaveLength(
+      3,
+    );
+    await userEvent.click(chip(/^Active\s*4$/));
+    expect(cards(screen.getByRole("list", { name: "Lending" }))).toHaveLength(
+      4,
+    );
+  });
+
+  it("sort: most urgent first, then largest", async () => {
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    const list = await screen.findByRole("list", { name: "Lending" });
+    // most urgent: the claimable loan leads
+    expect(cards(list)[0]).toHaveAttribute(
+      "data-position-id",
+      fixtureId("lender-claimable"),
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Sort" }),
+      "large",
+    );
+    const amounts = cards(screen.getByRole("list", { name: "Lending" })).map(
+      (c) => c.getAttribute("data-position-id"),
+    );
+    expect(amounts[0]).toBe(fixtureId("lender-waiting"));
   });
 
   it("IR-2: every card carries data-position-id, the id its own link opens", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
-    const all = cards(await section("Borrowing"));
+    const all = cards(await screen.findByRole("list", { name: "Lending" }));
     for (const card of all) {
       const id = card.getAttribute("data-position-id");
       expect(id).toMatch(/\S/);
@@ -81,64 +165,64 @@ describe("Portfolio", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("needs action: the borrower's open window and the lender's claim", async () => {
+  it("a lender card: rewards so far, the ribbon while rewards accrue, the custom payout warning", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
-    const s = await section("Needs action");
-    const window = within(s).getByRole("article", {
-      name: "borrower token, Repayment window open",
+    const list = await screen.findByRole("list", { name: "Lending" });
+    const lent = within(list).getByRole("article", {
+      name: "lender token, Active",
     });
-    expect(window).toHaveTextContent(
-      "Repay 620 tUSDC to get your 3,000 ADA back.",
-    );
-    expect(window).toHaveTextContent(/Due in \d+ d/);
+    expect(lent).toHaveTextContent(/620\s*tUSDC lent/);
+    expect(lent).toHaveTextContent("Rewards so far4.1 ADA");
+    expect(lent.querySelector(".yl-ribbon--flow")).not.toBeNull();
+    expect(lent).toHaveTextContent("A transfer keeps paying the old address.");
     expect(
-      within(window).getByRole("link", { name: /^Open and act/ }),
-    ).toHaveAttribute("href", `/positions/${fixtureId("borrower-window")}`);
-    const claim = within(s).getByRole("article", {
-      name: "lender token, Not repaid",
-    });
-    expect(claim).toHaveTextContent("Not repaid. Claim 3,000 ADA.");
-    expect(claim).toHaveTextContent("+3.4 ADA rewards so far");
-  });
-
-  it("lender cards show rewards so far and a custom payout warning", async () => {
-    renderApp("/portfolio", { wallet: fakeWallet() });
-    const lent = within(await section("Lending")).getByRole("article", {
-      name: "lender token, Lent",
-    });
-    expect(lent).toHaveTextContent("+4.1 ADA rewards so far");
-    expect(lent).toHaveTextContent(
-      /Custom payouts: rewards to addr_test1.*keeps paying the old address until\s+the new holder changes it\./,
+      within(lent).getByRole("button", { name: "About custom payouts" }),
+    ).toHaveAccessibleDescription(
+      /Rewards to addr_test1.*keeps paying the old address until the new holder changes it\./,
     );
+    // an offer earns nothing yet: no light loop
+    const offer = within(list).getAllByRole("article", {
+      name: /lender token, (Offer|Still waiting|Reposted)/,
+    })[0];
+    expect(offer?.querySelector(".yl-ribbon--flow")).toBeNull();
   });
 
-  it("notices: due soon, notice given, reposted, offer still waiting", async () => {
+  it("chips: due soon, notice given, reposted, still waiting, defaulted", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
-    const borrowing = await section("Borrowing");
+    const lending = await screen.findByRole("list", { name: "Lending" });
+    expect(
+      within(lending).getByRole("article", { name: "lender token, Reposted" }),
+    ).toBeInTheDocument();
+    expect(
+      within(lending).getByRole("article", {
+        name: "lender token, Still waiting",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(lending).getByRole("article", { name: "lender token, Defaulted" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: /Borrowing/ }));
+    const borrowing = screen.getByRole("list", { name: "Borrowing" });
     expect(
       within(borrowing).getByRole("article", {
         name: "borrower token, Due soon",
       }),
     ).toBeInTheDocument();
-    expect(borrowing).toHaveTextContent("Notice given");
-    const waiting = await section("Offers waiting for a borrower");
-    expect(waiting).toHaveTextContent("Offer still waiting");
     expect(
-      within(waiting).getByRole("article", {
-        name: "lender token, Repaid and reposted",
+      within(borrowing).getByRole("article", {
+        name: "borrower token, Notice given",
       }),
-    ).toHaveTextContent("Repaid and reposted. Waiting for the next borrower.");
+    ).toBeInTheDocument();
+    const orphan = within(borrowing).getByRole("article", {
+      name: "borrower token, Defaulted",
+    });
+    expect(orphan).toHaveTextContent("Taken by the lender");
   });
 
-  it("settled: the orphaned borrower token after a default, and a paid-out position", async () => {
+  it("a paid-out position says where the money went", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
-    const done = await section("Settled");
-    expect(
-      within(done).getByRole("article", { name: "borrower token, Defaulted" }),
-    ).toHaveTextContent("Defaulted: the lender took the ADA.");
-    expect(done).toHaveTextContent(
-      "Repaid. 900 tUSDC went to the payout address.",
-    );
+    const list = await screen.findByRole("list", { name: "Lending" });
+    expect(list).toHaveTextContent("Sent to payout900 tUSDC");
   });
 
   it("a pending transaction marks the card (TX-2)", async () => {
@@ -156,7 +240,7 @@ describe("Portfolio", () => {
       },
     ]);
     renderApp("/portfolio", { wallet: fakeWallet() });
-    const s = await section("Needs action");
+    const s = await section("Needs you 6");
     await waitFor(() => {
       expect(within(s).getByText("Pending")).toBeInTheDocument();
     });
@@ -174,9 +258,7 @@ describe("Portfolio", () => {
     );
     renderApp("/portfolio", { wallet: fakeWallet() });
     expect(
-      await screen.findByText(
-        /Catching up with the chain; a recent change may take a minute to show\./,
-      ),
+      await screen.findByText(/Catching up with the chain\./),
     ).toBeInTheDocument();
   });
 

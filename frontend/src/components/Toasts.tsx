@@ -5,13 +5,11 @@ import { toasts, type Tracked } from "../lib/tx/machine";
 import { explorerUrl } from "./TxSheet";
 
 const TEXT: Record<Tracked["status"], (t: Tracked) => string> = {
-  confirming: (t) => `${t.title}: sent. Usually 20–60 s.`,
-  slow: (t) => `${t.title}: taking longer than usual. We'll let you know.`,
-  unknown: (t) =>
-    `${t.title}: we couldn't confirm it was sent. Checking the chain.`,
+  confirming: (t) => `${t.title}: sent.`,
+  slow: (t) => `${t.title}: slower than usual.`,
+  unknown: (t) => `${t.title}: not confirmed yet.`,
   done: (t) => t.doneText,
-  dropped: (t) =>
-    `${t.title} didn't go through. Nothing changed. You can try again.`,
+  dropped: (t) => `${t.title}: didn't go through. Nothing changed.`,
 };
 
 /** Rise 12 px, max 2; a success leaves after 5 s unless hovered; problems stay (UX_SPEC.md section 8). */

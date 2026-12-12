@@ -21,7 +21,7 @@ describe("routes (UX_SPEC.md section 2)", () => {
     expect(within(nav).queryByText(/Earn/)).toBeNull();
     expect(screen.getByText("Devnet")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "yieldloan home" }),
+      screen.getByRole("link", { name: "YieldLoan home" }),
     ).toBeInTheDocument();
     await screen.findByRole("heading", { level: 1 });
   });
@@ -42,8 +42,8 @@ describe("routes (UX_SPEC.md section 2)", () => {
   );
 
   it.each([
-    ["/borrow", /Cash for your ADA/],
-    ["/market", /Cash for your ADA/],
+    ["/borrow", /Borrow against your ADA/],
+    ["/market", /Borrow against your ADA/],
     ["/loans", /Portfolio/],
     ["/crash-test", /Lend tUSDC/],
   ])("old route %s redirects", async (path, heading) => {
@@ -90,9 +90,10 @@ describe("routes (UX_SPEC.md section 2)", () => {
     expect(sheet).toHaveTextContent(
       "Can my ADA be liquidated?No. The price is read only when a loan opens; nothing is ever sold.",
     );
-    expect(sheet).toHaveTextContent(
-      "Nothing is sold. You repay 500 and get it all back.",
-    );
+    expect(sheet).toHaveTextContent(/ADA now worth.*\$750/);
+    expect(
+      within(sheet).getByRole("button", { name: "About Sold" }),
+    ).toHaveAccessibleDescription("You repay 500 and get all the ADA back.");
   });
 });
 
@@ -107,7 +108,7 @@ describe("position page (ROUTE-2)", () => {
   it("renders an offer by id", async () => {
     renderApp(`/positions/${fixtureId("book-safe")}`);
     expect(
-      await screen.findByRole("heading", { name: "Offer · 500 tUSDC" }),
+      await screen.findByRole("heading", { name: "500 tUSDC offer" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/^Offer posted/)).toBeInTheDocument();
   });

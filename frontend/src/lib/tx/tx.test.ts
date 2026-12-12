@@ -11,7 +11,7 @@ import {
   MOCK_TX_HASH,
 } from "../api/mocks/fixtures";
 import { configSchema } from "../api/schemas";
-import { formatWhen } from "../format";
+import { formatSpan, formatWhen, shortAddress } from "../format";
 import { SubmitOutcomeUnknown } from "../errors";
 import type { ConnectedWallet } from "../wallet/types";
 import { WalletError } from "../wallet/types";
@@ -101,31 +101,66 @@ const hooks = (steps: string[] = [], alive = () => true) => ({
 
 const ctx = { now: MOCK_NOW, address: null };
 
-describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", () => {
-  it("covers every action with a title, a sentence, a wallet hint and a detail line", () => {
+/** The value of the row with this label, in the rows or the done rows. */
+const row = (rows: { label: string; value: string }[], label: string) =>
+  rows.find((r) => r.label === label)?.value;
+const allText = (d: ReturnType<typeof describeTx>) =>
+  [
+    d.title,
+    d.doneText,
+    d.walletHint,
+    d.warning ?? "",
+    d.warningTip ?? "",
+    ...[...d.rows, ...d.doneRows, ...d.lines].map(
+      (r) => `${r.label} ${r.value} ${r.tip ?? ""}`,
+    ),
+  ].join(" ");
+
+describe("describeTx: what the user signs, as label / value rows (spec 7, UC1-UC9)", () => {
+  it("covers every action with a title, a few short rows, a wallet hint and a done line", () => {
     expect(ACTIONS.map((a) => a.kind).sort()).toEqual([...TX_KINDS].sort());
     for (const a of ACTIONS) {
       const d = describeTx(a, config, ctx);
       expect(d.title.length).toBeGreaterThan(0);
-      expect(d.sentences.length).toBeGreaterThan(0);
+      expect(d.rows.length, a.kind).toBeGreaterThan(0);
+      expect(d.rows.length, a.kind).toBeLessThanOrEqual(6);
       expect(d.walletHint).toMatch(/Check your wallet/);
-      expect(d.lines.length).toBeGreaterThan(0);
+      expect(d.doneText.length).toBeGreaterThan(0);
+      // Owner decision (12 Dec): labels of 1-3 words, no facts strung together with dots.
+      for (const r of [...d.rows, ...d.doneRows, ...d.lines]) {
+        expect(r.label.split(" ").length, r.label).toBeLessThanOrEqual(3);
+        expect(r.value, r.label).not.toMatch(/ · /);
+      }
     }
   });
 
-  it("UC2: the pre-sign line says lock, get, repay by (about), no interest, no liquidation, default", () => {
+  it("UC2: the pre-sign rows say lock, get, repay, window, no interest, no liquidation; one warning line", () => {
     const d = describeTx({ kind: "take", offer }, config, ctx);
-    const due = windowAtTake(MOCK_NOW, offer.terms.termMs, config.settings).due;
-    expect(due).toBe(MOCK_NOW + 90 * 86_400_000);
-    expect(d.sentences[0]).toBe(
-      "You lock 2,419 ADA · you get 500 tUSDC · you repay 500 tUSDC by about 11 Mar 2027 · no interest · no liquidation · miss the date and the ADA goes to the lender.",
-    );
-    expect(d.doneText).toBe(
-      "Loan open. Repay 500 tUSDC between 4 Mar 2027 and 14 Mar 2027.",
-    );
+    const w = windowAtTake(MOCK_NOW, offer.terms.termMs, config.settings);
+    expect(w.due).toBe(MOCK_NOW + 90 * 86_400_000);
+    expect(d.rows.map((r) => r.label)).toEqual([
+      "You lock",
+      "You get",
+      "You repay",
+      "Repay window",
+      "Interest",
+      "Liquidation",
+    ]);
+    expect(row(d.rows, "You lock")).toBe("2,419 ADA");
+    expect(row(d.rows, "You get")).toBe("500 tUSDC");
+    expect(row(d.rows, "You repay")).toBe("500 tUSDC");
+    expect(row(d.rows, "Repay window")).toBe("4–14 Mar 2027");
+    expect(row(d.rows, "Interest")).toBe("None");
+    expect(row(d.rows, "Liquidation")).toBe("None");
+    // Before building, the tip says the window counts from the chain's opened time (QA-2).
+    expect(d.rows[3]?.tip).toMatch(/No early repayment.*chain opens the loan/);
+    expect(d.rows[5]?.tip).toMatch(/staking rewards go to the lender/);
+    expect(d.warning).toBe("Miss the window and the ADA goes to the lender.");
+    expect(d.doneText).toBe("Loan open.");
+    expect(row(d.doneRows, "Repay window")).toBe("4–14 Mar 2027");
     expect(d.repayWindow).toEqual({
-      from: due - 7 * 86_400_000,
-      to: due + 3 * 86_400_000,
+      from: w.due - 7 * 86_400_000,
+      to: w.due + 3 * 86_400_000,
     });
   });
 
@@ -135,12 +170,9 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
       config,
       ctx,
     );
-    expect(d.sentences[0]).toMatch(
-      /you repay 1,000 tUSDC after either side gives notice/,
-    );
-    expect(d.doneText).toMatch(
-      /renews every 180 days until someone gives notice/,
-    );
+    expect(row(d.rows, "Renews every")).toBe("180 days");
+    expect(row(d.rows, "Repay window")).toBeUndefined();
+    expect(row(d.doneRows, "Renews every")).toBe("180 days");
     expect(d.repayWindow).toBeNull();
   });
 
@@ -150,64 +182,79 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
       config,
       ctx,
     );
-    expect(d.sentences[0]).toMatch(/^You lock ADA ·/);
+    expect(row(d.rows, "You lock")).toBe("Set at signing");
   });
 
   it("UC1: posting says the offer is live and waits for a borrower", () => {
     const d = describeTx(CREATE, config, ctx);
     expect(d.doneText).toBe("Offer live. Waiting for a borrower.");
-    expect(d.lines).toContainEqual({
-      label: "Rewards go to",
-      value: "whoever holds the lender token",
-    });
+    expect(row(d.rows, "You lend")).toBe("500 tUSDC");
+    expect(row(d.rows, "Term")).toBe("90 days");
+    expect(row(d.lines, "Rewards to")).toBe("Lender token holder");
+    expect(row(d.lines, "Your share")).toBe("90% of rewards");
   });
 
   it("UC5: repaying a keep-lending loan before `until` says it goes back on offer; after, the loan ends", () => {
     const keep = view("borrower-soon");
     const before = describeTx({ kind: "repay", position: keep }, config, ctx);
-    expect(before.sentences[2]).toMatch(/goes back on offer/);
+    expect(row(before.rows, "Then")).toBe("Back on offer");
     const after = describeTx({ kind: "repay", position: keep }, config, {
       ...ctx,
       now: MOCK_NOW + 365 * 86_400_000,
     });
-    expect(after.sentences[2]).toBe("The loan ends.");
+    expect(row(after.rows, "Then")).toBe("Loan ends");
   });
 
   it("UC4: repaying burns the borrower token", () => {
-    expect(
-      describeTx({ kind: "repay", position: loan }, config, ctx).sentences.join(
-        " ",
-      ),
-    ).toMatch(/borrower token is burned/);
+    const d = describeTx({ kind: "repay", position: loan }, config, ctx);
+    expect(d.rows.find((r) => r.label === "Then")?.tip).toMatch(
+      /borrower token is burned/,
+    );
   });
 
   it("no summary mentions the vote, a DRep or a stake pool (owner decision, 12 Dec)", () => {
     for (const a of ACTIONS) {
-      const d = describeTx(a, config, ctx);
-      const text = [
-        ...d.sentences,
-        d.doneText,
-        ...d.lines.map((l) => `${l.label} ${l.value}`),
-      ].join(" ");
+      const text = allText(describeTx(a, config, ctx));
       expect(text, a.kind).not.toMatch(/vote|drep|abstain|stake pool/i);
     }
   });
 
-  it("QA-2: the done text uses the chain's opened_at (the Take's upper bound), not when the sheet opened", () => {
+  it("QA-2: the done rows use the chain's opened_at (the Take's upper bound), not when the sheet opened", () => {
     const openedAt = MOCK_NOW + 20 * 86_400_000;
     const d = describeTx({ kind: "take", offer }, config, {
       ...ctx,
       validTo: openedAt,
     });
     const w = windowAtTake(openedAt, offer.terms.termMs, config.settings);
-    expect(d.doneText).toBe(
-      `Loan open. Repay 500 tUSDC between ${formatWhen(w.from, config.dayMs)} and ${formatWhen(w.to, config.dayMs)}.`,
+    expect(row(d.doneRows, "Repay window")).toBe(
+      formatSpan(w.from, w.to, config.dayMs),
     );
     expect(d.repayWindow).toEqual({ from: w.from, to: w.to });
-    expect(d.sentences[0]).not.toMatch(/about/);
-    // Before building, the same summary is from the sheet's clock and says "about".
+    expect(d.rows[3]?.tip).not.toMatch(/may shift/);
+    // Before building, the same summary is from the sheet's clock.
     const before = describeTx({ kind: "take", offer }, config, ctx);
-    expect(before.doneText).not.toBe(d.doneText);
+    expect(row(before.doneRows, "Repay window")).not.toBe(
+      row(d.doneRows, "Repay window"),
+    );
+  });
+
+  it("the devnet shows the window as one value to the minute (owner decision, 12 Dec)", () => {
+    const dev = { ...config, dayMs: 60_000 };
+    const at = Date.parse("2026-12-12T21:00:30Z");
+    const short = {
+      ...offer,
+      terms: { ...offer.terms, termMs: 43 * 60_000 },
+    };
+    const d = describeTx({ kind: "take", offer: short }, dev, {
+      ...ctx,
+      now: at,
+      validTo: at,
+    });
+    const w = windowAtTake(at, short.terms.termMs, dev.settings);
+    expect(row(d.rows, "Repay window")).toBe(formatSpan(w.from, w.to, 60_000));
+    expect(row(d.rows, "Repay window")).toMatch(
+      /^\d{1,2} \w{3}, \d\d:\d\d(–| UTC – \d{1,2} \w{3}, )\d\d:\d\d UTC$/,
+    );
   });
 
   it("QA-3: notice says the due date it creates, on both sides of the notice date", () => {
@@ -225,13 +272,10 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
         now: noticeBy - 1,
       },
     );
-    expect(early.sentences[1]).toContain(
-      `repay by about ${formatWhen(next, config.dayMs)}`,
+    expect(row(early.rows, "Repay by")).toBe(formatWhen(next, config.dayMs));
+    expect(early.rows[0]?.tip).toMatch(
+      /counted from when the chain includes it/,
     );
-    expect(early.lines).toContainEqual({
-      label: "Repay by",
-      value: `about ${formatWhen(next, config.dayMs)}`,
-    });
     const late = describeTx(
       { kind: "giveNotice", position: p, as: "lender" },
       config,
@@ -241,8 +285,9 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
         validTo: noticeBy + 1,
       },
     );
-    expect(late.doneText).toBe(
-      `Notice given. Repay by ${formatWhen(next + term, config.dayMs)}.`,
+    expect(late.doneText).toBe("Notice given.");
+    expect(row(late.doneRows, "Repay by")).toBe(
+      formatWhen(next + term, config.dayMs),
     );
   });
 
@@ -252,7 +297,8 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
       config,
       ctx,
     );
-    expect(own.doneText).toMatch(/Close the position to collect/);
+    expect(row(own.rows, "Goes to")).toBe("This position");
+    expect(row(own.doneRows, "Next")).toBe("Close to collect");
     const p = view("lender-claimable");
     const tagged = describeTx(
       {
@@ -262,7 +308,7 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
       config,
       ctx,
     );
-    expect(tagged.doneText).toMatch(/payout address/);
+    expect(row(tagged.doneRows, "Sent to")).toBe(shortAddress(MOCK_PAYOUT));
   });
 
   it("UC8: closing withdraws the last rewards with the treasury share; nothing left suggests waiting", () => {
@@ -271,8 +317,9 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
       config,
       ctx,
     );
-    expect(withRewards.sentences[1]).toMatch(
-      /2 ADA\) are withdrawn; 1 ADA goes to the protocol/,
+    expect(row(withRewards.rows, "Rewards")).toBe("2 ADA");
+    expect(withRewards.rows.find((r) => r.label === "Rewards")?.tip).toBe(
+      "1 ADA of it goes to the protocol.",
     );
     expect(withRewards.warning).toBeNull();
     const none = describeTx(
@@ -280,7 +327,8 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
       config,
       ctx,
     );
-    expect(none.warning).toMatch(/Rewards can still land/);
+    expect(none.warning).toMatch(/More rewards may still land/);
+    expect(none.warningTip).toMatch(/Rewards can still land/);
     expect(
       describeTx(
         { kind: "close", position: view("lender-waiting") },
@@ -292,7 +340,7 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
 
   it("UC3: a withdrawal shows 10% (at least 1 ADA) to the treasury and warns on small amounts (EC-08)", () => {
     const d = describeTx({ kind: "withdraw", position: lent }, config, ctx);
-    expect(d.sentences[1]).toMatch(/^1 ADA goes to the protocol treasury/);
+    expect(row(d.rows, "Protocol share")).toBe("1 ADA");
     expect(d.warning).toMatch(/Small withdrawal/);
     const big = {
       ...lent,
@@ -305,11 +353,12 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
 
   it("UC9: transferring warns about custom payouts, and only then", () => {
     const custom = describeTx(ACTIONS[8]!, config, ctx); // eslint-disable-line @typescript-eslint/no-non-null-assertion -- fixed list
-    expect(custom.warning).toMatch(/custom payout address/);
-    // spec/v1.md section 5 (Transfer): the exact warning wording.
-    expect(custom.warning).toMatch(
-      /keeps paying the old address until the new holder changes it/,
-    );
+    // spec/v1.md section 5 (Transfer): a custom payout keeps paying the old address until the
+    // new holder changes it; sending to a wrong address is permanent.
+    const payouts = custom.rows.find((r) => r.label === "Custom payouts");
+    expect(payouts?.value).toBe("Keeps paying the old address");
+    expect(payouts?.tip).toMatch(/until the new holder changes/i);
+    expect(custom.warning).toMatch(/permanent/);
     const plain = describeTx(
       {
         kind: "transfer",
@@ -321,8 +370,10 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
       config,
       ctx,
     );
-    expect(plain.warning).toBeNull();
-    expect(plain.sentences.join(" ")).toMatch(/permanent/);
+    expect(
+      plain.rows.find((r) => r.label === "Custom payouts"),
+    ).toBeUndefined();
+    expect(plain.warning).toMatch(/permanent/);
   });
 });
 
