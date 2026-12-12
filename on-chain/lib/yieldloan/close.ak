@@ -21,8 +21,12 @@ pub fn validate(
     // SM-X01
     Active { .. } -> fail @"close: an Active loan cannot be closed"
     _ -> and {
-        // SM-X02: burning the lender token needs it in a spent input, so the
-        // burn is the holder check.
+        // SM-X02. Burning the lender token already needs it in a spent input
+        // (value preservation); the explicit check keeps the rule visible.
+        require(
+          position.lender_present(tx.inputs, p),
+          @"close: the lender token is present",
+        ),
         require(
           position.mints_exactly(
             tx.mint,

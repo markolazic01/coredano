@@ -64,7 +64,12 @@ pub fn validate(datum: PositionDatum, p: Position, tx: Transaction) -> Bool {
       } else {
         fail @"notice: only a Renewable loan takes notice"
       }
-    Active { due: Some(_), .. } -> fail @"notice: notice was already given"
+    Active { terms, due: Some(_), .. } ->
+      if terms.end == Renewable {
+        fail @"notice: notice was already given"
+      } else {
+        fail @"notice: only a Renewable loan takes notice"
+      }
     _ -> fail @"notice: the position is not Active"
   }
 }
