@@ -17,6 +17,7 @@ import { server, setupMockServer, TEST_API } from "../test/msw";
 import { NOW, renderInTx, richWallet } from "../test/render";
 import type { AppDeps } from "./deps";
 import { deadlineFor, useTx } from "./tx";
+import { useConfig } from "./useMarket";
 import { configSchema } from "../lib/api/schemas";
 import { configFixture } from "../lib/api/mocks/fixtures";
 
@@ -43,6 +44,10 @@ function Start({
   confirmed?: boolean;
 }) {
   const { start } = useTx();
+  // Like the app's screens, which render their actions once the config is loaded: a confirmed
+  // start signs only with the config (signFlow), so a click before it would stay in review.
+  const config = useConfig();
+  if (confirmed && config.state !== "ready") return null;
   return (
     <button
       type="button"
@@ -73,7 +78,8 @@ function open(
   );
   return {
     view,
-    click: () => userEvent.click(screen.getByRole("button", { name: "Start" })),
+    click: async () =>
+      userEvent.click(await screen.findByRole("button", { name: "Start" })),
   };
 }
 

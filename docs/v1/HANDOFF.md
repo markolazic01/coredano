@@ -57,3 +57,4 @@ Ship YieldLoan v1 as specified in `spec/v1.md` (product, state machines, use cas
 - 2026-12-12 19:22 UTC: fix round: docs: spec 7, brief, STATE_MACHINES dn map, status interface notes committed. Next: dn/flows confirm, screenshots, final checks.
 - 2026-12-12 19:25 UTC: fix round: screenshots re-shot (34, axe in Chromium). Next: dn/flows confirm, final just check / just test / e2e.
 - 2026-12-12 19:32 UTC: fix round: dn/flows 8/8 and dn/neg 24/24 green on the devnet with the real validators. Next: root just check, just test, e2e fast + @full.
+- 2026-12-12 19:35 UTC: fix round: root just check caught the loan validator at 12397 B (> 12 KiB gate); traces shortened, now 12278 B (hash 943ccbb0). Rerunning root just check.

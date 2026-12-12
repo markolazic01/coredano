@@ -23,6 +23,12 @@ const readout = () => screen.getByRole("region", { name: "Your offer" });
 const risk = () => screen.getByTestId("risk-line");
 const postButton = () => within(readout()).getByRole("button");
 const msg = () => within(readout()).getByRole("status");
+/** Long addresses are pasted, not typed key by key: typing ~110 keys outgrows the 5 s test
+ * timeout on a loaded machine with coverage on. */
+const paste = async (field: HTMLElement, text: string) => {
+  await userEvent.click(field);
+  await userEvent.paste(text);
+};
 
 async function ready() {
   await screen.findByRole("form", { name: "New offer" });
@@ -150,16 +156,10 @@ describe("Lend: Advanced (SM-C03)", () => {
     expect(postButton()).toHaveTextContent("Post offer · 500 tUSDC");
     expect(readout()).toHaveTextContent("about 2,419 ADA today");
     await userEvent.clear(rewards);
-    await userEvent.type(
-      screen.getByLabelText("Send repayments to"),
-      MOCK_LOAN_ADDRESS,
-    );
+    await paste(screen.getByLabelText("Send repayments to"), MOCK_LOAN_ADDRESS);
     expect(msg()).toHaveTextContent(/That is the YieldLoan contract/);
     await userEvent.clear(screen.getByLabelText("Send repayments to"));
-    await userEvent.type(
-      screen.getByLabelText("Send repayments to"),
-      MOCK_PAYOUT,
-    );
+    await paste(screen.getByLabelText("Send repayments to"), MOCK_PAYOUT);
     expect(postButton()).toBeEnabled();
   });
 
@@ -279,7 +279,7 @@ describe("Lend: UC1 post an offer", () => {
     await userEvent.click(screen.getByRole("radio", { name: "400%" }));
     await userEvent.click(screen.getByRole("radio", { name: "Auto-renew" }));
     await userEvent.click(screen.getByText("Advanced"));
-    await userEvent.type(screen.getByLabelText("Send rewards to"), MOCK_PAYOUT);
+    await paste(screen.getByLabelText("Send rewards to"), MOCK_PAYOUT);
     await waitFor(() => {
       expect(postButton()).toBeEnabled();
     });
