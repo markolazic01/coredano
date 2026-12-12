@@ -657,3 +657,8 @@ pub fn mint_create(tx: Transaction) -> Bool {
 pub fn mint_by_position(tx: Transaction) -> Bool {
   handlers.mint(settings_nft, template, ByPosition, policy, tx)
 }
+
+/// The spend handler called with no datum (SM-G04).
+pub fn spend_without_datum(redeemer: SpendAction, tx: Transaction) -> Bool {
+  handlers.spend(settings_nft, template, None, redeemer, position_ref, tx)
+}
