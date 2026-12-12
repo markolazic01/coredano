@@ -113,3 +113,5 @@ EXIT 0
 
 - Not run against the live devnet: the v1 SDK and backend are not on `v1/integration` yet. Everything runs against the mocked API, and `dev-mock` exercises every flow end to end.
 - The root `just check` was not run here (it covers other streams); the frontend gate is green.
+
+- **Fix round (12 Dec, integration):** owner UI decisions applied (no pool picker, no voting, three compact end-of-term choices with one hint line, no Earn). The app's Take passes `drep: null`. Uses the additive backend route `GET /api/chain/tx-status/:hash` (QA-5). The builder adapter keeps `changePool` / `changeVote` / `drep` so the SDK surface is unchanged.

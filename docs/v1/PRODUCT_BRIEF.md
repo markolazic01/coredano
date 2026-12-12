@@ -8,10 +8,12 @@ Key dates: submission 13 Dec 2026 18:00 UTC; pitches 14 to 15 Dec 2026. Judges s
 
 ## 1. The idea in one sentence
 
-**Borrow stablecoins against your ADA with no interest and no liquidation: your ADA's staking rewards pay the lender, your ADA keeps voting for you, and both sides of every loan are tokens you can sell.**
+**Borrow stablecoins against your ADA with no interest and no liquidation: your ADA's staking rewards pay the lender, your ADA stays staked, and both sides of every loan are tokens you can sell.**
 
 Three short value lines (use them as-is):
-- **For borrowers:** cash for your ADA. No interest, no liquidation, and your ADA keeps voting for you.
+- **For borrowers:** cash for your ADA. No interest, no liquidation, and your ADA stays staked.
+
+App scope (owner decisions, 12 Dec 2026): the app shows no stake pool picker and no voting, and has no Earn page. The protocol still gives the pool to the lender side and the vote to the borrower side (an SDK caller can use both); the app does not show them.
 - **For lenders:** earn ADA staking yield on your stablecoins. Set it once and it keeps lending.
 - **For both:** your position is a token in your wallet. Sell it whenever you want out.
 
@@ -65,9 +67,9 @@ The ADA never stops earning rewards and never stops voting. The ledger itself pa
 
 ### 4.2 One loan, step by step
 
-1. **The lender posts an offer:** an amount of stablecoin, a collateral ratio (250, 300 or 400%), a term (30, 90 or 180 days), what happens at the end of the term, and a stake pool. They receive a **lender token** in their wallet.
-2. **A borrower takes it:** the app reads the current ADA price once, and the borrower locks ADA worth `ratio × amount`. They receive the stablecoins and a **borrower token**, and they can choose a DRep for the locked ADA.
-3. **During the loan:** nothing to do. Rewards flow to the lender side every epoch (the first ones arrive about 20 days after the ADA is locked on mainnet). The lender can withdraw them any time. The borrower can change the vote any time. Nobody can liquidate the borrower, whatever the price does.
+1. **The lender posts an offer:** an amount of stablecoin, a collateral ratio (250, 300 or 400%), a term (30, 90 or 180 days), and what happens at the end of the term (the app delegates to the protocol's default pool). They receive a **lender token** in their wallet.
+2. **A borrower takes it:** the app reads the current ADA price once, and the borrower locks ADA worth `ratio × amount`. They receive the stablecoins and a **borrower token**. (The protocol lets the borrower side choose a DRep for the locked ADA; the app does not show it.)
+3. **During the loan:** nothing to do. Rewards flow to the lender side every epoch (the first ones arrive about 20 days after the ADA is locked on mainnet). The lender can withdraw them any time. Nobody can liquidate the borrower, whatever the price does.
 4. **At the end of the term:** inside a repayment window, the borrower repays exactly what they borrowed (no interest) and takes their ADA back.
 5. **If the borrower does not repay** by the end of a short grace period, the lender side takes the ADA. Because the collateral is 2.5 to 4 times the loan, this only costs the lender money if ADA has fallen a lot.
 
@@ -77,9 +79,9 @@ Example (illustrative, ADA at $0.125): to borrow 1,000 stablecoins at 300%, the 
 
 | Option | What happens | Who it is for |
 |---|---|---|
-| **Pay me back** | The borrower repays; the loan is over. | One-off lending |
-| **Keep lending until a date** | The repayment goes straight back on the market as a new offer, priced at the current ADA price, until the date the lender picked. Fully automatic: the borrower's repayment transaction itself re-creates the offer. | Funds and savers who want "lend for a year and forget it" |
-| **Renew with the same borrower** | The loan rolls over every term with no transaction at all, until either side gives notice (14 days before a renewal date). | Borrowers who want continuity; lenders who check in now and then |
+| **Pay back** | The borrower repays; the loan is over. | One-off lending |
+| **Keep lending** (until a date) | The repayment goes straight back on the market as a new offer, priced at the current ADA price, until the date the lender picked. Fully automatic: the borrower's repayment transaction itself re-creates the offer. | Funds and savers who want "lend for a year and forget it" |
+| **Auto-renew** | The loan rolls over every term with no transaction at all, until either side gives notice (14 days before a renewal date). | Borrowers who want continuity; lenders who check in now and then |
 
 "Keep lending" re-prices the collateral every term, which keeps the lender's protection reset to the chosen ratio. In the back-test it was the safest way to lend for a year.
 
@@ -162,15 +164,15 @@ The app shows a label for each ratio and term combination: **Safe**, **Balanced*
 ## 9. Claims to avoid
 
 Do not say: "trustless price", "risk-free", "guaranteed yield", "safe" as an absolute, "profitable" as a fact, "5 to 9% yield" without "about", "in ADA" and "while lent", "8.6 years" without "from April 2018", or that the vote is protected by anything other than the stake script.
-Safe to say: "no liquidation", "no interest", "the price is read once, when a loan opens", "repayment can never be blocked by the price", "the protocol earns only when lenders earn", "your ADA keeps your vote".
+Safe to say: "no liquidation", "no interest", "the price is read once, when a loan opens", "repayment can never be blocked by the price", "the protocol earns only when lenders earn".
 
 ## 10. Demo story (suggested, about 90 seconds)
 
 1. **Hook (0 to 10 s):** "You love your ADA. You need dollars. Today you either sell it, or borrow and pray you are not liquidated."
 2. **The idea (10 to 25 s):** the three-owners diagram: coins, yield, vote.
-3. **Lender (25 to 40 s):** posts 10,000 stablecoins at 300% for 90 days with "Keep lending until next year"; the risk line reads Safe, covered unless ADA falls more than 67%.
-4. **Borrower (40 to 55 s):** takes it, sees "You lock 24,000 ADA, get 1,000, repay 1,000 by [date], no interest, no liquidation, your ADA keeps your vote", picks a DRep, signs.
-5. **Time-lapse on the local chain (55 to 70 s):** epochs tick (1 minute each), rewards land for the lender; the borrower changes the vote; the lender's attempt to change it fails.
+3. **Lender (25 to 40 s):** posts 10,000 stablecoins at 300% for 90 days with "Keep lending" until next year; the risk line reads Safe, covered unless ADA falls more than 67%.
+4. **Borrower (40 to 55 s):** takes it, sees "You lock 24,000 ADA, get 1,000, repay 1,000 by [date], no interest, no liquidation", signs.
+5. **Time-lapse on the local chain (55 to 70 s):** epochs tick (1 minute each), rewards land for the lender, who withdraws them (10% to the protocol).
 6. **Liquidity (70 to 80 s):** the lender sells (transfers) the lender token to another wallet, which then withdraws the rewards.
 7. **Close (80 to 90 s):** borrower repays, gets the ADA back, the offer re-posts itself at today's price. End card: "YieldLoan. One pile of ADA, three owners. Only possible on Cardano."
 

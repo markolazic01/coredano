@@ -74,3 +74,9 @@ Root `just check` on `v1/sdk`: on-chain green (226 checks), off-chain green (207
 7. `buildTake` takes optional `principalTo` / `borrowerTokenTo`, `buildRepay` optional `collateralTo`, `buildClose` optional `to` (SM-T09, SM-R08, SM-X04 allow any address).
 8. Exports added: `pickCollateral`, `rewardAddressOf`, `NETWORK_PARAMS`, `settingsFromParams`, `priceDecision`, `medianUsd`, `recordFromUsd`; node: `fetchAdaUsd`, `updatePriceOnce`, `loadBlueprint`, `blueprintPath`, `confirmed`, `TUSDC`.
 9. Env keys for deploy / updater (documented for `.env.example`, which `off-chain/` does not own): `PRICE_SIGNER_MNEMONIC`, `PRICE_FIXED_USD`, `PRICE_SOURCES`, `ADMIN_MEMBERS`, `ADMIN_THRESHOLD`, `YIELDLOAN_BLUEPRINT`.
+10. **Fix round (12 Dec, integration), all additive:**
+    - `BuiltTx.parts?: TxPart[]` (the MeshJS parts the transaction was built from) and `rebuild(ctx, w, parts, meta)` from `tx/common.ts`: the devnet negative suite (dn/neg) changes one part of an honest transaction and rebuilds it.
+    - `buildProposeSettings(ctx, w & { settings: Settings; signers: Hex[] })`, `buildApplySettings(ctx, w & { signers: Hex[] })`, `readSettingsProposal(ctx)`: IR-3 (UC10: pause, bounds, treasury). Errors: `bad-terms` (out of range, or nothing changes), `wrong-state` (`settled`, nothing pending), `too-early`.
+    - `Deployment.settings.applyDelayMs?: number`: written by deploy; the builders fall back to `price.applyDelayMs`.
+    - `buildSetPayouts` on a dated Active sets an upper bound `<= due - repay_window_ms` (SEC-01, SM-P04) and refuses with `too-late` (detail `payouts`) once the window is open.
+11. **dn/neg written** (`off-chain/test/v1/negative.integration.test.ts`, 24 tests) and **dn/flows rewritten** (`off-chain/test/v1/flows.integration.test.ts`, 8 tests) against the real blueprint; the note above that dn/neg "is not written yet" is superseded. Run: `just -f off-chain/Justfile integration` (devnet), also from `just test` when the devnet answers.

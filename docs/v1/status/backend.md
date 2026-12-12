@@ -243,3 +243,5 @@ I also ran a smoke test on port 5310 against the running devnet. I started no de
 2. **`decodeSettings(utxo, deployment)`.** Please confirm it returns the v1 `ProtocolSettings` of 3.1, including `paused`, `maxPriceAgeMs`, `minPrice` and `maxPrice`. The API uses these for Take availability and price freshness, and falls back to `deployment.params`.
 3. **`estYieldPct`.** Should it subtract `treasuryShareBps`, that is, multiply by 0.9 on the devnet? Today it does not.
 4. **`updatePriceOnce`.** If the SDK ships it, should the backend call it instead of its own `decide`? To do that it would need a fixed-price option, `{ fixedUsd }`, for the devnet switch.
+
+- **Fix round (12 Dec, integration), additive:** `GET /api/chain/tx-status/:hash` answers `200 { "confirmed": boolean }` (400 on a bad hash, 503 without a chain, 502 `chain_error`), so the app polls a pending transaction without a browser 404 (QA-5). The `/api/chain/*` proxy keeps Blockfrost's 404 for the SDK. `StakeDetail.earnedLovelace` is at least `withdrawable + withdrawn` (QA-4).

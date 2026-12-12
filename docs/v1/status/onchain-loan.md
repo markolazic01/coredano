@@ -122,3 +122,5 @@ No shape changes. These are wording requests for `spec/v1.md` 4.1 and `docs/v1/S
 1. SM-N03: add "the validity range is at most `term_ms` wide" (must fail: a range one ms wider; an upper bound far in the future).
 2. NP-13 / SM-R05 / SM-D03 / SM-T08: add "no reward withdrawal of the position's stake script in a transaction that checks a tagged payout of the loan validator" (must fail: Claim or Repay to `proceeds_to` plus a withdrawal). Mirror it in INTERFACES 1.6 ("Other required parts") for Take, Repay and ClaimDefault.
 3. SM-T07 or SM-G07: add "Take requires `term_ms > repay_window_ms` of the clock it copies".
+
+- **Fix round (12 Dec, integration):** SEC-01 / SM-P04 (`lib/yieldloan/payouts.ak`: SetPayouts on a dated Active needs a finite upper bound `<= due - repay_window_ms`) changes the loan validator: `yieldloan.yieldloan.spend` / `.mint` are now 12397 bytes, hash `b10309b7aaf14c05d926d30dc5c3e79fdc2deeb8fdc1f128a9de53ad` (the check output above is from before it). The auditor's `lib/yieldloan/tests/security.ak` is committed; the Settings inline tests are named `sm_st01_*` (F7).

@@ -128,3 +128,5 @@ error: recipe `check` failed on line 16 with exit code 1
   - `StakeDetail.withdrawals` with the treasury amount.
   - `PRICE_UPDATER=off` disables the price job, and `PRICE_FIXED_USD` publishes a fixed value.
   - `BACKEND_DATA_DIR` sets where the SQLite file lives.
+
+- **Fix round (12 Dec, integration):** IR-3 is implemented in the SDK (`buildProposeSettings` / `buildApplySettings`). EC-13 still does not run in e2e: pausing the one Settings every spec shares would fail the specs beside it, so it runs on its own deployment in dn/flows and the `test.fixme` is replaced by a pointer. IR-2 changed with the owner UI decisions: no "Change pool" / "Change vote" names, no "Vote (DRep)" / "Stake pool" comboboxes; the end-of-term radiogroup is "At the end of the term" with 'Pay back' / 'Keep lending' / 'Auto-renew' and one `data-testid="end-hint"` line.
