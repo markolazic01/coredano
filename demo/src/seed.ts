@@ -158,7 +158,7 @@ async function main(): Promise<void> {
     return;
   }
   const deployment = readDeployment(c.deploymentFile, "devnet");
-  const sdk = await loadSdk();
+  const sdk = await loadSdk(c);
   const provider = devnetProvider(c);
   const actors = new Map<string, Actor>();
   for (const w of wallets) {

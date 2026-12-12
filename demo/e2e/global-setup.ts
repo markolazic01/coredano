@@ -24,7 +24,7 @@ export default async function globalSetup(): Promise<void> {
   if (!health.ok || health.network !== "devnet")
     throw new Error(`backend at ${cfg.backendUrl} is not a healthy devnet backend`);
   const deployment = readDeployment(cfg.deploymentFile, "devnet");
-  const sdk = await loadSdk();
+  const sdk = await loadSdk(cfg);
   const provider = devnetProvider(cfg);
   const unit = deployment.principal.policyId + deployment.principal.assetName;
 

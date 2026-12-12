@@ -65,7 +65,7 @@ export class SpecChain {
     };
     const pool = pools.pools[0]?.id;
     if (pool === undefined) throw new Error("no stake pool on the devnet");
-    return new SpecChain(spec, { sdk: await loadSdk(), provider, deployment, pool, actors });
+    return new SpecChain(spec, { sdk: await loadSdk(cfg), provider, deployment, pool, actors });
   }
 
   label(who: Who): string {
