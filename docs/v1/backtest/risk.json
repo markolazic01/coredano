@@ -1,0 +1,95 @@
+{
+  "source": "Binance ADA/USDT daily closes (ada_daily.json), every start day",
+  "from_day": 17638,
+  "to_day": 20799,
+  "grace_days": 7,
+  "staking_rate": 0.021,
+  "rules": {
+    "safe": "default_pct < 1 and loss_pa < 0.3",
+    "balanced": "default_pct < 5 and loss_pa < staking yield / 3 (staking_rate x ratio)",
+    "aggressive": "otherwise"
+  },
+  "rows": [
+    {
+      "ratio_bps": 25000,
+      "term_days": 30,
+      "label": "safe",
+      "default_pct": 0.22,
+      "loss_pa": 0.14,
+      "fall_covered_pct": 60.0,
+      "worst_fall_pct": 64.3
+    },
+    {
+      "ratio_bps": 25000,
+      "term_days": 90,
+      "label": "balanced",
+      "default_pct": 2.19,
+      "loss_pa": 0.86,
+      "fall_covered_pct": 60.0,
+      "worst_fall_pct": 72.2
+    },
+    {
+      "ratio_bps": 25000,
+      "term_days": 180,
+      "label": "aggressive",
+      "default_pct": 13.04,
+      "loss_pa": 5.44,
+      "fall_covered_pct": 60.0,
+      "worst_fall_pct": 86.9
+    },
+    {
+      "ratio_bps": 30000,
+      "term_days": 30,
+      "label": "safe",
+      "default_pct": 0.0,
+      "loss_pa": 0.0,
+      "fall_covered_pct": 66.7,
+      "worst_fall_pct": 64.3
+    },
+    {
+      "ratio_bps": 30000,
+      "term_days": 90,
+      "label": "safe",
+      "default_pct": 0.46,
+      "loss_pa": 0.14,
+      "fall_covered_pct": 66.7,
+      "worst_fall_pct": 72.2
+    },
+    {
+      "ratio_bps": 30000,
+      "term_days": 180,
+      "label": "aggressive",
+      "default_pct": 7.23,
+      "loss_pa": 2.71,
+      "fall_covered_pct": 66.7,
+      "worst_fall_pct": 86.9
+    },
+    {
+      "ratio_bps": 40000,
+      "term_days": 30,
+      "label": "safe",
+      "default_pct": 0.0,
+      "loss_pa": 0.0,
+      "fall_covered_pct": 75.0,
+      "worst_fall_pct": 64.3
+    },
+    {
+      "ratio_bps": 40000,
+      "term_days": 90,
+      "label": "safe",
+      "default_pct": 0.0,
+      "loss_pa": 0.0,
+      "fall_covered_pct": 75.0,
+      "worst_fall_pct": 72.2
+    },
+    {
+      "ratio_bps": 40000,
+      "term_days": 180,
+      "label": "balanced",
+      "default_pct": 2.12,
+      "loss_pa": 0.76,
+      "fall_covered_pct": 75.0,
+      "worst_fall_pct": 86.9
+    }
+  ]
+}

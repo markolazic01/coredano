@@ -81,7 +81,7 @@ Each component's `Justfile` has a `check` target. The root `check` runs them all
 3. Implement until the tests pass. Any case found while implementing (an edge, a state, a bug) gets its test now, in this loop.
 4. Run `just check` in the component. Fix until it is green. Never weaken a rule, threshold or test to get there.
 5. Self-review with the checklists above. For the contract, the review-contract checklist as well.
-6. Commit. Then append to `docs/stage1/status/<track>.md`: the ticket id, done or blocked, the last lines of the `just check` output, and any interface change you need.
+6. Commit. Then append to `docs/v1/status/<stream>.md` (stage 1: `docs/stage1/status/<track>.md`): the ticket id, done or blocked, the last lines of the `just check` output, and any interface change you need.
 
 Independent review comes last: a separate agent that did not write the code reviews the merged branch (a security review of the contract, a correctness review of the rest). Critical and high findings are fixed before the demo.
 

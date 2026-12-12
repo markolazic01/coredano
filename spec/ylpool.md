@@ -1,7 +1,7 @@
 # YieldLoan pool (`ylpool`)
 
-Status: draft. Build step 4 in [`yieldloan.md`](yieldloan.md#layers-and-build-order),
-started only when steps 1 to 3 pass their tests on preprod.
+Status: roadmap, after v1 ([`v1.md`](v1.md) section 9: "the pooled vault" is a
+non-goal). Written for the stage 1 design; it would lend through v1 offers.
 
 ## Overview
 
