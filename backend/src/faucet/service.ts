@@ -180,9 +180,10 @@ export class FaucetService {
     const enabled = this.enabled;
     const { usdc, lovelace } = this.amounts(deployment);
     const devnet = this.deps.network === "devnet";
+    const enabledNetwork = FAUCET_NETWORKS.includes(this.deps.network);
     const now = this.deps.now();
     const next = (asset: FaucetAsset) =>
-      address === null
+      address === null || !enabledNetwork
         ? null
         : this.deps.ledger.nextAt(
             asset,
@@ -209,7 +210,7 @@ export class FaucetService {
         amount: lovelace.toString(),
         available: enabled && lovelace > 0n && has(lovelace + FEE_RESERVE, "lovelace"),
         nextClaimAt: next("ada"),
-        externalUrl: devnet ? null : TESTNET_FAUCET_URL,
+        externalUrl: enabledNetwork && !devnet ? TESTNET_FAUCET_URL : null,
       },
     };
   }

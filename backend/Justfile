@@ -22,5 +22,11 @@ check:
     npx vitest run --coverage
     npm audit --omit=dev --audit-level=high
 
+# The faucet against the running devnet: needs CARDANO_NETWORK=devnet, INDEXER_URL, YACI_ADMIN_URL
+# and DEPLOYMENT_FILE in the env, and the deployment's DEPLOYER_MNEMONIC (env or off-chain/.env).
+devnet-faucet: _install
+    just -f ../off-chain/Justfile build
+    npx vitest run --config vitest.devnet.config.ts
+
 clean:
     @rm -rf node_modules dist coverage .cache

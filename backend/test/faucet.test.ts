@@ -121,7 +121,11 @@ describe("FAU-NET: never on mainnet", () => {
     const { sent, sender } = recording();
     const faucet = makeFaucet({ network: "mainnet", sender });
     const app = makeApp({ faucet }).app;
-    expect(faucetStatusSchema.parse((await call(app, "/api/faucet")).body).enabled).toBe(false);
+    const status = faucetStatusSchema.parse((await call(app, "/api/faucet")).body);
+    expect(status.enabled).toBe(false);
+    // No link to a testnet faucet either: the app shows no test-funds control at all.
+    expect(status.ada.externalUrl).toBeNull();
+    expect(status.usdc.available || status.ada.available).toBe(false);
     const res = await call(app, "/api/faucet", post({ address: BORROWER, asset: "usdc" }));
     expect(res.status).toBe(404);
     expect(errorSchema.parse(res.body).error.code).toBe("faucet_disabled");

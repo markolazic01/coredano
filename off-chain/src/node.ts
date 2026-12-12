@@ -21,7 +21,7 @@ export {
   type FaucetWallet,
 } from "./deploy/faucet-wallet.js";
 export { createProvider, loadEnv, walletFrom, type ChainProvider, type Env } from "./deploy/env.js";
-export { keygen } from "./deploy/keygen.js";
+export { keygen, newMnemonic } from "./deploy/keygen.js";
 export { blueprintPath, loadBlueprint } from "./deploy/scripts.js";
 export {
   fetchAdaUsd,
