@@ -33,19 +33,10 @@ pub fn validate(datum: PositionDatum, p: Position, tx: Transaction) -> Bool {
   }
   and {
     // SM-P01
-    require(
-      position.lender_present(tx.inputs, p),
-      @"payouts: the lender token is present",
-    ),
-    require(
-      position.mints_nothing(tx.mint, p.policy),
-      @"payouts: nothing minted or burned",
-    ),
+    require(position.lender_present(tx.inputs, p), @"payouts: lender token"),
+    require(position.mints_nothing(tx.mint, p.policy), @"payouts: no mint"),
     // SM-P02, NP-08
-    require(
-      new == with_terms(datum, terms),
-      @"payouts: only the payouts change",
-    ),
+    require(new == with_terms(datum, terms), @"payouts: only payouts"),
     require(output.address == p.output.address, @"payouts: same address"),
     require(output.value == p.output.value, @"payouts: same value"),
     require(output.reference_script == None, @"payouts: no reference script"),
@@ -63,13 +54,8 @@ pub fn validate(datum: PositionDatum, p: Position, tx: Transaction) -> Bool {
 fn before_repay_window(datum: PositionDatum, tx: Transaction) -> Bool {
   when datum is {
     Active { due: Some(due), clock, .. } ->
-      require(
-        time.finite_upper(
-          tx.validity_range,
-          @"payouts: a finite upper bound on a dated loan",
-        ) <= due - clock.repay_window_ms,
-        @"payouts: before the repay window opens",
-      )
+      // Short traces here and above: the loan validator must stay under 12 KiB.
+      time.finite_upper(tx.validity_range, @"payouts: upper") <= due - clock.repay_window_ms
     _ -> True
   }
 }
