@@ -27,8 +27,8 @@ describe("routes (UX_SPEC.md section 2)", () => {
   });
 
   it.each([
-    ["/borrow", /Cash for your ADA/],
-    ["/market", /Cash for your ADA/],
+    ["/borrow", /Borrow against your ADA/],
+    ["/market", /Borrow against your ADA/],
     ["/loans", /Portfolio/],
     ["/crash-test", /Lend tUSDC/],
   ])("old route %s redirects", async (path, heading) => {

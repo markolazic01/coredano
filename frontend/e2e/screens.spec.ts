@@ -56,9 +56,7 @@ async function withWallet(page: Page): Promise<void> {
 test.describe("no wallet", () => {
   test("borrow, first visit", async ({ page }) => {
     await page.goto("/");
-    await expect(
-      page.getByRole("region", { name: "All offers" }),
-    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "Offers" })).toBeVisible();
     await shot(page, "borrow-first-visit");
   });
   test("portfolio asks to connect", async ({ page }) => {
@@ -100,23 +98,35 @@ test.describe("with the Mock wallet", () => {
 
   test("borrow", async ({ page }) => {
     await page.goto("/");
-    await expect(
-      page.getByRole("region", { name: "Best for you" }),
-    ).toBeVisible();
+    await expect(page.getByTestId("max-borrow")).toBeVisible();
     await shot(page, "borrow");
   });
 
-  test("borrow, filtered to renewable", async ({ page }) => {
+  test("borrow, filtered to 180 days", async ({ page }) => {
     await page.goto("/");
-    await page.getByLabel("Ends").selectOption("renewable");
-    await shot(page, "borrow-filter-renewable");
+    await page
+      .getByRole("radiogroup", { name: "Term" })
+      .getByRole("radio", { name: "180 d" })
+      .click();
+    await shot(page, "borrow-filter-180");
+  });
+
+  test("borrow, ADA price history", async ({ page }) => {
+    await page.goto("/");
+    await page
+      .getByRole("button", { name: /^ADA price .*Open price history$/ })
+      .click();
+    const sheet = page.getByRole("dialog", { name: "ADA price" });
+    await expect(
+      sheet.getByRole("radiogroup", { name: "Range" }),
+    ).toBeVisible();
+    await shot(page, "borrow-price", { fullPage: false });
   });
 
   test("borrow, pre-sign summary", async ({ page }) => {
     await page.goto("/");
     await page
-      .getByRole("region", { name: "Best for you" })
-      .getByRole("button", { name: /^Borrow/ })
+      .getByRole("button", { name: "Review: borrow 500 tUSDC for 90 days" })
       .click();
     const sheet = page.getByRole("dialog");
     await expect(
