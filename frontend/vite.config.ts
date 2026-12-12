@@ -9,8 +9,9 @@ const local = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 export default defineConfig({
   plugins: [react()],
   envDir: "..",
-  // The SDK is linked from ../off-chain; let the dev server read it.
-  server: { fs: { allow: [".", "../off-chain"] } },
+  // The SDK is linked from ../off-chain, and the mock API imports the
+  // back-test table (docs/v1/backtest/risk.json); let the dev server read them.
+  server: { fs: { allow: [".", "../off-chain", "../docs/v1/backtest"] } },
   // Same versions in both trees: load Mesh once, not once per tree.
   // Some of Mesh's dependencies still say `global` for the global object.
   define: { global: "globalThis" },
@@ -34,6 +35,7 @@ export default defineConfig({
   build: { reportCompressedSize: true },
   test: {
     environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["./src/test/setup.ts"],
     coverage: {
       provider: "v8",

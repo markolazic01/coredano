@@ -1,387 +1,277 @@
+// The offer book (spec/v1.md 7, Borrow; UC2): who can take which offer, the
+// filters, the sorting and "Best for you".
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type { OfferView } from "./api/schemas";
+import { offerRow } from "../test/views";
+import { MOCK_ADDRESS, MOCK_LENDER, MOCK_NOW } from "./api/mocks/fixtures";
+import type { FixtureKey } from "./api/mocks/ids";
+import type { OfferRow } from "./api/schemas";
 import {
   adaCeil,
   buildBook,
   compareBest,
   fillability,
+  matches,
   NETWORK_COSTS_LOVELACE,
+  SORT_LABELS,
   type BookContext,
-  type BookRow,
+  type BookFilter,
   type SortKey,
 } from "./offerBook";
+import { SUBMIT_MARGIN_MS } from "./position";
 
-const DAY = 86_400_000;
-const NOW = 1_800_000_000_000;
-const ME = "addr_test1me";
-
-function offer(o: Partial<OfferView> = {}): OfferView {
-  return {
-    name: "n",
-    utxo: { txHash: "t", outputIndex: 0 },
-    lender: { address: "addr_test1lender", stake: { type: "key", hash: "l" } },
-    principal: { policyId: "p", assetName: "a" },
-    principalAmount: 500_000_000n,
-    repayAmount: 500_000_000n,
-    collateralLovelace: 3_571_000_000n,
-    durationMs: 91 * DAY,
-    expiresAt: NOW + 3 * DAY,
-    loanSizePct: 40,
-    lenderAprPct: 5.2,
-    ...o,
-  };
-}
+const ADA = 1_000_000n;
+const BOOK: FixtureKey[] = [
+  "book-safe",
+  "book-renewable",
+  "book-keep",
+  "book-small",
+  "book-big",
+  "lender-waiting",
+  "lender-reposted",
+];
+const offers = (): OfferRow[] => BOOK.map((k) => offerRow(k));
+const safe = offerRow("book-safe");
+const need = (o: OfferRow) =>
+  (o.quote?.collateralLovelace ?? 0n) + NETWORK_COSTS_LOVELACE;
 
 const ctx = (o: Partial<BookContext> = {}): BookContext => ({
-  now: NOW,
-  maxValidityMs: 600_000,
+  now: MOCK_NOW,
   paused: false,
+  priceFresh: true,
   wallet: {
-    address: ME,
-    spendableLovelace: 4_120_000_000n,
+    spendableLovelace: 10_000n * ADA,
     hasCollateral: true,
+    address: MOCK_ADDRESS,
   },
   wrongNetwork: false,
   pending: new Set(),
   ...o,
 });
+const ANY: BookFilter = {
+  ask: null,
+  termDays: null,
+  ratioBps: null,
+  end: "any",
+};
 
-describe("fillability (UX_SPEC.md section 5)", () => {
-  it("a funded wallet can fill an open offer", () => {
-    expect(fillability(offer(), ctx()).kind).toBe("fillable");
+describe("fillability: the first reason that applies wins (UC2)", () => {
+  it("fillable with enough ADA plus network costs and a collateral UTxO", () => {
+    expect(
+      fillability(
+        safe,
+        ctx({
+          wallet: {
+            spendableLovelace: need(safe),
+            hasCollateral: true,
+            address: MOCK_ADDRESS,
+          },
+        }),
+      ),
+    ).toEqual({ kind: "fillable" });
   });
-
-  it("balance = collateral + 1 ADA says 'need 1 more ADA', with the numbers", () => {
+  it("one lovelace short says exactly how much", () => {
     const f = fillability(
-      offer(),
+      safe,
       ctx({
         wallet: {
-          address: ME,
-          spendableLovelace: 3_572_000_000n,
+          spendableLovelace: need(safe) - 1n,
           hasCollateral: true,
+          address: MOCK_ADDRESS,
         },
       }),
     );
     expect(f).toEqual({
       kind: "need-ada",
-      shortLovelace: 1_000_000n,
-      needLovelace: 3_571_000_000n + NETWORK_COSTS_LOVELACE,
-      haveLovelace: 3_572_000_000n,
+      shortLovelace: 1n,
+      needLovelace: need(safe),
+      haveLovelace: need(safe) - 1n,
     });
+    expect(adaCeil(1n)).toBe(1n);
   });
-
-  it("exactly collateral + network costs is enough", () => {
-    const have = 3_571_000_000n + NETWORK_COSTS_LOVELACE;
-    expect(
-      fillability(
-        offer(),
-        ctx({
-          wallet: { address: ME, spendableLovelace: have, hasCollateral: true },
-        }),
-      ).kind,
-    ).toBe("fillable");
-  });
-
-  it("flags a missing collateral UTxO", () => {
-    expect(
-      fillability(
-        offer(),
-        ctx({
-          wallet: {
-            address: ME,
-            spendableLovelace: 9_000_000_000n,
-            hasCollateral: false,
-          },
-        }),
-      ).kind,
-    ).toBe("no-collateral");
-  });
-
-  it.each<[string, Partial<BookContext>, Partial<OfferView>, string]>([
-    ["no wallet", { wallet: null }, {}, "no-wallet"],
-    ["wrong network", { wrongNetwork: true }, {}, "wrong-network"],
-    ["paused", { paused: true }, {}, "paused"],
-    ["expired", {}, { expiresAt: NOW - 1 }, "expired"],
-    ["status says closed (LC-09)", {}, { status: "accepted" }, "expired"],
+  it.each<[string, Partial<BookContext>, string]>([
+    ["no wallet", { wallet: null }, "no-wallet"],
+    ["wrong network", { wrongNetwork: true }, "wrong-network"],
+    ["paused (EC-13)", { paused: true }, "paused"],
+    ["stale price (spec 4.3)", { priceFresh: false }, "price-stale"],
     [
-      "expires inside the accept validity range",
-      {},
-      { expiresAt: NOW + 600_000 },
+      "about to expire",
+      { now: (safe.expiresAt ?? 0) - SUBMIT_MARGIN_MS },
       "expiring",
     ],
-    ["never indexed", {}, { expiresAt: null }, "expiring"],
+    ["in flight", { pending: new Set([safe.id]) }, "pending"],
     [
-      "own offer",
-      {},
-      { lender: { address: ME, stake: { type: "key", hash: "x" } } },
-      "own",
-    ],
-    ["being filled", { pending: new Set(["n"]) }, {}, "pending"],
-  ])("%s", (_, c, o, kind) => {
-    expect(fillability(offer(o), ctx(c)).kind).toBe(kind);
-  });
-
-  it("the first reason wins: no wallet beats everything (property)", () => {
-    fc.assert(
-      fc.property(fc.boolean(), fc.boolean(), (paused, wrongNetwork) => {
-        expect(
-          fillability(
-            offer({ expiresAt: NOW - 1 }),
-            ctx({ wallet: null, paused, wrongNetwork }),
-          ).kind,
-        ).toBe("no-wallet");
-      }),
-    );
-  });
-
-  it("more ADA never makes an offer unfillable (property)", () => {
-    fc.assert(
-      fc.property(
-        fc.bigInt({ min: 0n, max: 10n ** 13n }),
-        fc.bigInt({ min: 0n, max: 10n ** 13n }),
-        fc.bigInt({ min: 1n, max: 10n ** 12n }),
-        (a, b, collateral) => {
-          const [lo, hi] = a < b ? [a, b] : [b, a];
-          const at = (s: bigint) =>
-            fillability(
-              offer({ collateralLovelace: collateral }),
-              ctx({
-                wallet: {
-                  address: ME,
-                  spendableLovelace: s,
-                  hasCollateral: true,
-                },
-              }),
-            ).kind === "fillable";
-          expect(!at(lo) || at(hi)).toBe(true);
-          // and the shortfall is exact
-          const f = fillability(
-            offer({ collateralLovelace: collateral }),
-            ctx({
-              wallet: {
-                address: ME,
-                spendableLovelace: lo,
-                hasCollateral: true,
-              },
-            }),
-          );
-          if (f.kind === "need-ada")
-            expect(lo + f.shortLovelace).toBe(
-              collateral + NETWORK_COSTS_LOVELACE,
-            );
-        },
-      ),
-    );
-  });
-});
-
-describe("adaCeil", () => {
-  it("rounds a shortfall up to whole ADA", () => {
-    expect(adaCeil(1n)).toBe(1n);
-    expect(adaCeil(1_000_000n)).toBe(1n);
-    expect(adaCeil(1_000_001n)).toBe(2n);
-  });
-});
-
-const offerArb = fc.record({
-  name: fc.string({ minLength: 1, maxLength: 8 }),
-  principal: fc.integer({ min: 1, max: 5000 }),
-  extra: fc.integer({ min: 0, max: 50 }),
-  ada: fc.integer({ min: 10, max: 20_000 }),
-  days: fc.constantFrom(30, 91, 182, 365, 45),
-  size: fc.integer({ min: 20, max: 60 }),
-  own: fc.boolean(),
-  expired: fc.boolean(),
-});
-
-type OfferSeed = typeof offerArb extends fc.Arbitrary<infer T> ? T : never;
-
-const toOffers = (seeds: OfferSeed[]) => {
-  const seen = new Set<string>();
-  return seeds.flatMap((s, i) => {
-    const name = `${s.name}-${String(i)}`;
-    if (seen.has(name)) return [];
-    seen.add(name);
-    const p = BigInt(s.principal) * 1_000_000n;
-    return [
-      offer({
-        name,
-        principalAmount: p,
-        repayAmount: p + (p * BigInt(s.extra)) / 1000n,
-        collateralLovelace: BigInt(s.ada) * 1_000_000n,
-        durationMs: s.days * DAY,
-        loanSizePct: s.size,
-        expiresAt: s.expired ? NOW - 1 : NOW + DAY,
-        lender: {
-          address: s.own ? ME : "addr_test1other",
-          stake: { type: "key", hash: "x" },
-        },
-      }),
-    ];
-  });
-};
-
-const askArb = fc.record({
-  principal: fc.option(
-    fc.integer({ min: 1, max: 5000 }).map((n) => BigInt(n) * 1_000_000n),
-    { nil: null },
-  ),
-  termMs: fc.option(
-    fc.constantFrom(30, 91, 182, 365).map((d) => d * DAY),
-    { nil: null },
-  ),
-});
-
-describe("the book (model-based filter and sort)", () => {
-  it("ranks every offer and never hides by term; the filter hides exactly the unfillable (property)", () => {
-    fc.assert(
-      fc.property(
-        fc.array(offerArb, { maxLength: 25 }),
-        askArb,
-        fc.constantFrom<SortKey>("best", "biggest", "shortest", "longest"),
-        fc.boolean(),
-        fc.bigInt({ min: 0n, max: 30_000_000_000n }),
-        (seeds, ask, sort, only, spendable) => {
-          const offers = toOffers(seeds);
-          const c = ctx({
-            wallet: {
-              address: ME,
-              spendableLovelace: spendable,
-              hasCollateral: true,
-            },
-          });
-          const book = buildBook(offers, c, { ask, sort, onlyFillable: only });
-          // Model: expired offers of others drop out; own expired offers stay so they can be cancelled.
-          const visible = offers.filter(
-            (o) => (o.expiresAt ?? 0) > NOW || o.lender.address === ME,
-          );
-          const fillable = visible.filter(
-            (o) => fillability(o, c).kind === "fillable",
-          );
-          expect(book.rows.length + book.hidden).toBe(visible.length);
-          expect(new Set(book.rows.map((r) => r.offer.name))).toEqual(
-            new Set((only ? fillable : visible).map((o) => o.name)),
-          );
-          expect(
-            book.rows.every((r) => !only || r.fill.kind === "fillable"),
-          ).toBe(true);
-          // Different term is a tag, never a filter.
-          for (const r of book.rows)
-            expect(r.differentTerm).toBe(
-              ask.termMs !== null && r.offer.durationMs !== ask.termMs,
-            );
-          // The promoted row is the best fillable one, or none when nothing is fillable.
-          expect(book.best === null).toBe(fillable.length === 0);
-          if (book.best) expect(book.best.fill.kind).toBe("fillable");
-          // Sorted by the chosen key.
-          for (let i = 1; i < book.rows.length; i++) {
-            const a = book.rows[i - 1]?.offer;
-            const b = book.rows[i]?.offer;
-            if (!a || !b) throw new Error("row missing");
-            if (sort === "biggest")
-              expect(a.principalAmount >= b.principalAmount).toBe(true);
-            if (sort === "shortest")
-              expect(a.durationMs <= b.durationMs).toBe(true);
-            if (sort === "longest")
-              expect(a.durationMs >= b.durationMs).toBe(true);
-          }
-        },
-      ),
-    );
-  });
-
-  it("best for you puts every fillable row before every unfillable one (property)", () => {
-    fc.assert(
-      fc.property(
-        fc.array(offerArb, { maxLength: 20 }),
-        askArb,
-        (seeds, ask) => {
-          const book = buildBook(
-            toOffers(seeds),
-            ctx({
-              wallet: {
-                address: ME,
-                spendableLovelace: 5_000_000_000n,
-                hasCollateral: true,
-              },
-            }),
-            {
-              ask,
-              sort: "best",
-              onlyFillable: false,
-            },
-          );
-          const kinds = book.rows.map((r) => r.fill.kind === "fillable");
-          const firstUnfillable = kinds.indexOf(false);
-          expect(
-            firstUnfillable === -1 ||
-              kinds.slice(firstUnfillable).every((k) => !k),
-          ).toBe(true);
-        },
-      ),
-    );
-  });
-
-  it("best for you: closest term, then closest amount, then lowest extra, then lowest loan size", () => {
-    const row = (o: Partial<OfferView>): BookRow => ({
-      offer: offer(o),
-      fill: { kind: "fillable" },
-      differentTerm: false,
-    });
-    const cmp = compareBest({ principal: 500_000_000n, termMs: 91 * DAY });
-    expect(
-      cmp(row({ durationMs: 91 * DAY }), row({ durationMs: 182 * DAY })),
-    ).toBeLessThan(0);
-    expect(
-      cmp(
-        row({ principalAmount: 490_000_000n }),
-        row({ principalAmount: 800_000_000n }),
-      ),
-    ).toBeLessThan(0);
-    expect(
-      cmp(
-        row({ repayAmount: 500_000_000n }),
-        row({ repayAmount: 502_500_000n }),
-      ),
-    ).toBeLessThan(0);
-    expect(
-      cmp(row({ loanSizePct: 30 }), row({ loanSizePct: 40 })),
-    ).toBeLessThan(0);
-  });
-
-  it("with nothing fillable, names the closest shortfall", () => {
-    const book = buildBook(
-      [
-        offer({ name: "a", collateralLovelace: 5_000_000_000n }),
-        offer({ name: "b", collateralLovelace: 4_000_000_000n }),
-      ],
-      ctx({
-        wallet: {
-          address: ME,
-          spendableLovelace: 3_590_000_000n,
-          hasCollateral: true,
-        },
-      }),
+      "no collateral UTxO",
       {
-        ask: { principal: null, termMs: null },
-        sort: "best",
-        onlyFillable: true,
+        wallet: {
+          spendableLovelace: 10_000n * ADA,
+          hasCollateral: false,
+          address: MOCK_ADDRESS,
+        },
       },
-    );
-    expect(book.rows).toHaveLength(0);
-    expect(book.hidden).toBe(2);
-    expect(book.closestShortLovelace).toBe(412_000_000n);
+      "no-collateral",
+    ],
+  ])("%s", (_name, o, kind) => {
+    expect(fillability(safe, ctx(o)).kind).toBe(kind);
   });
+  it("a row without a quote counts as a stale price", () => {
+    expect(fillability({ ...safe, quote: null }, ctx()).kind).toBe(
+      "price-stale",
+    );
+  });
+  it("one's own offer", () => {
+    const own = {
+      spendableLovelace: 10_000n * ADA,
+      hasCollateral: true,
+      address: MOCK_LENDER,
+    };
+    expect(safe.holders.lender).toBe(MOCK_LENDER);
+    expect(fillability(safe, ctx({ wallet: own })).kind).toBe("own");
+    expect(fillability(offerRow("lender-waiting"), ctx()).kind).toBe("own");
+    expect(fillability(safe, ctx()).kind).toBe("fillable");
+  });
+  it("an ADA shortfall is always exact (property)", () => {
+    fc.assert(
+      fc.property(fc.bigInt({ min: 0n, max: 100_000n * ADA }), (have) => {
+        const f = fillability(
+          safe,
+          ctx({
+            wallet: {
+              spendableLovelace: have,
+              hasCollateral: true,
+              address: MOCK_ADDRESS,
+            },
+          }),
+        );
+        if (have >= need(safe)) expect(f.kind).toBe("fillable");
+        else
+          expect(f).toMatchObject({
+            kind: "need-ada",
+            shortLovelace: need(safe) - have,
+          });
+      }),
+      { seed: 42 },
+    );
+  });
+});
 
-  it("the filter means nothing without a wallet: everything shows", () => {
-    const book = buildBook([offer()], ctx({ wallet: null }), {
-      ask: { principal: null, termMs: null },
+describe("filters", () => {
+  it("by term, ratio and end of term; 'any' passes everything", () => {
+    expect(matches(safe, ANY)).toBe(true);
+    expect(matches(safe, { ...ANY, termDays: 90 })).toBe(true);
+    expect(matches(safe, { ...ANY, termDays: 30 })).toBe(false);
+    expect(matches(safe, { ...ANY, ratioBps: 30_000 })).toBe(true);
+    expect(matches(safe, { ...ANY, ratioBps: 25_000 })).toBe(false);
+    expect(
+      matches(offerRow("book-renewable"), { ...ANY, end: "renewable" }),
+    ).toBe(true);
+    expect(matches(safe, { ...ANY, end: "renewable" })).toBe(false);
+  });
+});
+
+describe("buildBook", () => {
+  it("shows only waiting offers, and counts what the filters hide", () => {
+    const list = [...offers(), offerRow("lender-expired")];
+    const b = buildBook(list, ctx(), {
+      filter: { ...ANY, end: "renewable" },
+      sort: "best",
+      onlyFillable: false,
+    });
+    expect(b.rows.map((r) => r.offer.terms.end.kind)).toEqual(["renewable"]);
+    expect(b.hidden).toBe(offers().length - 1);
+  });
+  it("Best for you: fillable, closest to the ask", () => {
+    const b = buildBook(offers(), ctx(), {
+      filter: { ...ANY, ask: 250n * ADA },
+      sort: "best",
+      onlyFillable: false,
+    });
+    expect(b.best?.offer.terms.principalAmount).toBe(250n * ADA);
+    expect(b.rows[0]?.fill.kind).toBe("fillable");
+  });
+  it("no best without a wallet; 'only offers I can take' needs a wallet", () => {
+    const b = buildBook(offers(), ctx({ wallet: null }), {
+      filter: ANY,
       sort: "best",
       onlyFillable: true,
     });
-    expect(book.rows).toHaveLength(1);
-    expect(book.hidden).toBe(0);
-    expect(book.closestShortLovelace).toBeNull();
+    expect(b.best).toBeNull();
+    expect(b.rows).toHaveLength(offers().length);
+    expect(b.closestShortLovelace).toBeNull();
+  });
+  it("only offers I can take hides the rest", () => {
+    const b = buildBook(offers(), ctx(), {
+      filter: ANY,
+      sort: "best",
+      onlyFillable: true,
+    });
+    expect(b.rows.every((r) => r.fill.kind === "fillable")).toBe(true);
+    expect(b.hidden).toBeGreaterThan(0);
+  });
+  it("with nothing fillable, the smallest shortfall", () => {
+    const poor = ctx({
+      wallet: {
+        spendableLovelace: 100n * ADA,
+        hasCollateral: true,
+        address: MOCK_ADDRESS,
+      },
+    });
+    const b = buildBook(offers(), poor, {
+      filter: ANY,
+      sort: "best",
+      onlyFillable: false,
+    });
+    expect(b.best).toBeNull();
+    const shorts = b.rows.flatMap((r) =>
+      r.fill.kind === "need-ada" ? [r.fill.shortLovelace] : [],
+    );
+    expect(b.closestShortLovelace).toBe(
+      shorts.reduce((m, s) => (s < m ? s : m)),
+    );
+  });
+  it.each<[SortKey, (a: OfferRow, b: OfferRow) => boolean]>([
+    ["biggest", (a, b) => a.terms.principalAmount >= b.terms.principalAmount],
+    ["shortest", (a, b) => a.terms.termMs <= b.terms.termMs],
+    ["longest", (a, b) => a.terms.termMs >= b.terms.termMs],
+    [
+      "safest",
+      (a, b) =>
+        (a.risk?.fallCoveredPct ?? 0) >= (b.risk?.fallCoveredPct ?? 0) ||
+        a.terms.ratioBps >= b.terms.ratioBps,
+    ],
+  ])("sorts by %s", (sort, ordered) => {
+    const rows = buildBook(offers(), ctx(), {
+      filter: ANY,
+      sort,
+      onlyFillable: false,
+    }).rows;
+    for (let i = 1; i < rows.length; i++) {
+      const a = rows[i - 1]?.offer;
+      const b = rows[i]?.offer;
+      if (a && b) expect(ordered(a, b)).toBe(true);
+    }
+    expect(SORT_LABELS[sort].length).toBeGreaterThan(3);
+  });
+  it("compareBest puts a fillable row before any other, whatever the ask (property)", () => {
+    const rows = offers().map((offer) => ({
+      offer,
+      fill: fillability(offer, ctx()),
+    }));
+    fc.assert(
+      fc.property(
+        fc.option(fc.bigInt({ min: 0n, max: 10_000n * ADA }), { nil: null }),
+        (ask) => {
+          const sorted = [...rows].sort(compareBest(ask));
+          const firstOther = sorted.findIndex(
+            (r) => r.fill.kind !== "fillable",
+          );
+          if (firstOther >= 0)
+            expect(
+              sorted.slice(firstOther).every((r) => r.fill.kind !== "fillable"),
+            ).toBe(true);
+        },
+      ),
+      { seed: 42 },
+    );
   });
 });
