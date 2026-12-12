@@ -221,16 +221,23 @@ describe.skipIf(!devnetUp)("dn/flows", () => {
     // wide), so only then can the range end at the last slot (EC-04); one slot more fails.
     const last = due + active.clock.graceMs;
     await until(last - 19_000);
-    // Built once, first: the builder refuses within the 10 s submit margin, and the two
-    // refusals below take seconds. The honest transaction stays valid until `last`.
-    const honest = await buildRepay(net.ctx, { ...(await net.input(borrower)), positionId: id });
+    // Built first, once per judge (the node judge needs declared budgets): the builder refuses
+    // within the 10 s submit margin, and the two refusals below take seconds. The honest
+    // transaction stays valid until `last`.
+    const input = { ...(await net.input(borrower)), positionId: id };
+    const [honest, declared] = await Promise.all([
+      buildRepay(net.ctx, input),
+      buildRepay(net.nodeCtx, input),
+    ]);
     expect(honest.validTo).toBe(last);
-    const parts = honest.parts ?? [];
-    const upper = slotOf(parts, "invalidHereafter");
-    await net.refusedTwice(async () => ({
+    const oneSlotLate = (built: typeof honest) => {
+      const parts = built.parts ?? [];
+      return withSlots(parts, { invalidHereafter: slotOf(parts, "invalidHereafter") + 1 });
+    };
+    await net.refusedTwice(async (_ctx, mode) => ({
       payer: borrower,
       w: await net.input(borrower),
-      parts: withSlots(parts, { invalidHereafter: upper + 1 }),
+      parts: oneSlotLate(mode === "local" ? honest : declared),
     }));
     await net.send(borrower, honest);
     const ended = await readPosition(net.ctx, id);

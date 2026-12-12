@@ -55,3 +55,4 @@ Ship YieldLoan v1 as specified in `spec/v1.md` (product, state machines, use cas
 - 2026-12-12 19:08 UTC: fix round: frontend owner UI decisions + F5/QA-2/QA-3/QA-5 committed (519 unit tests green). Next: e2e helpers, docs, dn/flows confirm, final checks.
 - 2026-12-12 19:19 UTC: fix round: e2e/demo follow the owner UI decisions, QA-6 exact chip match, EC-13 moved to dn/flows (demo unit 99/99). Next: docs (spec 7, STATE_MACHINES, PRODUCT_BRIEF, INTERFACES), dn/flows confirm, final checks.
 - 2026-12-12 19:22 UTC: fix round: docs: spec 7, brief, STATE_MACHINES dn map, status interface notes committed. Next: dn/flows confirm, screenshots, final checks.
+- 2026-12-12 19:25 UTC: fix round: screenshots re-shot (34, axe in Chromium). Next: dn/flows confirm, final just check / just test / e2e.
