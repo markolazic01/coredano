@@ -17,13 +17,13 @@ test("UC7 NP-06 SM-D01 SM-D02 SM-D04: after grace the lender claims; the borrowe
 
   // NP-06: before due + grace there is no claim, and the app says when.
   await gotoPosition(lender, loan.id);
-  await expect(lender.getByText(ERRORS.claimFrom)).toBeVisible();
+  await expect(lender.getByText(ERRORS.claimFrom).first()).toBeVisible();
   await expectNoAction(lender, "Lender side", ACTIONS.claim);
 
   await waitPhase(loan.id, ["claimable"], 6 * MINUTE);
   // Too late to repay: the borrower is told plainly.
   await gotoPosition(borrower, loan.id);
-  await expect(borrower.getByText(ERRORS.tooLate)).toBeVisible();
+  await expect(borrower.getByText(ERRORS.tooLate).first()).toBeVisible();
   await expectNoAction(borrower, "Borrower side", ACTIONS.repay);
 
   expect(await act(lender, loan.id, "Lender side", ACTIONS.claim, { done: DONE.claim })).toMatch(

@@ -455,7 +455,13 @@ describe("statusOf: every state has words (spec 7: no blank states)", () => {
       "Offer expired. Close it to take back 300 tUSDC.",
       true,
     ],
-    ["lender-running", "lender", "Renewing", "Renews on 31 Dec 2026.", false],
+    [
+      "lender-running",
+      "lender",
+      "Renewing",
+      "Renews on 31 Dec 2026; give notice by 17 Dec 2026.",
+      false,
+    ],
     [
       "lender-lent",
       "lender",
@@ -554,7 +560,11 @@ describe("statusOf: every state has words (spec 7: no blank states)", () => {
       now: (v.renewal?.noticeBy ?? 0) + 1,
     });
     expect(late.detail).toMatch(/^Notice given now makes it due on/);
-    expect(statusOf(v, "lender", true, sctx).detail).toMatch(/^Give notice by/);
+    expect(statusOf(v, "lender", true, sctx).detail).toMatch(
+      /^Notice by then ends it on/,
+    );
+    // Spec 4.1: the headline always names the next renewal and a notice date still ahead.
+    expect(late.headline).toMatch(/^Renews on .+; give notice by .+\.$/);
   });
 
   it("closed after repayment or default says so", () => {

@@ -21,7 +21,7 @@ test("UC6 SM-R01 NP-07 SM-N01 SM-N02 SM-N03 NP-09: borrower gives notice, then r
 
   // Running: renews by itself, no repayment (SM-R01) and no claim (NP-07).
   await gotoPosition(borrower, loan.id);
-  await expect(borrower.getByText(COPY.renews)).toBeVisible();
+  await expect(borrower.getByText(COPY.renews).first()).toBeVisible();
   await expectNoAction(borrower, "Borrower side", ACTIONS.repay);
   await gotoPosition(lender, loan.id);
   await expectNoAction(lender, "Lender side", ACTIONS.claim);
@@ -49,7 +49,7 @@ test("UC6 SM-R01 NP-07 SM-N01 SM-N02 SM-N03 NP-09: borrower gives notice, then r
 
   // NP-09: notice is given once; neither side is offered it again.
   await gotoPosition(borrower, loan.id);
-  await expect(borrower.getByText(COPY.noticeGiven)).toBeVisible();
+  await expect(borrower.getByText(COPY.noticeGiven).first()).toBeVisible();
   await expectNoAction(borrower, "Borrower side", ACTIONS.notice);
   await gotoPosition(lender, loan.id);
   await expectNoAction(lender, "Lender side", ACTIONS.notice);
@@ -70,7 +70,10 @@ test("@full UC6 SM-N02: the lender side can give notice too", async ({ lender })
   expect(v.actions.lender).not.toContain("giveNotice");
 });
 
-test("@full UC6 SM-N01 fails: a Pay me back loan never offers notice", async ({ borrower, lender }) => {
+test("@full UC6 SM-N01 fails: a Pay me back loan never offers notice", async ({
+  borrower,
+  lender,
+}) => {
   const chain = await chainFor("uc6");
   const loan = await chain.loan({ amountUsdc: 72, termMs: 30 * MINUTE });
   for (const [page, s] of [
