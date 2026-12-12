@@ -64,6 +64,11 @@ describe("settingsProblem", () => {
     ["a zero min principal", { minPrincipal: 0n }, "min_principal"],
     ["a negative fee", { feePerYearPpm: -1 }, "fees"],
     ["a zero max validity", { maxValidityMs: 0 }, "max_validity_ms"],
+    ["a window under a minute", { repayWindowMs: 59_999 }, "at least a minute"],
+    ["a fixed fee above 100%", { feeFixedPpm: 1_000_001 }, "above 100%"],
+    ["a yearly fee above 100%", { feePerYearPpm: 1_000_001 }, "above 100%"],
+    ["an accept range above three hours", { maxValidityMs: 10_800_001 }, "three hours"],
+    ["a short policy id", { principal: { policyId: "00", assetName: "" } }, "principal asset"],
   ])("refuses %s", (_case, change, problem) => {
     expect(settingsProblem({ ...admissible, ...change })).toContain(problem);
   });

@@ -224,3 +224,58 @@ test payout_tag_is_the_bare_position_name() {
   let tag: Data = name()
   payout.tag(name()) == transaction.InlineDatum(tag)
 }
+
+const junk_policy = #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+fn with_junk(o: Output) -> Output {
+  Output { ..o, value: assets.add(o.value, junk_policy, "junk", 1) }
+}
+
+test repay_with_a_foreign_token_in_the_lender_payout_fails() fail {
+  with_payouts(
+    [
+      with_junk(lender_payout(name(), terms().repay_amount, reserve)),
+      borrower_payout(collateral()),
+    ],
+  )
+    |> repay
+}
+
+test repay_with_a_foreign_token_in_the_borrower_payout_fails() fail {
+  with_payouts(
+    [
+      lender_payout(name(), terms().repay_amount, reserve),
+      with_junk(borrower_payout(collateral())),
+    ],
+  )
+    |> repay
+}
+
+test repay_returning_the_collateral_with_principal_tokens_fails() fail {
+  // Not even the principal asset may ride along with the borrower's ADA.
+  with_payouts(
+    [
+      lender_payout(name(), terms().repay_amount, reserve),
+      Output {
+        ..borrower_payout(collateral()),
+        value: assets.add(
+          assets.from_lovelace(collateral()),
+          terms().principal_asset.policy_id,
+          terms().principal_asset.asset_name,
+          1,
+        ),
+      },
+    ],
+  )
+    |> repay
+}
+
+test repay_overpaying_the_lender_in_the_principal_asset_succeeds() {
+  with_payouts(
+    [
+      lender_payout(name(), terms().repay_amount + 5, reserve + 1_000_000),
+      borrower_payout(collateral() + 1_000_000),
+    ],
+  )
+    |> repay
+}

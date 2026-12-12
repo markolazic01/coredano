@@ -133,9 +133,17 @@ The `current` value of the Settings datum is a `ProtocolSettings`:
 | `paused`                               | Stops new offers and new loans only.                 |
 
 The Settings validator admits a value only inside these ranges, so every loan
-has an ordered life (see Time): `min_principal > 0`,
-`0 < repay_window_ms < min_duration_ms <= max_duration_ms`, `grace_ms >= 0`,
-both fees `>= 0`, and `max_validity_ms > 0`.
+has an ordered life (see Time) and the admin cannot set a value that traps or
+overcharges the loans opened under it:
+
+- `min_principal > 0`
+- `60_000 <= repay_window_ms < min_duration_ms <= max_duration_ms`. Validity
+  ranges are counted in whole slots, so a window must be long enough to hit.
+- `grace_ms >= 0`
+- both fee rates between `0` and `1_000_000` ppm
+- `0 < max_validity_ms <= 10_800_000` (three hours)
+- `treasury_address` is an address an output can be sent to
+- `principal_asset` has a 28-byte policy id and a name of at most 32 bytes
 
 Settings is read as a reference input and is authentic only when it holds the
 Settings NFT. Clients find it by that NFT: every propose or apply moves it to
@@ -236,11 +244,12 @@ Spend with `Repay`.
 - The loan is the only input at the YieldLoan payment credential, and the NFT
   is burned.
 - An output to `lender_address` holds at least `repay_amount` of the principal
-  asset and at least `reserve_lovelace` lovelace, and carries the position's
-  payout tag (see Payout tag).
+  asset and at least `reserve_lovelace` lovelace, no other token, and carries
+  the position's payout tag (see Payout tag).
 - A separate output to `borrower_address` holds at least `collateral_lovelace`
-  lovelace. Separate means it does not carry the payout tag, so one output
-  cannot count for both when the lender and the borrower share an address.
+  lovelace and nothing but ADA. Separate means it does not carry the payout
+  tag, so one output cannot count for both when the lender and the borrower
+  share an address.
 
 ### 5. Claim default (anyone, normally the lender)
 
@@ -250,8 +259,12 @@ Spend with `ClaimDefault`.
 - The loan is the only input at the YieldLoan payment credential, and the NFT
   is burned.
 - An output to `lender_address` holds at least
-  `collateral_lovelace + reserve_lovelace` lovelace, and carries the
-  position's payout tag.
+  `collateral_lovelace + reserve_lovelace` lovelace, no token other than the
+  principal asset, and carries the position's payout tag.
+
+Repay and claim default can be submitted by anyone, so a payout holds only
+the assets named above. It cannot be used to push foreign tokens onto the
+lender or the borrower.
 
 ### Payout tag
 
@@ -304,9 +317,19 @@ sent to the script without a position NFT can never be spent.
 - A loan cannot be repaid before `repay_from`. Early repayment is on the
   roadmap.
 - Settings stay admin-trusted for the fee, the term bounds and the window
-  lengths a new loan gets. The Settings validator and accept bound the order
-  of a loan's times, not their size; a borrower's only bound on the fee is
-  `max_fee`.
+  lengths a new loan gets, inside the ranges the Settings validator admits.
+  The admin is one key, and a change takes effect after the apply delay. A
+  loan takes its repay window and grace from Settings when it is accepted, not
+  when the offer was posted, so a borrower should check the two dates shown
+  before signing. A borrower's bound on the fee is `max_fee`. The admin can
+  also close Settings for good, which stops new offers and loans; open offers
+  can still be cancelled and open loans repaid or claimed.
+- `repay_amount` has no upper bound. A lender can post an offer that asks for
+  more of the principal asset than exists, and whoever accepts it cannot
+  repay. Clients must show the repay amount before a borrower signs.
+- The borrower's payout carries no tag of its own. A transaction that also
+  spends from another protocol which owes the same address ADA, and which
+  does not tag its own payments, could count one output for both.
 - The contract does not check `expires_at` when an offer is created. The SDK
   refuses an offer that expires less than a minute ahead; an offer created
   expired by another client can only be cancelled.

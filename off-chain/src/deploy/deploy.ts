@@ -36,6 +36,10 @@ import { settingsScript, SETTINGS_TOKEN_NAME, yieldloanScript } from "./scripts.
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+// The Settings validator's bounds (on-chain/validators/settings.ak).
+const PPM = 1_000_000;
+const MIN_REPAY_WINDOW_MS = 60_000;
+const MAX_VALIDITY_CAP_MS = 3 * HOUR;
 
 /**
  * The Settings values per network. Devnet allows loans of a few minutes.
@@ -177,9 +181,16 @@ export function settingsProblem(s: ProtocolSettings): string | null {
     [s.minDurationMs > s.repayWindowMs, "the shortest term must be longer than the repay window"],
     [s.minDurationMs <= s.maxDurationMs, "min_duration_ms is above max_duration_ms"],
     [s.feeFixedPpm >= 0 && s.feePerYearPpm >= 0, "fees cannot be negative"],
+    [s.feeFixedPpm <= PPM && s.feePerYearPpm <= PPM, "a fee rate cannot be above 100%"],
     [s.repayWindowMs > 0, "the repay window must not be empty"],
+    [s.repayWindowMs >= MIN_REPAY_WINDOW_MS, "the repay window must be at least a minute"],
     [s.graceMs >= 0, "grace cannot be negative"],
     [s.maxValidityMs > 0, "max_validity_ms must be positive"],
+    [s.maxValidityMs <= MAX_VALIDITY_CAP_MS, "max_validity_ms cannot be above three hours"],
+    [
+      /^[0-9a-f]{56}$/.test(s.principal.policyId) && s.principal.assetName.length <= 64,
+      "the principal asset needs a 28-byte policy id and a name of at most 32 bytes",
+    ],
   ];
   return rules.find(([ok]) => !ok)?.[1] ?? null;
 }

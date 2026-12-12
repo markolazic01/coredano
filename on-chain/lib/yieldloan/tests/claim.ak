@@ -105,3 +105,18 @@ test claim_two_loans_in_one_transaction_fails() fail {
 test claim_an_offer_fails() fail {
   claim_with(Offer { terms: terms(), expires_at: f.expires_at }, claim_tx())
 }
+
+const junk_policy = #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+fn with_junk(o: Output) -> Output {
+  Output { ..o, value: assets.add(o.value, junk_policy, "junk", 1) }
+}
+
+test claim_default_with_a_foreign_token_in_the_payout_fails() fail {
+  claim(
+    Transaction {
+      ..claim_tx(),
+      outputs: [with_junk(lender_payout(name(), 0, owed()))],
+    },
+  )
+}

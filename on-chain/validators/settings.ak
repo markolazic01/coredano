@@ -3,6 +3,7 @@
 //// Settings value.
 
 use aiken/fuzz
+use aiken/primitive/bytearray
 use cardano/address.{Address, Credential, VerificationKey}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{OutputReference, Transaction}
@@ -10,12 +11,29 @@ use contracts_library/settings/reference.{reference_mint, reference_spend}
 use contracts_library/settings/types.{
   MintRedeemer, SettingsDatum, SpendRedeemer,
 } as library
+use yieldloan/guard.{is_payable}
 use yieldloan/types.{Asset, ProtocolSettings}
+
+/// One million parts per million: a fee rate of 100%.
+pub const ppm = 1_000_000
+
+/// The shortest repay window Settings may set. A transaction's validity range
+/// is counted in whole slots, so a window of a few milliseconds would open
+/// loans that nobody can repay.
+pub const min_repay_window_ms = 60_000
+
+/// The widest accept validity range Settings may allow: three hours. The loan
+/// opens at the range's upper bound, so a wider range would let a borrower
+/// hold the principal for longer than the term the lender agreed to.
+pub const max_validity_cap_ms = 10_800_000
 
 /// A value is admissible when it is a `ProtocolSettings` whose ranges give
 /// every loan an ordered life: it opens before its repay window (the shortest
-/// term is longer than the window), the window is not empty, and default
-/// comes after it. See `spec/yieldloan.md`, Settings value.
+/// term is longer than the window), the window is long enough to hit, and
+/// default comes after it. The fee rates, the accept range, the treasury and
+/// the principal asset are bounded too, so the admin cannot set a value that
+/// traps or overcharges the loans opened under it. See `spec/yieldloan.md`,
+/// Settings value.
 pub fn is_protocol_settings(data: Data) -> Bool {
   expect s: ProtocolSettings = data
   and {
@@ -23,10 +41,16 @@ pub fn is_protocol_settings(data: Data) -> Bool {
     s.min_duration_ms > s.repay_window_ms,
     s.min_duration_ms <= s.max_duration_ms,
     s.fee_fixed_ppm >= 0,
+    s.fee_fixed_ppm <= ppm,
     s.fee_per_year_ppm >= 0,
-    s.repay_window_ms > 0,
+    s.fee_per_year_ppm <= ppm,
+    s.repay_window_ms >= min_repay_window_ms,
     s.grace_ms >= 0,
     s.max_validity_ms > 0,
+    s.max_validity_ms <= max_validity_cap_ms,
+    is_payable(s.treasury_address),
+    bytearray.length(s.principal_asset.policy_id) == 28,
+    bytearray.length(s.principal_asset.asset_name) <= 32,
   }
 }
 
@@ -76,7 +100,10 @@ validator settings(
 fn sample() -> ProtocolSettings {
   ProtocolSettings {
     version: 1,
-    principal_asset: Asset { policy_id: #"00", asset_name: "tUSDC" },
+    principal_asset: Asset {
+      policy_id: #"00000000000000000000000000000000000000000000000000000000",
+      asset_name: "tUSDC",
+    },
     min_principal: 1_000_000,
     min_duration_ms: 120_000,
     max_duration_ms: 31_536_000_000,
@@ -86,7 +113,9 @@ fn sample() -> ProtocolSettings {
     grace_ms: 60_000,
     max_validity_ms: 600_000,
     treasury_address: Address {
-      payment_credential: VerificationKey(#"01"),
+      payment_credential: VerificationKey(
+        #"00000000000000000000000000000000000000000000000000000001",
+      ),
       stake_credential: None,
     },
     paused: False,
@@ -124,6 +153,62 @@ test a_window_as_long_as_the_shortest_term_is_rejected() {
 
 test an_empty_repay_window_is_rejected() {
   !admits(ProtocolSettings { ..sample(), repay_window_ms: 0 })
+}
+
+test a_repay_window_under_a_minute_is_rejected() {
+  and {
+    !admits(ProtocolSettings { ..sample(), repay_window_ms: 1 }),
+    !admits(ProtocolSettings { ..sample(), repay_window_ms: 59_999 }),
+    admits(ProtocolSettings { ..sample(), repay_window_ms: 60_000 }),
+  }
+}
+
+test a_fee_rate_above_one_hundred_percent_is_rejected() {
+  and {
+    admits(ProtocolSettings { ..sample(), fee_fixed_ppm: 1_000_000 }),
+    !admits(ProtocolSettings { ..sample(), fee_fixed_ppm: 1_000_001 }),
+    admits(ProtocolSettings { ..sample(), fee_per_year_ppm: 1_000_000 }),
+    !admits(ProtocolSettings { ..sample(), fee_per_year_ppm: 1_000_001 }),
+  }
+}
+
+test an_accept_range_wider_than_three_hours_is_rejected() {
+  and {
+    admits(ProtocolSettings { ..sample(), max_validity_ms: 10_800_000 }),
+    !admits(ProtocolSettings { ..sample(), max_validity_ms: 10_800_001 }),
+  }
+}
+
+test an_unpayable_treasury_is_rejected() {
+  !admits(
+    ProtocolSettings {
+      ..sample(),
+      treasury_address: Address {
+        payment_credential: VerificationKey(#"01"),
+        stake_credential: None,
+      },
+    },
+  )
+}
+
+test a_malformed_principal_asset_is_rejected() {
+  and {
+    !admits(
+      ProtocolSettings {
+        ..sample(),
+        principal_asset: Asset { policy_id: #"00", asset_name: "tUSDC" },
+      },
+    ),
+    !admits(
+      ProtocolSettings {
+        ..sample(),
+        principal_asset: Asset {
+          policy_id: #"00000000000000000000000000000000000000000000000000000000",
+          asset_name: "a name that is longer than 32 bytes..",
+        },
+      },
+    ),
+  }
 }
 
 test a_negative_grace_is_rejected() {
