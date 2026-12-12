@@ -32,6 +32,8 @@ export interface PositionRoutesDeps {
   /** docs/v1/backtest/risk.json, camelCased. */
   risk: RiskRow[];
   stakingRateEstimatePct: number;
+  /** The protocol's default pool (DEFAULT_POOL), listed first by /api/pools. */
+  defaultPool?: string | null;
 }
 
 /** INTERFACES.md section 6. */
@@ -228,7 +230,13 @@ export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
     return c.json({ items, syncing: deps.syncing() });
   });
 
-  app.get("/api/pools", (c) => c.json({ pools: deps.store.pools() }));
+  // Owner decision (12 Dec): no pool picker; the app delegates new offers to pools[0].
+  app.get("/api/pools", (c) => {
+    const all = deps.store.pools();
+    const d = deps.defaultPool ?? null;
+    const isDefault = (p: { id: string; hex: string }) => d !== null && (p.id === d || p.hex === d);
+    return c.json({ pools: [...all.filter(isDefault), ...all.filter((p) => !isDefault(p))] });
+  });
 
   app.get("/api/stats", (c) =>
     c.json({ ...deps.store.stats(deps.chainNow()), syncing: deps.syncing() }),

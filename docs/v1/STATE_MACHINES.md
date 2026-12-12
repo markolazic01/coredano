@@ -89,6 +89,8 @@ Settings `paused` blocks only Create and Take.
 
 A row's "e2e" column names the devnet layer: `e2e/*` (through the app) or `dn/*` (through the SDK) when the app cannot express the transaction. "—" means the layer cannot build it at all (for example an on-chain-only malformed datum); the on-chain and SDK columns are then mandatory.
 
+**The `@full` e2e specs (audit F3).** The 17 `@full` Playwright tests (`E2E_FULL=1`) were not run in the v1 fix round: chain time is the bottleneck. Their failing cases are covered without the app instead: at the chain level by `dn/neg` (24/24 green on the devnet with the real validators, 12 Dec 19:32 UTC; for example SM-C03, SM-R03, SM-T06, SM-P04) and `dn/flows` (EC-13 pause, EC-04 / EC-05 slot edges), on chain by `oc/*`, in the SDK by `sdk/model`, and at the app's action layer by `frontend/src/lib/position.test.ts` ("who cannot act": SM-X01, SM-X02, SM-D02, SM-R03, SM-N01 fails; F5 SM-T03; SM-P04). The `@full` specs stay as walk-throughs of what a user does; run them with `E2E_FULL=1 npx playwright test --grep @full` on the 5310/5311 stack when there is time.
+
 ## 3. Position (loan validator), SM-*
 
 ### Create, SM-C

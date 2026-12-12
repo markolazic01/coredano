@@ -309,6 +309,55 @@ describe("Change payouts (SM-P04; security review SEC-01)", () => {
   });
 });
 
+// F3: the "X cannot do Y" cases of the @full e2e specs, at the app's action layer
+// (the node refuses the same transactions: oc/*, sdk/model, dn/neg).
+describe("who cannot act (F3: e2e failing cases as unit tests)", () => {
+  const LENDER_ONLY = { lender: true, borrower: false, oldBorrower: false };
+  const BORROWER_ONLY = { lender: false, borrower: true, oldBorrower: false };
+  const ids = (key: FixtureKey, who: typeof BOTH) => {
+    const a = actionsFor(view(key), who, { ...ctx, address: MOCK_ADDRESS });
+    return [...a.lender, ...a.borrower, ...a.anyone]
+      .filter((b) => b.enabled)
+      .map((b) => b.id);
+  };
+  it("SM-X01 fails: an active loan offers no Close", () => {
+    for (const key of [
+      "lender-lent",
+      "lender-grace",
+      "lender-claimable",
+    ] as const)
+      expect(ids(key, BOTH)).not.toContain("close");
+    expect(ids("lender-proceeds", LENDER_ONLY)).toContain("close");
+  });
+  it("SM-X02 fails: only the lender token holder can close", () => {
+    for (const key of [
+      "lender-waiting",
+      "lender-proceeds",
+      "borrower-defaulted",
+    ] as const) {
+      expect(ids(key, NOBODY)).not.toContain("close");
+      expect(ids(key, BORROWER_ONLY)).not.toContain("close");
+    }
+  });
+  it("SM-D02 fails: without proceeds_to a stranger or the borrower cannot claim", () => {
+    const v = view("lender-claimable");
+    expect(v.terms.proceedsTo).toBeNull();
+    expect(ids("lender-claimable", NOBODY)).not.toContain("claim");
+    expect(ids("lender-claimable", BORROWER_ONLY)).not.toContain("claim");
+    expect(ids("lender-claimable", LENDER_ONLY)).toContain("claim");
+  });
+  it("SM-R03 fails: only the borrower token holder can repay", () => {
+    expect(ids("borrower-window", NOBODY)).not.toContain("repay");
+    expect(ids("borrower-window", LENDER_ONLY)).not.toContain("repay");
+    expect(ids("borrower-window", BORROWER_ONLY)).toContain("repay");
+  });
+  it("SM-N01 fails: a Pay back loan never offers notice, to either side", () => {
+    for (const key of ["lender-lent", "borrower-window"] as const)
+      expect(ids(key, BOTH)).not.toContain("giveNotice");
+    expect(ids("lender-running", BOTH)).toContain("giveNotice");
+  });
+});
+
 describe("no pool or vote actions in the app (owner decision, 12 Dec)", () => {
   it("neither side is offered Change pool or Change vote", () => {
     for (const name of [

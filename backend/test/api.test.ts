@@ -551,6 +551,23 @@ describe("GET /api/pools and /api/stats", () => {
     expect(r.pools).toEqual([{ id: "pool1xyz", hex: h("ab", 28), ticker: "DEV" }]);
   });
 
+  it("lists the protocol's default pool first: the app delegates new offers to pools[0]", async () => {
+    const store = market();
+    store.putPools([
+      { id: "pool1aaa", hex: h("aa", 28), ticker: "A" },
+      { id: "pool1zzz", hex: h("cc", 28), ticker: "Z" },
+    ]);
+    const list = async (defaultPool: string | null) =>
+      poolsSchema
+        .parse((await getJson(makeApp({ store, defaultPool }).app, "/api/pools")).body)
+        .pools.map((p) => p.id);
+    expect(await list(null)).toEqual(["pool1aaa", "pool1zzz"]);
+    expect(await list("pool1zzz")).toEqual(["pool1zzz", "pool1aaa"]);
+    expect(await list(h("cc", 28))).toEqual(["pool1zzz", "pool1aaa"]);
+    // an unknown default changes nothing
+    expect(await list("pool1nope")).toEqual(["pool1aaa", "pool1zzz"]);
+  });
+
   it("serves totals: offered principal of live offers, locked collateral, loan counts, treasury", async () => {
     const store = market();
     store.addEvent(LOAN, "repaid", at("0c"), 0, {});

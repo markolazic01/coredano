@@ -152,4 +152,10 @@ describe("loadConfig", () => {
     expect(c.indexerUrl).toBe("https://cardano-preview.blockfrost.io/api/v0");
     expect(loadConfig({ STAKING_RATE_ESTIMATE_PCT: "3.5" }).stakingRateEstimatePct).toBe(3.5);
   });
+
+  it("DEFAULT_POOL names the protocol's default pool for new offers; blank means none", () => {
+    expect(loadConfig({}).defaultPool).toBeNull();
+    expect(loadConfig({ DEFAULT_POOL: "" }).defaultPool).toBeNull();
+    expect(loadConfig({ DEFAULT_POOL: "pool1xyz" }).defaultPool).toBe("pool1xyz");
+  });
 });

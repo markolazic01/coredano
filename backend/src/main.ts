@@ -168,6 +168,7 @@ const app = createApp({
   priceUpdater: () => priceUpdater.status(),
   risk,
   stakingRateEstimatePct: config.stakingRateEstimatePct,
+  defaultPool: config.defaultPool,
   price,
   faucet: sdk.faucet,
   submitTx: chain ? (cbor) => chain.submitTx(cbor) : null,

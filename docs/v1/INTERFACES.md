@@ -444,7 +444,7 @@ interface PriceView {
 | `GET /api/positions/:id` | `PositionView & { events: EventView[] }`, 404 `not_found` |
 | `GET /api/positions/:id/stake` | `StakeSummary & { perEpoch: { epoch, lovelace }[], withdrawals: { txHash, time, lovelace, treasuryLovelace }[], firstRewardEpoch: number \| null }` |
 | `GET /api/portfolio?address=<bech32>` (repeat `address` up to 20) | `{ items: PortfolioItem[], syncing }` |
-| `GET /api/pools` | `{ pools: { id: string /* pool1... */; hex: string; ticker: string \| null }[] }` |
+| `GET /api/pools` | `{ pools: { id: string /* pool1... */; hex: string; ticker: string \| null }[] }`; the protocol's default pool (`DEFAULT_POOL`) first, then by id. The app delegates new offers to `pools[0]` (no picker) |
 | `GET /api/stats` | `{ offeredPrincipal, lockedLovelace, activeLoans, repaidLoans, defaultedLoans, treasuryLovelace, syncing }` |
 | `POST /api/faucet` `{ address }` | stage 1 behaviour and errors, unchanged |
 | `POST /api/submit` `{ cbor }` | stage 1 behaviour and errors, unchanged |

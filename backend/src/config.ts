@@ -35,6 +35,8 @@ const envSchema = z.object({
     blankToUndefined,
     z.coerce.number().int().min(1000).default(3_600_000),
   ),
+  /** The protocol's default stake pool for new offers (bech32 `pool1...` or hex); the app has no picker. */
+  DEFAULT_POOL: z.preprocess(blankToUndefined, z.string().min(1).optional()),
   LOG_LEVEL: z.preprocess(
     blankToUndefined,
     z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
@@ -120,6 +122,7 @@ export interface Config {
   stakingRefreshMs: number;
   logLevel: z.infer<typeof envSchema>["LOG_LEVEL"];
   stakingRateEstimatePct: number;
+  defaultPool: string | null;
   priceUpdater: PriceUpdaterConfig;
   keeper: KeeperConfig;
 }
@@ -151,6 +154,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     stakingRefreshMs: e.STAKING_REFRESH_MS,
     logLevel: e.LOG_LEVEL,
     stakingRateEstimatePct: e.STAKING_RATE_ESTIMATE_PCT,
+    defaultPool: e.DEFAULT_POOL ?? null,
     priceUpdater: {
       // INTERFACES.md section 7: on by default on the devnet only.
       enabled: e.PRICE_UPDATER ?? network === "devnet",

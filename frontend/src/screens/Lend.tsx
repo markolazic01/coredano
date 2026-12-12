@@ -90,8 +90,8 @@ function LendBody({ config }: { config: AppConfig }) {
   const { wallet, funds, open } = useWallet();
   const { start } = useTx();
   const price = usePrice();
-  // No pool picker (owner decision, 12 Dec): new offers use the protocol's default pool, the
-  // first one the backend lists.
+  // No pool picker (owner decision, 12 Dec): new offers use the protocol's default pool, which
+  // the backend lists first (DEFAULT_POOL).
   const pools = usePools();
   const { presets, dayMs, settings } = config;
   const { decimals, ticker } = config.principal;
