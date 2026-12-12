@@ -2,9 +2,9 @@
 // (docs/v1/INTERFACES.md section 3). The SDK and Mesh load on first use, so
 // they stay out of the main chunk (QUALITY.md, Performance: Frontend).
 //
-// Stream 1c owns the SDK and is rewriting it against the frozen interface;
-// until it lands, `SdkV1` below is that interface, typed here from
-// INTERFACES.md 3.3-3.4, and the module is cast to it (AGENTS.md rule 8).
+// `SdkV1` below is the part of the SDK the app calls (INTERFACES.md 3.3-3.4);
+// the loaded module is cast to it, and ./sdk-conformance.ts proves at compile
+// time that it fits the real `coredano-off-chain` types.
 import type { UTxO } from "@meshsdk/common";
 import type { AppConfig, Network } from "../api/schemas";
 import type {

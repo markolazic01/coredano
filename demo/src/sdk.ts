@@ -5,7 +5,9 @@
 // Tests: sdk.test.ts, ids DM-SDK-*.
 import type { IFetcher, UTxO } from "@meshsdk/core";
 
+import type { DemoConfig } from "./config.js";
 import type { Deployment } from "./deployments.js";
+import { processEnv } from "./env.js";
 
 export type Hex = string;
 export type EndOfTerm =
@@ -104,8 +106,23 @@ export function bindSdk(modules: readonly unknown[]): Sdk {
   return merged as unknown as Sdk;
 }
 
-/** Loads `coredano-off-chain` and its Node entry at run time. */
-export async function loadSdk(): Promise<Sdk> {
+/**
+ * The SDK's Node functions (the faucet's deployer) read their chain from the process env, then the
+ * root .env, which the side profile never writes (it may say preprod). Hands them the demo's chain
+ * and deployment file first; a key already set wins, as in up.sh (DM-SDK-02).
+ */
+export function applyChainEnv(
+  c: DemoConfig,
+  env: Record<string, string | undefined> = process.env,
+): void {
+  for (const [key, value] of Object.entries(processEnv(c, "deploy"))) {
+    if ((env[key] ?? "").trim() === "") env[key] = value;
+  }
+}
+
+/** Loads `coredano-off-chain` and its Node entry at run time, on the demo's chain. */
+export async function loadSdk(c: DemoConfig): Promise<Sdk> {
+  applyChainEnv(c);
   // Specifiers in variables keep TypeScript from resolving the SDK's (maybe unbuilt) types.
   const entries = ["coredano-off-chain", "coredano-off-chain/node"];
   const modules: unknown[] = [];

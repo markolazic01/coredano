@@ -38,7 +38,7 @@ export function writeTarget(c: Pick<DemoConfig, "runDir">, t: KeeperTarget): voi
 
 async function loop(c: DemoConfig): Promise<never> {
   const deployment = readDeployment(c.deploymentFile, "devnet");
-  const deps = { sdk: await loadSdk(), provider: devnetProvider(c), deployment };
+  const deps = { sdk: await loadSdk(c), provider: devnetProvider(c), deployment };
   const client = api(c.backendUrl);
   for (;;) {
     try {
