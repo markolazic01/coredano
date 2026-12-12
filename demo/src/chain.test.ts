@@ -1,0 +1,53 @@
+// DM-CHN-*: pure helpers of the devnet plumbing.
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import type { UTxO } from "@meshsdk/core";
+
+import { parseDotenv, pickCollateral, signerWords } from "./chain.js";
+
+const utxo = (
+  lovelace: bigint,
+  extra: { unit: string; quantity: string }[] = [],
+  ix = 0,
+): UTxO => ({
+  input: { txHash: "aa".repeat(32), outputIndex: ix },
+  output: {
+    address: "addr_test1x",
+    amount: [{ unit: "lovelace", quantity: lovelace.toString() }, ...extra],
+  },
+});
+
+const words12 = "abandon ".repeat(11) + "about";
+
+void describe("devnet plumbing", () => {
+  void it("DM-CHN-01 passes: the smallest pure-ADA UTxO of 5 to 100 ADA is the collateral", () => {
+    const pick = pickCollateral([
+      utxo(50_000_000n, [], 0),
+      utxo(20_000_000n, [], 1),
+      utxo(500_000_000n, [], 2),
+    ]);
+    assert.equal(pick?.input.outputIndex, 1);
+  });
+
+  void it("DM-CHN-01 fails: tokens, under 5 ADA or over 100 ADA never serve as collateral", () => {
+    const token = [{ unit: "ff".repeat(28), quantity: "1" }];
+    assert.equal(
+      pickCollateral([utxo(20_000_000n, token), utxo(4_999_999n), utxo(100_000_001n)]),
+      null,
+    );
+  });
+
+  void it("DM-CHN-02 passes: dotenv lines with quotes and spaces", () => {
+    assert.deepEqual(parseDotenv("A=1\n# c\n B = 'x y' \nC=\"z\"\n\nbad line"), {
+      A: "1",
+      B: "x y",
+      C: "z",
+    });
+  });
+
+  void it("DM-CHN-02 fails: no signer words is a clear error; given words win", () => {
+    assert.deepEqual(signerWords({ PRICE_SIGNER_MNEMONIC: words12 }).length, 12);
+    assert.throws(() => signerWords({ PRICE_SIGNER_MNEMONIC: "too short" }), /no admin signer/);
+  });
+});
