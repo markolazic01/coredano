@@ -43,6 +43,31 @@ const MAX_BODY_BYTES = 32_768;
 export function chainProxyRoutes(app: Hono, deps: ChainProxyDeps): void {
   const perIp = new RateLimiter(600, 60_000, deps.now);
 
+  /**
+   * QA-5: is a transaction on chain? `{ confirmed }` with 200 either way, so polling a pending
+   * transaction does not log a 404 in the browser on every try (the proxied `/txs/<hash>` keeps
+   * Blockfrost's 404 for the SDK).
+   */
+  app.get(`${PREFIX}/tx-status/:hash`, async (c) => {
+    const hash = c.req.param("hash");
+    if (!new RegExp(`^${hex(32)}$`).test(hash)) {
+      throw new ApiError(400, "bad_request", "a transaction hash is 64 hex characters");
+    }
+    if (deps.chainForward === null) {
+      throw new ApiError(503, "chain_unavailable", "no chain configured");
+    }
+    if (!perIp.take(deps.clientIp(c))) {
+      throw new ApiError(429, "rate_limited", "too many chain reads, slow down");
+    }
+    const res = await deps.chainForward(`/txs/${hash}`, { method: "GET" }).catch(() => {
+      throw new ApiError(503, "chain_unavailable", "the chain indexer is not reachable");
+    });
+    if (res.status === 404) return c.json({ confirmed: false });
+    if (!res.ok)
+      throw new ApiError(502, "chain_error", `the indexer answered ${String(res.status)}`);
+    return c.json({ confirmed: true });
+  });
+
   app.on(["GET", "POST"], `${PREFIX}/*`, async (c) => {
     const url = new URL(c.req.url);
     const path = url.pathname.slice(PREFIX.length);

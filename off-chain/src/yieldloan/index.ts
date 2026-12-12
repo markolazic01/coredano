@@ -107,6 +107,7 @@ export {
   readPosition,
   readPrice,
   readSettings,
+  readSettingsProposal,
   readStakeAccount,
 } from "./chain.js";
 export {
@@ -128,5 +129,6 @@ export {
 export { buildDelegatePool, buildDelegateVote, buildWithdrawRewards } from "./tx/stake.js";
 export { buildTransfer } from "./tx/transfer.js";
 export { buildApplyPrice, buildProposePrice } from "./tx/price.js";
+export { buildApplySettings, buildProposeSettings } from "./tx/settings.js";
 export { NETWORK_PARAMS, PRICE_MOVE_BPS, PRICE_REFRESH_MS, settingsFromParams } from "./presets.js";
 export { medianUsd, moveBps, priceDecision, recordFromUsd, type PriceAction } from "./updater.js";

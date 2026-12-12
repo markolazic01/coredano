@@ -15,6 +15,31 @@ function recorder(status = 200, body = "[]") {
   return { calls, forward };
 }
 
+describe("/api/chain/tx-status (QA-5)", () => {
+  it("answers 200 { confirmed: false } for a transaction the indexer does not know yet", async () => {
+    const { calls, forward } = recorder(404, '{"status_code":404}');
+    const { app } = makeApp({ chainForward: forward });
+    const res = await app.request(`/api/chain/tx-status/${TX}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ confirmed: false });
+    expect(calls.map((c) => c.path)).toEqual([`/txs/${TX}`]);
+  });
+
+  it("answers 200 { confirmed: true } once the indexer has it", async () => {
+    const { forward } = recorder(200, '{"hash":"x"}');
+    const { app } = makeApp({ chainForward: forward });
+    const res = await app.request(`/api/chain/tx-status/${TX}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ confirmed: true });
+  });
+
+  it("refuses a malformed hash and reports an indexer error", async () => {
+    const { app } = makeApp({ chainForward: recorder(500, "{}").forward });
+    expect((await app.request("/api/chain/tx-status/xyz")).status).toBe(400);
+    expect((await app.request(`/api/chain/tx-status/${TX}`)).status).toBe(502);
+  });
+});
+
 describe("/api/chain proxy", () => {
   it("forwards the reads the transaction builder makes", async () => {
     const { calls, forward } = recorder(200, '{"ok":1}');

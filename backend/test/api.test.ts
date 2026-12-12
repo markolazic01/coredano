@@ -445,6 +445,37 @@ describe("GET /api/positions/:id/stake (SM-S01, SM-S08)", () => {
     });
   });
 
+  it("QA-4 earned is never below withdrawable plus withdrawn when the reward history lags", async () => {
+    const store = market();
+    const row = store.getPosition(LOAN);
+    const hash = row?.position.stake.scriptHash ?? "";
+    store.putStakeAccount({
+      positionId: LOAN,
+      stakeHash: hash,
+      rewardAddress: row?.position.stake.rewardAddress ?? "",
+      registered: true,
+      pool: "pool1abc",
+      drep: null,
+      withdrawable: 17n,
+      updatedAt: NOW,
+    });
+    // The history has only reached epoch 8 (10), the account already holds 17 and 5 went out.
+    store.putStakeRewards(hash, [{ epoch: 8, lovelace: 10n }]);
+    store.addWithdrawal(hash, {
+      txHash: h("0b", 32),
+      slot: 9,
+      time: NOW - 5,
+      lovelace: 5n,
+      treasuryLovelace: 1n,
+    });
+    const s = stakeDetailSchema.parse((await get(store, `/api/positions/${LOAN}/stake`)).body);
+    expect(s).toMatchObject({
+      earnedLovelace: "22",
+      withdrawableLovelace: "17",
+      withdrawnLovelace: "5",
+    });
+  });
+
   it("answers zeros before the first refresh", async () => {
     const s = stakeDetailSchema.parse((await get(market(), `/api/positions/${OFFER}/stake`)).body);
     expect(s).toMatchObject({

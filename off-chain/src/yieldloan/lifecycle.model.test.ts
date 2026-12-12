@@ -17,7 +17,7 @@ import { NETWORK_PARAMS, settingsFromParams } from "./presets.js";
 import { priceRecordProblem, settingsProblem } from "./rules.js";
 import { positionAddress, stakeScript } from "./scripts.js";
 import { claimFrom, dueAtTake, noticeDue, repayWindow } from "./time.js";
-import { decodePositionDatum } from "./codec.js";
+import { decodePositionDatum, decodeProtocolSettings, decodeSettingsDatum } from "./codec.js";
 import {
   addresses,
   deployment,
@@ -25,8 +25,11 @@ import {
   principal,
   principalUnit,
   settings as devnet,
+  settingsNft,
   terms,
 } from "./test/fixtures.js";
+import type { BuiltTx } from "./tx/common.js";
+import type { Ctx } from "./types.js";
 import { Scenario, T0, violations } from "./test/scenario.js";
 import {
   changeValue,
@@ -39,6 +42,7 @@ import {
   type TxView,
 } from "./test/view.js";
 import { buildApplyPrice, buildProposePrice } from "./tx/price.js";
+import { buildApplySettings, buildProposeSettings } from "./tx/settings.js";
 import {
   buildClaimDefault,
   buildClose,
@@ -967,6 +971,60 @@ describe("SM-P SetPayouts", () => {
   });
 });
 
+describe("SM-P04 SetPayouts before the repay window (SEC-01)", () => {
+  const payouts = (s: Scenario, id: string) => (ctx: Parameters<typeof buildSetPayouts>[0]) =>
+    buildSetPayouts(ctx, {
+      ...s.wallet("lender"),
+      positionId: id,
+      rewardsTo: addresses.other,
+      proceedsTo: null,
+    });
+
+  it("SM-P04 sec_01 a dated Active passes before the window, with an upper bound at or before it opens", async () => {
+    const s = new Scenario();
+    const id = await s.loan();
+    const { d, due } = await dueOf(s, id);
+    const { view, before } = await s.dry(id, payouts(s, id));
+    expect(view.validTo).not.toBeNull();
+    expect(view.validTo ?? Infinity).toBeLessThanOrEqual(due - d.clock.repayWindowMs);
+    expect(violations("setPayouts", view, before)).toEqual([]);
+    await s.act("setPayouts", id, payouts(s, id));
+  });
+
+  it("SM-P04 sec_01 inside the repay window and in grace it is refused (too-late) and flagged", async () => {
+    const s = new Scenario();
+    const id = await s.loan();
+    const { d, due } = await dueOf(s, id);
+    const { view, before } = await s.dry(id, payouts(s, id));
+    for (const at of [due - d.clock.repayWindowMs, due - 1, due + d.clock.graceMs - 1]) {
+      s.at(at);
+      const error = await refused(payouts(s, id)(s.ctx));
+      expect(error.code).toBe("too-late");
+      expect(errorCopy(error)).toBe("Payouts cannot change once the repay window is open.");
+    }
+    const opens = due - d.clock.repayWindowMs;
+    for (const validTo of [opens + 1, due, null]) {
+      expect(violations("setPayouts", { ...view, validTo }, before)).toContain("SM-P04");
+    }
+  });
+
+  it("SM-P04 sec_01 Offer, Ended and a Renewable Active without notice need no range", async () => {
+    const s = new Scenario();
+    const offer = await s.create();
+    expect((await s.dry(offer, payouts(s, offer))).view.validTo).toBeNull();
+    await s.act("setPayouts", offer, payouts(s, offer));
+    const renewable = await s.loan({ end: { kind: "renewable" } });
+    expect((await s.dry(renewable, payouts(s, renewable))).view.validTo).toBeNull();
+    await s.act("setPayouts", renewable, payouts(s, renewable));
+    const id = await s.loan();
+    const { due } = await dueOf(s, id);
+    s.at(due - 30_000);
+    await s.act("repay", id, (ctx) => buildRepay(ctx, { ...s.wallet("borrower"), positionId: id }));
+    expect((await s.dry(id, payouts(s, id))).view.validTo).toBeNull();
+    await s.act("setPayouts", id, payouts(s, id));
+  });
+});
+
 describe("SM-X Close", () => {
   it("SM-X01 Close on an Active is wrong-state", async () => {
     const s = new Scenario();
@@ -1234,6 +1292,90 @@ describe("SM-PR price record", () => {
       },
     );
     expect(settingsProblem(value)).not.toBeNull();
+  });
+});
+
+describe("SM-ST02 Settings propose and apply (UC10, IR-3)", () => {
+  const withScript = (s: Scenario): Ctx => s.ctx;
+  /** A deployment file from before IR-3, without the Settings reference script. */
+  const withoutScript = (s: Scenario): Ctx => {
+    const { scriptHash, address, policyId, tokenName } = deployment.settings;
+    return {
+      ...s.ctx,
+      deployment: { ...deployment, settings: { scriptHash, address, policyId, tokenName } },
+    };
+  };
+  const settingsUnit = settingsNft.policyId + settingsNft.assetName;
+  const settingsOut = (tx: BuiltTx) =>
+    viewOf(tx).outputs.find((u) => u.output.address === deployment.settings.address);
+  const datumOut = (tx: BuiltTx) => {
+    const out = settingsOut(tx);
+    if (out?.output.plutusData === undefined) throw new Error("no Settings output");
+    return decodeSettingsDatum(parseDatum(out.output.plutusData));
+  };
+
+  it("SM-ST02 propose pause carries the admin withdraw-zero and its signer, keeps current", async () => {
+    const s = new Scenario();
+    const tx = await buildProposeSettings(withScript(s), {
+      ...s.wallet("keeper"),
+      settings: { ...devnet, paused: true },
+      signers: [keys.admin],
+    });
+    const view = viewOf(tx);
+    expect(view.withdrawals).toEqual({ [deployment.admin.rewardAddress]: 0n });
+    expect(view.signers).toEqual([keys.admin]);
+    const d = datumOut(tx);
+    expect(decodeProtocolSettings(d.current).paused).toBe(false);
+    expect(d.next === null ? null : decodeProtocolSettings(d.next).paused).toBe(true);
+    expect(d.nextApply).not.toBeNull();
+    const out = settingsOut(tx);
+    expect(out === undefined ? 0n : quantityOf(out, settingsUnit)).toBe(1n);
+  });
+
+  it("SM-ST02 SM-ST01 an inadmissible value, no change, too few signers or no script are refused", async () => {
+    const s = new Scenario();
+    const w = s.wallet("keeper");
+    const ctx = withScript(s);
+    for (const [settings, signers] of [
+      [{ ...devnet, repayWindowMs: 1 }, [keys.admin]],
+      [devnet, [keys.admin]],
+      [{ ...devnet, paused: true }, []],
+    ] as const) {
+      expect(
+        (await refused(buildProposeSettings(ctx, { ...w, settings, signers: [...signers] }))).code,
+      ).toBe("bad-terms");
+    }
+    expect(
+      (
+        await refused(
+          buildProposeSettings(withoutScript(s), {
+            ...w,
+            settings: { ...devnet, paused: true },
+            signers: [keys.admin],
+          }),
+        )
+      ).code,
+    ).toBe("not-deployed");
+  });
+
+  it("SM-ST02 apply: nothing pending and too early are refused; at next_apply current becomes next", async () => {
+    const s = new Scenario();
+    const ctx = withScript(s);
+    const w = { ...s.wallet("keeper"), signers: [keys.admin] };
+    expect((await refused(buildApplySettings(ctx, w))).code).toBe("wrong-state");
+    s.chain.setSettings(devnet, { ...devnet, paused: true }, s.now + 60_000);
+    const early = await refused(buildApplySettings(ctx, w));
+    expect(early.code).toBe("too-early");
+    expect(early.retryAt).toBe(s.now + 60_000);
+    s.at(s.now + 61_000);
+    const tx = await buildApplySettings(withScript(s), {
+      ...s.wallet("keeper"),
+      signers: [keys.admin],
+    });
+    const d = datumOut(tx);
+    expect(decodeProtocolSettings(d.current).paused).toBe(true);
+    expect(d.next).toBeNull();
+    expect(d.nextApply).toBeNull();
   });
 });
 

@@ -65,17 +65,24 @@ export const addresses = {
 
 export const principal: AssetId = { policyId: hash28("d0"), assetName: toHex("tUSDC") };
 export const principalUnit = principal.policyId + principal.assetName;
+const admin = applyParams(compiledCode(blueprint, TITLES.admin), adminParams([keys.admin], 1));
+export const adminCode = admin.cbor;
+const SETTINGS_NAME = toHex("YieldLoanSettings");
+const settingsInstance = applyParams(
+  compiledCode(blueprint, TITLES.settings),
+  settingsLikeParams({ txHash: hash32("ef"), outputIndex: 0 }, admin.hash, SETTINGS_NAME, 0),
+);
+/** The real Settings instance (IR-3 builders spend it), published at `e2#0`. */
+export const settingsCode = settingsInstance.cbor;
 export const settingsNft: AssetId = {
-  policyId: hash28("5e"),
-  assetName: toHex("YieldLoanSettings"),
+  policyId: settingsInstance.hash,
+  assetName: SETTINGS_NAME,
 };
 export const POOL = "pool1pu5jlj4q9w9jlxeu370a3c9myx47md5j5m2str0naunn2q3lkdy";
 
 const template = stakeTemplateOf(blueprint, settingsNft, 2);
 const loan = applyParams(compiledCode(blueprint, TITLES.loan), loanParams(settingsNft, template));
 export const loanCode = loan.cbor;
-const admin = applyParams(compiledCode(blueprint, TITLES.admin), adminParams([keys.admin], 1));
-export const adminCode = admin.cbor;
 const PRICE_NAME = toHex("YieldLoanPrice");
 const price = applyParams(
   compiledCode(blueprint, TITLES.price),
@@ -101,6 +108,8 @@ export const deployment: Deployment = {
     address: bech32Address({ type: "script", hash: settingsNft.policyId }, null),
     policyId: settingsNft.policyId,
     tokenName: settingsNft.assetName,
+    referenceScript: { txHash: hash32("e2"), outputIndex: 0 },
+    applyDelayMs: 0,
   },
   price: {
     scriptHash: priceNft.policyId,

@@ -92,7 +92,9 @@ export function errorCopy(error: YieldLoanError): string {
         ? `You can claim on ${date(error.retryAt)}.`
         : `Repayment opens on ${date(error.retryAt)}.`;
     case "too-late":
-      return "Repayment closed; the lender may claim.";
+      return detail === "payouts"
+        ? "Payouts cannot change once the repay window is open."
+        : "Repayment closed; the lender may claim.";
     case "price-stale":
       return "The price is being updated. Try again in a minute.";
     case "price-out-of-bounds":

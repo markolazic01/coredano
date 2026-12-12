@@ -484,6 +484,7 @@ export async function deploy(network: Network, options: DeployOptions): Promise<
       policyId: settings.policyId,
       tokenName: settings.tokenName,
       referenceScript: settings.referenceScript,
+      applyDelayMs,
     },
     price: {
       scriptHash: price.scriptHash,

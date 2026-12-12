@@ -146,6 +146,12 @@ export function outcomeOf(row: PositionRow, events: EventRow[]): PositionView["o
 export function stakeSummary(row: PositionRow, data: ViewData): StakeSummary {
   const { scriptHash, rewardAddress } = row.position.stake;
   const account = data.accounts.get(row.id);
+  const withdrawable = account?.withdrawable ?? 0n;
+  const withdrawn = data.withdrawn.get(scriptHash) ?? 0n;
+  // QA-4: the reward history lags the account by an epoch or more, so what was ever earned is at
+  // least what is withdrawable now plus what was withdrawn.
+  const history = data.earned.get(scriptHash) ?? 0n;
+  const earned = history > withdrawable + withdrawn ? history : withdrawable + withdrawn;
   return {
     scriptHash,
     rewardAddress,
@@ -153,9 +159,9 @@ export function stakeSummary(row: PositionRow, data: ViewData): StakeSummary {
     registered: account?.registered ?? row.state !== "closed",
     pool: account?.pool ?? null,
     drep: account?.drep ?? null,
-    withdrawableLovelace: (account?.withdrawable ?? 0n).toString(),
-    earnedLovelace: (data.earned.get(scriptHash) ?? 0n).toString(),
-    withdrawnLovelace: (data.withdrawn.get(scriptHash) ?? 0n).toString(),
+    withdrawableLovelace: withdrawable.toString(),
+    earnedLovelace: earned.toString(),
+    withdrawnLovelace: withdrawn.toString(),
   };
 }
 

@@ -560,8 +560,10 @@ export async function buildGiveNotice(
 }
 
 /**
- * SetPayouts (SM-P01 to SM-P03): the lender token; only `rewards_to` and `proceeds_to` change,
- * from any state; same address, same value.
+ * SetPayouts (SM-P01 to SM-P04): the lender token; only `rewards_to` and `proceeds_to` change,
+ * from any state; same address, same value. On an Active with a due date the transaction must end
+ * before the repay window opens (SM-P04, security review SEC-01), so it carries that upper bound
+ * and is refused (`too-late`, detail `payouts`) once the window is open.
  */
 export async function buildSetPayouts(
   ctx: Ctx,
@@ -575,6 +577,7 @@ export async function buildSetPayouts(
   const { position, utxo } = await livePosition(ctx, w.positionId);
   const terms = { ...position.datum.terms, rewardsTo: w.rewardsTo, proceedsTo: w.proceedsTo };
   const next = { ...position.datum, terms };
+  const range = await payoutsRange(ctx, position.datum);
   return build(
     ctx,
     w,
@@ -582,9 +585,29 @@ export async function buildSetPayouts(
       spendPosition(ctx, utxo, "setPayouts"),
       spend.pubKey({ utxo: holderUtxo(w, position.units.lender, "lender"), label: "lender token" }),
       sameValueOutput(ctx, position, utxo, next),
+      ...(range === null ? [] : validityPart(range)),
     ],
-    { positionId: position.id },
+    range === null ? { positionId: position.id } : { positionId: position.id, range },
   );
+}
+
+/** SM-P04: a dated Active needs an upper bound at or before `due - repay_window_ms`. */
+async function payoutsRange(ctx: Ctx, datum: PositionDatum): Promise<Range | null> {
+  if (datum.state !== "active" || datum.due === null) return null;
+  const now = nowOf(ctx);
+  const opens = datum.due - datum.clock.repayWindowMs;
+  const tooLate = new YieldLoanError(
+    "too-late",
+    "payouts cannot change once the repay window is open",
+    { detail: "payouts" },
+  );
+  if (now >= opens) throw tooLate;
+  const [network, horizonMs] = await Promise.all([networkOf(ctx), horizonOf(ctx)]);
+  try {
+    return rangeUntil(network, now, Math.min(opens, now + TTL_MS), horizonMs);
+  } catch {
+    throw tooLate;
+  }
 }
 
 /**

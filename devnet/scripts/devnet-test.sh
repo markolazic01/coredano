@@ -46,6 +46,13 @@ run_tests() {
       echo "Running $component integration tests against the devnet ..."
       INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
         just -f "../$component/Justfile" test
+      # The devnet suites (dn/flows, dn/neg: docs/v1/STATE_MACHINES.md section 2), when the
+      # component has them. They skip themselves without a DEPLOYER_MNEMONIC.
+      if just -f "../$component/Justfile" --summary 2>/dev/null | tr ' ' '\n' | grep -qx integration; then
+        echo "Running $component devnet suites (dn/flows, dn/neg) against the devnet ..."
+        CARDANO_NETWORK=devnet INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
+          just -f "../$component/Justfile" integration
+      fi
     fi
   done
 }

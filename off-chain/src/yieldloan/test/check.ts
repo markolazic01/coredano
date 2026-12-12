@@ -407,6 +407,12 @@ export class Checker {
     if (payouts.some((a) => a !== null && payoutProblem(a, this.policy) !== null)) {
       failed.push("SM-P03");
     }
+    // SM-P04 (SEC-01): a dated Active changes its payouts only before the repay window opens.
+    const d = before.datum;
+    if (d.state === "active" && d.due !== null) {
+      const upper = this.view.validTo;
+      if (upper === null || upper > d.due - d.clock.repayWindowMs) failed.push("SM-P04");
+    }
     return failed;
   }
 

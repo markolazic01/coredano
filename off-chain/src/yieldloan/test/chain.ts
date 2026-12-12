@@ -28,6 +28,7 @@ import {
   loanCode,
   network,
   priceCode,
+  settingsCode,
   priceNft,
   settingsNft,
   utxo,
@@ -77,6 +78,9 @@ export class FakeChain {
       this.add(scriptUtxo(deployment.price.referenceScript, priceCode));
     }
     this.add(scriptUtxo(deployment.admin.referenceScript, adminCode));
+    if (deployment.settings.referenceScript !== undefined) {
+      this.add(scriptUtxo(deployment.settings.referenceScript, settingsCode));
+    }
     this.setSettings(settings);
     this.setPrice(price);
   }
@@ -101,11 +105,19 @@ export class FakeChain {
     this.add(utxo(this.freshRef(), address, { lovelace: 5_000_000n, [unit]: 1n }, datum));
   }
 
-  setSettings(settings: ProtocolSettings): void {
+  setSettings(
+    settings: ProtocolSettings,
+    next: ProtocolSettings | null = null,
+    nextApply: number | null = null,
+  ): void {
     this.replaceNft(
       deployment.settings.address,
       settingsNft.policyId + settingsNft.assetName,
-      encodeSettingsDatum(encodeProtocolSettings(settings)),
+      encodeSettingsDatum(
+        encodeProtocolSettings(settings),
+        next === null ? null : encodeProtocolSettings(next),
+        nextApply,
+      ),
     );
   }
 

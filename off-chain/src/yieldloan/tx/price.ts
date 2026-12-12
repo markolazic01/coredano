@@ -40,16 +40,19 @@ const PRICE_OUTPUT = "price";
  */
 export const PROPOSE_TTL_MS = 90_000;
 
-function priceScript(ctx: Ctx) {
-  const { referenceScript, scriptHash } = ctx.deployment.price;
+/** The two ContractsLibrary Settings instances the admin governs. */
+export type Instance = "price" | "settings";
+
+function instanceScript(ctx: Ctx, which: Instance) {
+  const { referenceScript, scriptHash } = ctx.deployment[which];
   if (referenceScript === undefined) {
-    throw new YieldLoanError("not-deployed", "the deployment has no price reference script");
+    throw new YieldLoanError("not-deployed", `the deployment has no ${which} reference script`);
   }
   return { reference: referenceScript, scriptHash, version: "V3" as const };
 }
 
 /** The admin's approval: a withdraw-zero from its script, and each signer as a required signer. */
-function adminParts(ctx: Ctx, signers: Hex[]): TxPart[] {
+export function adminParts(ctx: Ctx, signers: Hex[]): TxPart[] {
   const { scriptHash, rewardAddress, referenceScript, threshold } = ctx.deployment.admin;
   if (signers.length < threshold) {
     const detail = `${String(threshold)} admin signatures are needed`;
@@ -70,25 +73,35 @@ function adminParts(ctx: Ctx, signers: Hex[]): TxPart[] {
   ];
 }
 
-function spendPrice(ctx: Ctx, utxo: UTxO, data: (tx: RedeemerContext) => Data): TxPart {
+/** Spend an instance with a propose or apply redeemer. */
+export function spendInstance(
+  ctx: Ctx,
+  which: Instance,
+  utxo: UTxO,
+  data: (tx: RedeemerContext) => Data,
+): TxPart {
   return spend.plutus({
     utxo,
-    script: priceScript(ctx),
+    script: instanceScript(ctx, which),
     redeemer: { data, ...(ctx.evaluator === null ? { exUnits: DECLARED_BUDGET } : {}) },
     datum: "inline",
-    label: "price record",
+    label: which === "price" ? "price record" : "settings",
   });
 }
+
+const spendPrice = (ctx: Ctx, utxo: UTxO, data: (tx: RedeemerContext) => Data): TxPart =>
+  spendInstance(ctx, "price", utxo, data);
 
 /**
  * The continuing record: same address, its value topped up to the min-ADA of the new datum (a
  * proposal carries two records and a time, so it needs more than the settled record; the
  * ContractsLibrary rule only asks for at least the input's value).
  */
-async function priceOutput(
+export async function instanceOutput(
   ctx: Ctx,
   utxo: UTxO,
   datum: ReturnType<typeof encodeSettingsDatum>,
+  label: string,
 ): Promise<TxPart> {
   const value: Record<string, bigint> = {};
   for (const a of utxo.output.amount) value[a.unit] = (value[a.unit] ?? 0n) + BigInt(a.quantity);
@@ -96,12 +109,18 @@ async function priceOutput(
     address: utxo.output.address,
     value,
     datum: { type: "inline" as const, data: builderData(datum) },
-    label: PRICE_OUTPUT,
+    label,
   };
   const needed = await minLovelace(ctx, params);
   if ((value.lovelace ?? 0n) < needed) value.lovelace = needed;
   return output(params);
 }
+
+const priceOutput = (
+  ctx: Ctx,
+  utxo: UTxO,
+  datum: ReturnType<typeof encodeSettingsDatum>,
+): Promise<TxPart> => instanceOutput(ctx, utxo, datum, PRICE_OUTPUT);
 
 /**
  * Propose (SM-PR02): keep `current`, set `next = record` and `next_apply` to the range's end plus

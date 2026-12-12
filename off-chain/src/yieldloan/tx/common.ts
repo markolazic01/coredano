@@ -40,6 +40,11 @@ export interface BuiltTx {
   validTo: number | null;
   /** MeshJS's built transaction: outputs with labels, `sign`, `submit` (node and tests). */
   built: MeshBuiltTx;
+  /**
+   * Additive (dn/neg): the parts the transaction was built from, collateral included. `rebuild`
+   * takes them back, so a devnet test can change one part and let the node judge the result.
+   */
+  parts?: TxPart[];
 }
 
 /** Execution units declared on every redeemer when `ctx.evaluator` is null (the node judges). */
@@ -187,17 +192,30 @@ export async function build(
     extraInputs?: UTxO[];
   },
 ): Promise<BuiltTx> {
+  const all = [
+    ...parts,
+    ...(meta.extraInputs ?? []).map((utxo) => spend.pubKey({ utxo })),
+    ...(meta.scripts === false ? [] : [collateral({ utxo: w.collateralUtxo })]),
+  ];
+  return rebuild(ctx, w, all, meta);
+}
+
+/**
+ * Build from complete parts (collateral included), as `build` does. Exported for dn/neg, which
+ * changes one part of an honest transaction; builders call `build`.
+ */
+export async function rebuild(
+  ctx: Ctx,
+  w: WalletInput,
+  all: TxPart[],
+  meta: { positionId: Hex; network?: NetworkInput },
+): Promise<BuiltTx> {
   try {
     const builder = new TxBuilder({
       network: meta.network ?? (await networkOf(ctx)),
       provider: ctx.fetcher,
       ...(ctx.evaluator === undefined ? {} : { evaluator: ctx.evaluator }),
     });
-    const all = [
-      ...parts,
-      ...(meta.extraInputs ?? []).map((utxo) => spend.pubKey({ utxo })),
-      ...(meta.scripts === false ? [] : [collateral({ utxo: w.collateralUtxo })]),
-    ];
     const payer = { changeAddress: w.walletAddress, utxos: w.walletUtxos };
     const isCollateral = (u: { txHash: string; outputIndex: number }) =>
       u.txHash === w.collateralUtxo.input.txHash &&
@@ -216,6 +234,7 @@ export async function build(
       validFrom: built.validity?.from ?? null,
       validTo: built.validity?.until ?? null,
       built,
+      parts: all,
     };
   } catch (error) {
     throw translate(error);

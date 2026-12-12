@@ -181,6 +181,8 @@ export interface Deployment {
     tokenName: Hex;
     /** Additive (status/sdk.md, interface requests): where the Settings script is published. */
     referenceScript?: UtxoRef;
+    /** Additive (IR-3): the apply delay; absent in older files, where it equals the price's. */
+    applyDelayMs?: number;
   };
   price: {
     scriptHash: Hex;

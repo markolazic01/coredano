@@ -176,6 +176,27 @@ export async function readSettings(ctx: Ctx): Promise<{ settings: ProtocolSettin
   return { settings, utxo };
 }
 
+/** Settings with its pending proposal, if any (UC10, IR-3: propose and apply). */
+export async function readSettingsProposal(ctx: Ctx): Promise<{
+  settings: ProtocolSettings;
+  utxo: UTxO;
+  next: ProtocolSettings | null;
+  nextApply: number | null;
+}> {
+  const { settings, utxo } = await readSettings(ctx);
+  try {
+    const datum = decodeSettingsDatum(inlineDatum(utxo));
+    return {
+      settings,
+      utxo,
+      next: datum.next === null ? null : decodeProtocolSettings(datum.next, ctx.deployment.network),
+      nextApply: datum.nextApply,
+    };
+  } catch (cause) {
+    throw new YieldLoanError("not-deployed", "the Settings proposal is malformed", { cause });
+  }
+}
+
 /** The price record, by its NFT, with the pending proposal if any. */
 export async function readPrice(ctx: Ctx): Promise<{
   price: PriceRecord;
