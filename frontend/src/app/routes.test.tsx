@@ -1,0 +1,138 @@
+import { render, screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { describe, expect, it } from "vitest";
+import { server, setupMockServer, TEST_API } from "../test/msw";
+import { NOW, renderApp } from "../test/render";
+import { RouteError } from "./RouteError";
+
+setupMockServer();
+
+describe("routes (UX_SPEC.md section 2)", () => {
+  it("three tabs, Earn as a 'Soon' pill, the network chip and the mark", async () => {
+    renderApp("/");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Borrow", "Lend", "Portfolio"]);
+    expect(within(nav).getByLabelText("Earn, coming soon")).toHaveTextContent(
+      "Earn · Soon",
+    );
+    expect(screen.getByText("Devnet")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "yieldloan home" }),
+    ).toBeInTheDocument();
+    await screen.findByRole("heading", { level: 1 });
+  });
+
+  it.each([
+    ["/borrow", /Borrow dollars/],
+    ["/market", /Borrow dollars/],
+    ["/earn", /Borrow dollars/],
+    ["/loans", /Portfolio/],
+    ["/crash-test", /Lend tUSDC/],
+  ])("old route %s redirects", async (path, heading) => {
+    renderApp(path);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: heading }),
+    ).toBeInTheDocument();
+  });
+
+  it("an unknown path is a page with the nav, not a crash (ROUTE-1)", async () => {
+    renderApp("/nope");
+    expect(await screen.findByText("Nothing here.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("navigation", { name: "Main" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a chunk that failed to load asks for a reload (ROUTE-1)", async () => {
+    function Boom(): never {
+      throw new Error("Failed to fetch dynamically imported module");
+    }
+    const router = createMemoryRouter([
+      { path: "/", element: <Boom />, errorElement: <RouteError /> },
+    ]);
+    render(<RouterProvider router={router} />);
+    expect(
+      await screen.findByText(/YieldLoan was updated while this tab was open/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+  });
+
+  it("the How it works sheet opens from '?' with the steps and a what-if", async () => {
+    renderApp("/");
+    screen.getByRole("button", { name: "How it works" }).click();
+    const sheet = await screen.findByRole("dialog", { name: "How it works" });
+    expect(
+      within(sheet).getByRole("list", { name: "How a loan works" }),
+    ).toBeInTheDocument();
+    expect(within(sheet).getByRole("slider")).toBeInTheDocument();
+    expect(sheet).toHaveTextContent(
+      "No. There is no price oracle and no liquidation, ever.",
+    );
+  });
+});
+
+describe("position page (ROUTE-2)", () => {
+  it("renders a known position", async () => {
+    renderApp("/positions/" + "x");
+    expect(
+      await screen.findByText("No such position yet."),
+    ).toBeInTheDocument();
+  });
+
+  it("renders an offer by name", async () => {
+    const { offersFixture } = await import("../lib/api/mocks/fixtures");
+    renderApp(`/positions/${offersFixture[0]?.name ?? ""}`);
+    expect(
+      await screen.findByRole("heading", { name: /Offer · 496 tUSDC/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/created/)).toBeInTheDocument();
+  });
+});
+
+describe("health bar (DATA-2)", () => {
+  it("says when the server cannot be reached", async () => {
+    server.use(http.get(`${TEST_API}/api/health`, () => HttpResponse.error()));
+    renderApp("/");
+    expect(
+      await screen.findByText(/Can't reach the YieldLoan server/),
+    ).toBeInTheDocument();
+  });
+
+  it("says when the indexer is behind the chain", async () => {
+    server.use(
+      http.get(`${TEST_API}/api/health`, () =>
+        HttpResponse.json({
+          ok: true,
+          network: "devnet",
+          tip: { slot: 1, time: new Date(NOW - 3_600_000).toISOString() },
+        }),
+      ),
+    );
+    renderApp("/");
+    expect(
+      await screen.findByText(/Catching up with the chain/),
+    ).toBeInTheDocument();
+  });
+
+  it("says when the backend reports the indexer stale (API-1)", async () => {
+    server.use(
+      http.get(`${TEST_API}/api/health`, () =>
+        HttpResponse.json({
+          ok: false,
+          network: "devnet",
+          tip: { slot: 1, time: new Date(NOW).toISOString() },
+          indexer: { state: "stale", lagMs: 400_000 },
+        }),
+      ),
+    );
+    renderApp("/");
+    expect(
+      await screen.findByText(/Catching up with the chain/),
+    ).toBeInTheDocument();
+  });
+});

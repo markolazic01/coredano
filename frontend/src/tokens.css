@@ -1,0 +1,145 @@
+/* YieldLoan design tokens. Light is primary; dark via [data-theme="dark"]
+   (or prefers-color-scheme when no data-theme set). Contrast = WCAG 2.x, computed. */
+/* Fonts are self-hosted through @fontsource (main.tsx): no third-party request. */
+
+:root {
+  /* Colour: light (Cloud Dancer base, phthalo accent, marigold spark) */
+  --bg: #f4f1ea; /* app background */
+  --surface: #fffdf8; /* cards, sheets */
+  --surface-2: #eae5d9; /* wells, segmented track, disabled fill */
+  --line: #ddd6c6; /* 1px hairlines (decorative, non-text) */
+  --ink: #17211c; /* text. ink/bg 14.65 AAA; ink/surface 16.26 AAA */
+  --muted: #5c6560; /* secondary text. /bg 5.34 AA; /surface 5.93 AA; /surface-2 4.79 AA */
+  --decor: #8c857a; /* decorative only (3.59 on surface) - never text */
+
+  --accent: #0f5c4a; /* phthalo: CTA, links, focus. /bg 7.03 AAA; /surface 7.80 AAA */
+  --accent-hover: #0a4a3b; /* on-accent text on hover 10.05 */
+  --on-accent: #fffdf8; /* text on accent button 7.80 AAA */
+  --accent-soft: #d7ebe2; /* fillable chip, selected row. accent text on it 6.37 AA */
+
+  --spark: #f2b33d; /* marigold: rewards ONLY, fill only. ink on it 8.89 AAA. spark text on light 1.83 FAIL */
+  --spark-soft: #fbe3a6; /* reward chip bg. ink on it 13.09 AAA */
+
+  --success: #1e7a4c; /* /surface 5.24 AA */
+  --warning: #9a5b00; /* /surface 5.34 AA */
+  --warning-soft: #fbebd0; /* warning text on it 4.62 AA */
+  --danger: #b3261e; /* /surface 6.43 AA. action-required only */
+  --danger-soft: #f9deda; /* danger text on it 5.13 AA */
+
+  /* Data series (marks; blue also OK as text 4.63 AA; coral marks only 3.5) */
+  --series-ada: #0f5c4a;
+  --series-principal: #3d6fd8;
+  --series-reward: #f2b33d;
+  --series-extra: #d9653b;
+
+  --scrim: rgba(23, 33, 28, 0.4);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+
+  /* Typography */
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-ui: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+  --font-mono:
+    "JetBrains Mono", ui-monospace, monospace; /* hashes/addresses only */
+  --num: tabular-nums; /* font-variant-numeric for all amounts */
+
+  --fs-display: 44px;
+  --lh-display: 48px;
+  --ls-display: -0.02em;
+  --fw-display: 700;
+  --fs-h1: 30px;
+  --lh-h1: 36px;
+  --fw-h1: 600;
+  --fs-h2: 22px;
+  --lh-h2: 28px;
+  --fw-h2: 600;
+  --fs-body: 16px;
+  --lh-body: 24px;
+  --fw-body: 400;
+  --fs-label: 14px;
+  --lh-label: 20px;
+  --fw-label: 500;
+  --fs-caption: 12px;
+  --lh-caption: 16px;
+  --fw-caption: 500;
+  --ls-caption: 0.02em;
+
+  /* Spacing (4pt grid) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --card-pad: var(--sp-5);
+  --card-gap: var(--sp-4);
+  --content-max: 1120px;
+  --hit: 40px;
+  --hit-touch: 44px;
+
+  /* Radii */
+  --r-chip: 6px;
+  --r-control: 12px;
+  --r-card: 20px;
+  --r-sheet: 28px;
+  --r-pill: 999px;
+
+  /* Shadows (warm ink tint, never grey-black) */
+  --sh-1: 0 1px 2px rgba(23, 33, 28, 0.06);
+  --sh-2: 0 6px 20px -8px rgba(23, 33, 28, 0.18); /* hover, popover */
+  --sh-3: 0 24px 48px -16px rgba(23, 33, 28, 0.24); /* sheets */
+
+  /* Motion */
+  --dur-1: 120ms; /* press, hover, chip */
+  --dur-2: 200ms; /* row, pill, tooltip */
+  --dur-3: 320ms; /* sheet, page, toast */
+  --dur-roll: 300ms;
+  --dur-flash: 600ms;
+  --dur-shimmer: 1400ms;
+  --stagger: 30ms; /* cap 8 items */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); /* enter */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1); /* exit, ~0.7x enter duration */
+  /* Spring (Motion): { type: "spring", stiffness: 420, damping: 32 } */
+  --press-scale: 0.97;
+  --dim-unfillable: 0.55;
+}
+
+[data-theme="dark"] {
+  --bg: #101512;
+  --surface: #18201b;
+  --surface-2: #222c26;
+  --line: #2e3932;
+  --ink: #eef0e9; /* /bg 16.06 AAA */
+  --muted: #a3ada6; /* /surface 7.20 AAA */
+  --decor: #6b756f;
+  --accent: #5fd3a8; /* /bg 9.99; /surface 9.01 */
+  --accent-hover: #7addb8;
+  --on-accent: #101512; /* on accent 9.99 AAA */
+  --accent-soft: #1d3a30;
+  --spark: #e8b04a; /* /bg 9.44 (dark only: may be text) */
+  --spark-soft: #3a2f17;
+  --success: #6fd49b; /* /surface 9.17 */
+  --warning: #f2c46b; /* /surface 10.21 */
+  --warning-soft: #3a2e14;
+  --danger: #f0a89f; /* /surface 8.57 */
+  --danger-soft: #3d1f1b;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --sh-2: 0 6px 20px -8px rgba(0, 0, 0, 0.5);
+  --sh-3: 0 24px 48px -16px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+    --dur-roll: 0ms;
+    --dur-flash: 0ms;
+    --dur-shimmer: 0ms;
+    --stagger: 0ms;
+    --press-scale: 1;
+    --dur-fade: 120ms; /* only opacity fades allowed */
+  }
+}

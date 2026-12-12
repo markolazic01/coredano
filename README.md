@@ -32,11 +32,11 @@ Work in progress. This list is updated as parts land.
 
 - [x] Project scaffold from cardano-init
 - [x] ContractsLibrary added as a dependency
-- [ ] `LoanTerms.lender_stake` becomes a stake credential (spec updated, `types.ak` pending)
-- [ ] YieldLoan validator and its tests (the scaffold's gift card example is still in place until then)
+- [x] `LoanTerms.lender_stake` is a stake credential
+- [x] YieldLoan validator and its tests
 - [ ] Reward router stake validator ([spec](spec/reward-router.md), draft)
 - [ ] Minimal USDCx pool, only if everything above is done ([spec](spec/ylpool.md), draft)
-- [ ] Off-chain transaction builders and devnet end to end test
+- [x] Off-chain transaction builders, backend, frontend and the devnet end-to-end test (`just demo`, `just e2e`; see DEMO.md)
 - [ ] Preprod deployment
 - [ ] Frontend
 
@@ -119,7 +119,7 @@ just check    # the full gate: format, lint, types, tests, audit, gitleaks, semg
 just demo        # ~3 min: devnet, deploy, 4 funded demo wallets, 12 offers, backend, frontend
                  # → http://localhost:5173  (API http://localhost:8787)
 just e2e         # optional: Playwright end-to-end run against the demo
-just demo-down   # stop everything; the next `just demo` starts from a clean chain
+just demo-down   # stop what the demo started; `just demo fresh` starts from a clean chain
 ```
 
 What to click, and how to switch to preprod: [`DEMO.md`](DEMO.md). Ports used: 8080, 10000 (devnet), 8787, 5173.

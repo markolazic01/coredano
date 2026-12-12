@@ -23,7 +23,7 @@ the P2P validator stays the only place where loans live.
 | Step | Layer                         | Spec                                   | Status                         |
 |------|-------------------------------|----------------------------------------|--------------------------------|
 | 1    | Stake credential change       | this document, `LoanTerms`             | Done (types.ak)                |
-| 2    | P2P core (this document)      | this document                          | Handlers are stubs             |
+| 2    | P2P core (this document)      | this document                          | Done (handlers and tests)      |
 | 3    | Reward router                 | [`reward-router.md`](reward-router.md) | Draft                          |
 | 4    | Minimal USDCx pool (`ylpool`) | [`ylpool.md`](ylpool.md)               | Draft, only if 1 to 3 are done |
 
@@ -132,9 +132,17 @@ The `current` value of the Settings datum is a `ProtocolSettings`:
 | `treasury_address`                     | Where the fee is paid.                               |
 | `paused`                               | Stops new offers and new loans only.                 |
 
+The Settings validator admits a value only inside these ranges, so every loan
+has an ordered life (see Time): `min_principal > 0`,
+`0 < repay_window_ms < min_duration_ms <= max_duration_ms`, `grace_ms >= 0`,
+both fees `>= 0`, and `max_validity_ms > 0`.
+
 Settings is read as a reference input and is authentic only when it holds the
-Settings NFT. It is read when an offer is created and when it is accepted. An
-active loan never reads it.
+Settings NFT. Clients find it by that NFT: every propose or apply moves it to
+a new UTxO. Its inline datum is the ContractsLibrary `SettingsDatum`, and
+`current` is the `ProtocolSettings` constructor itself, not wrapped. It is read
+when an offer is created and when it is accepted. An active loan never reads
+it.
 
 ## Time
 
@@ -146,7 +154,11 @@ All times are POSIX milliseconds. When an offer is accepted:
 - `default_from = maturity + grace_ms`
 
 `repay_window_ms` and `grace_ms` are taken from Settings at that moment and
-stored in the loan as `repay_from` and `default_from`.
+stored in the loan as `repay_from` and `default_from`. Accept requires
+`opened_at < repay_from < default_from`: the loan opens before its repay
+window, the window is not empty, and default comes after it. Settings can
+change between offer and accept, so this is checked at accept, not only when
+Settings is written.
 
 ## Fee
 
@@ -169,10 +181,15 @@ Checked by the mint handler with `MintPosition { seed }`.
 - The seed UTxO is spent and exactly one token is minted under the policy,
   named after the seed.
 - Exactly one output sits at the YieldLoan payment credential. It holds the
-  NFT, `principal_amount` of the principal asset, ADA, and nothing else.
+  NFT, `principal_amount` of the principal asset, ADA, and nothing else, and
+  no reference script. Its lovelace is the reserve.
 - Its datum is an inline `Offer`. `repay_amount >= principal_amount`, the
   duration is inside the Settings bounds, the principal is at least
-  `min_principal`, and the principal asset is the one in Settings.
+  `min_principal` and positive, the collateral is positive, and the principal
+  asset is the one in Settings.
+- `lender_address` is payable (28-byte hashes, no pointer) and its payment
+  credential is not the YieldLoan script; `lender_stake` is a 28-byte hash.
+  An address that cannot be paid would freeze repay and claim default.
 - Settings is a reference input holding the Settings NFT, and it is not paused.
 
 ### 2. Cancel offer (lender)
@@ -182,7 +199,8 @@ Spend with `CancelOffer`.
 - The payment credential of `lender_address` authorises the transaction
   (ContractsLibrary `authorization.is_authorized`), so a lender can be a key
   or a script.
-- The NFT is burned.
+- The offer is the only input at the YieldLoan payment credential, and the NFT
+  is burned.
 
 ### 3. Accept offer (borrower)
 
@@ -198,10 +216,13 @@ Spend with `AcceptOffer { max_fee }`.
   - Its value is the NFT plus exactly `collateral_lovelace + reserve_lovelace`
     lovelace, where the reserve is the lovelace in the offer input.
   - Its datum is an inline `Active` with the same `LoanTerms`, and
-    `repay_from` and `default_from` as computed under Time.
+    `repay_from` and `default_from` as computed under Time, with
+    `opened_at < repay_from < default_from`.
   - It carries no reference script.
-- An output to `treasury_address` holds at least the fee in the principal
-  asset, and the fee is at most `max_fee`.
+  - `borrower_address` is payable and not the YieldLoan script.
+- Nothing is minted or burned under the policy.
+- The fee is at most `max_fee`. When it is above zero, an output to
+  `treasury_address` holds at least the fee in the loan's principal asset.
 
 The validator does not check where the principal goes. The borrower builds
 this transaction and takes it.
@@ -218,7 +239,8 @@ Spend with `Repay`.
   asset and at least `reserve_lovelace` lovelace, and carries the position's
   payout tag (see Payout tag).
 - A separate output to `borrower_address` holds at least `collateral_lovelace`
-  lovelace.
+  lovelace. Separate means it does not carry the payout tag, so one output
+  cannot count for both when the lender and the borrower share an address.
 
 ### 5. Claim default (anyone, normally the lender)
 
@@ -241,7 +263,12 @@ which obligation an output pays. A key lender can ignore it.
 ### Burning
 
 `BurnPosition` passes when the transaction only burns tokens of the policy.
-The spend rules above decide when an NFT may leave a position.
+The spend rules above decide when an NFT may leave a position: cancel, repay
+and claim default each require that exactly their own NFT is burned and
+nothing else is minted or burned under the policy.
+
+A spend fails unless the UTxO holds exactly one token of the policy, so value
+sent to the script without a position NFT can never be spent.
 
 ## Invariants
 
@@ -276,5 +303,12 @@ The spend rules above decide when an NFT may leave a position.
   either way.
 - A loan cannot be repaid before `repay_from`. Early repayment is on the
   roadmap.
+- Settings stay admin-trusted for the fee, the term bounds and the window
+  lengths a new loan gets. The Settings validator and accept bound the order
+  of a loan's times, not their size; a borrower's only bound on the fee is
+  `max_fee`.
+- The contract does not check `expires_at` when an offer is created. The SDK
+  refuses an offer that expires less than a minute ahead; an offer created
+  expired by another client can only be cancelled.
 - Staking rewards arrive two to three epochs after the snapshot that earned
   them, so some arrive after the loan closes.

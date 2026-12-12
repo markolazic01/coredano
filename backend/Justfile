@@ -1,0 +1,26 @@
+# Backend: YieldLoan indexer and REST API (Hono, SQLite). See AGENTS.md.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+build: _install
+    @npm run --silent build
+
+test: _install
+    @npm run --silent test
+
+# Runs the API and the indexer against INDEXER_URL from ../.env.
+dev: _install
+    npm run dev
+
+# The quality gate (docs/stage1/QUALITY.md).
+check:
+    npm ci --no-fund --no-audit --loglevel=error
+    npx prettier --check .
+    npx eslint . --max-warnings 0
+    npx tsc --noEmit
+    npx vitest run --coverage
+    npm audit --omit=dev --audit-level=high
+
+clean:
+    @rm -rf node_modules dist coverage .cache

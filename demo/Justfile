@@ -1,0 +1,25 @@
+# Demo component: the devnet demo and its end-to-end test. See DEMO.md.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm ci --no-fund --no-audit --loglevel=error; fi
+
+# Devnet, deploy, demo wallets, seeded offers, backend and frontend; prints the URL.
+# Reuses a healthy devnet on 8080; `fresh` restarts one this demo started.
+up *mode:
+    @sh scripts/up.sh {{mode}}
+
+down:
+    @sh scripts/down.sh
+
+# Playwright, headless, against a running `just demo` (about 12 minutes: loans run in real time).
+e2e: _install
+    npx playwright install --only-shell chromium >/dev/null
+    npx playwright test
+
+check:
+    npm ci --no-fund --no-audit --loglevel=error
+    npx prettier --check .
+    npx eslint . --max-warnings 0
+    npx tsc --noEmit
+    npx tsx --test 'src/**/*.test.ts'
+    npm audit --omit=dev --audit-level=high

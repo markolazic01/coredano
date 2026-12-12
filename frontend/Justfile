@@ -1,0 +1,40 @@
+# Frontend (Vite, React). Gate steps: docs/stage1/QUALITY.md.
+
+# The SDK is linked from ../off-chain (file: dependency), so its dist/ must be built first.
+_install:
+    @just -f ../off-chain/Justfile build
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm ci --no-fund --no-audit --loglevel=error; fi
+
+# Production bundle into dist/; Vite prints each chunk's size.
+build: _install
+    npm run --silent build
+
+test: _install
+    npx vitest run
+
+# Dev server against the backend at VITE_BACKEND_URL.
+dev: _install
+    npx vite
+
+# Dev server with the API mocked in the browser (MSW), no backend needed.
+dev-mock: _install
+    VITE_API_MOCKS=true npx vite
+
+check:
+    just -f ../off-chain/Justfile build
+    npm ci --no-fund --no-audit --loglevel=error
+    npx prettier --check .
+    npx eslint . --max-warnings 0
+    npx tsc --noEmit
+    npx vitest run --coverage
+    npm audit --omit=dev --audit-level=high
+    just bundle-check
+
+clean:
+    rm -rf node_modules dist coverage
+
+# A preprod build must not contain the devnet demo wallets (QUALITY.md, Security rules: Frontend).
+bundle-check:
+    VITE_NETWORK=preprod VITE_API_MOCKS=false npx vite build --logLevel warn
+    @! grep -l "demo wallet could not sign" dist/assets/*.js || (echo "✗ demo wallets leaked into the preprod bundle" && exit 1)
+    @echo "✓ preprod bundle has no demo wallets"

@@ -62,7 +62,7 @@ clean:
 check:
     #!/usr/bin/env bash
     set -euo pipefail
-    for dir in on-chain off-chain backend frontend; do
+    for dir in on-chain off-chain backend frontend demo; do
       if [ -f "$dir/Justfile" ] && just -f "$dir/Justfile" --summary | tr ' ' '\n' | grep -qx check; then
         echo "▶ $dir · check"
         just -f "$dir/Justfile" check
@@ -72,12 +72,26 @@ check:
     done
     echo "▶ secrets · gitleaks"
     gitleaks detect --no-banner --redact --source .
-    existing=$(for d in off-chain backend frontend; do if [ -d "$d/src" ]; then echo "$d"; fi; done)
+    existing=$(for d in off-chain backend frontend demo; do if [ -d "$d/src" ]; then echo "$d"; fi; done)
     if [ -n "$existing" ]; then
       echo "▶ static analysis · semgrep"
       semgrep scan --quiet --error --metrics=off --config p/typescript --config p/secrets --config p/nodejsscan --exclude node_modules --exclude dist $existing
     fi
     echo "✓ check passed"
+
+# --- Demo (DEMO.md) ---
+# Start the devnet demo (deploy, wallets, offers, backend, frontend); prints the URL.
+# Reuses a healthy running devnet; `just demo fresh` restarts the one it started.
+demo *mode:
+    @just -f demo/Justfile up {{mode}}
+
+# Stop everything `just demo` started.
+demo-down:
+    @just -f demo/Justfile down
+
+# End-to-end test (Playwright, headless) against a running `just demo`.
+e2e:
+    @just -f demo/Justfile e2e
 
 # Check the local toolchain (read-only; never starts or stops a devnet).
 doctor:
