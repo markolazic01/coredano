@@ -456,3 +456,7 @@ test sm_n03_infinite_lower_fails() fail {
     },
   )
 }
+
+test np_09_first_notice_passes() {
+  notice(notice_tx(early(), f.due))
+}

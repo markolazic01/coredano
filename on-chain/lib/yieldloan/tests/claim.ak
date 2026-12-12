@@ -367,3 +367,27 @@ test sm_d01_ec_13_claim_ignores_paused_settings_passes() {
     },
   )
 }
+
+// Passing counterparts of the never-possible items checked at ClaimDefault.
+
+test np_06_claim_at_due_plus_grace_passes() {
+  claim_in(claim_from, claim_from + 1)
+}
+
+/// A Renewable loan becomes claimable only once notice set its due date.
+test np_07_renewable_claim_after_notice_and_grace_passes() {
+  let t = terms_with(Renewable)
+  let noticed = f.noticed_datum(f.due)
+  spend(
+    noticed,
+    ClaimDefault,
+    Transaction {
+      ..claim_tx(),
+      inputs: [
+        f.position_input(f.output(loan_address(), active_value(), noticed)),
+        lender_wallet(),
+      ],
+      outputs: [ended(t, Collateral, active_value())],
+    },
+  )
+}

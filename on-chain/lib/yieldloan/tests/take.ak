@@ -746,3 +746,17 @@ test sm_t09_principal_to_a_third_address_passes() {
     },
   )
 }
+
+// Passing counterparts of the never-possible items checked at Take.
+
+test np_02_take_mints_the_borrower_token_of_its_cycle_passes() {
+  take(take_tx())
+}
+
+test np_11_active_with_exactly_state_and_lovelace_passes() {
+  take_out(active_datum(terms(), 0), collateral + reserve)
+}
+
+test np_18_price_held_with_the_price_nft_passes() {
+  take(take_tx())
+}

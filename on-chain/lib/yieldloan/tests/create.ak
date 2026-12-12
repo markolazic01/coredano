@@ -418,3 +418,13 @@ test sm_c02_any_reserve_passes() {
     ),
   )
 }
+
+// Passing counterparts of the never-possible items checked at Create.
+
+test np_01_create_mints_one_state_token_passes() {
+  mint_create(create_tx())
+}
+
+test np_12_offer_without_reference_script_passes() {
+  mint_create(with_offer_output(offer_output()))
+}

@@ -471,3 +471,7 @@ test np_13_take_with_fee_alone_passes() {
 test np_13_take_with_fee_beside_a_withdrawal_fails() fail {
   take(withdrawing(fee_take_tx()))
 }
+
+test sm_g02_input_with_exactly_one_state_token_passes() {
+  take(take_tx())
+}

@@ -677,3 +677,34 @@ test sm_r01_ec_13_repay_ignores_paused_settings_passes() {
     },
   )
 }
+
+// Passing counterparts of the never-possible items checked at Repay.
+
+test sm_r06_ended_proceeds_holds_the_principal_passes() {
+  repay_for(
+    terms(),
+    [ended(terms(), Proceeds, proceeds_value()), to_borrower()],
+  )
+}
+
+test np_03_repay_inside_the_window_passes() {
+  repay_in(repay_from, claim_from)
+}
+
+test np_04_repay_burning_the_borrower_token_passes() {
+  repay(repay_tx())
+}
+
+test np_05_current_cycle_borrower_token_repays_passes() {
+  let t = keep()
+  spend(
+    active_datum(t, 1),
+    Repay,
+    Transaction {
+      ..repay_tx(),
+      inputs: [active_input(t, 1), borrower_wallet(1)],
+      outputs: [repost(2, until), to_borrower()],
+      mint: assets.from_asset(policy, borrower_name(1), -1),
+    },
+  )
+}
