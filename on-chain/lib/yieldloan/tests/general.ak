@@ -1,6 +1,7 @@
 //// oc/general: rules every action shares, checklist SM-G01, SM-G02, SM-G04,
 //// SM-G05, SM-G06, NP-13, EC-13.
 
+use cardano/address.{Script}
 use cardano/assets
 use cardano/transaction.{
   DatumHash, Input, NoDatum, Output, OutputReference, Transaction,
@@ -13,8 +14,8 @@ use yieldloan/tests/fixtures.{
   terms,
 } as f
 use yieldloan/types.{
-  Close, LoanTerms, Nothing, PositionDatum, ProtocolSettings, Repay,
-  StakeTemplate, Take,
+  ClaimDefault, Close, LoanTerms, Nothing, PositionDatum, ProtocolSettings,
+  Repay, StakeTemplate, Take,
 }
 
 fn take(tx: Transaction) -> Bool {
@@ -361,4 +362,112 @@ test sm_g06_stake_hash_differs_per_position() {
 
 test sm_g06_fixture_id_is_the_seed_id() {
   id() == ids.position_id(f.seed)
+}
+
+// ## NP-13: a tagged payout never shares a transaction with a reward
+// withdrawal of the same position (both are tagged with the position id, so
+// one output could count for both and the rewards be skimmed).
+
+fn withdrawing(tx: Transaction) -> Transaction {
+  Transaction { ..tx, withdrawals: [Pair(Script(f.stake()), 7_000_000)] }
+}
+
+fn claim_payout_tx() -> Transaction {
+  let t = LoanTerms { ..terms(), proceeds_to: Some(payee()) }
+  Transaction {
+    ..f.claim_tx(),
+    inputs: [f.active_input(t, 0)],
+    outputs: [
+      f.output(
+        f.loan_address(),
+        f.reserve_value(),
+        f.ended_datum(t, 0, Nothing),
+      ),
+      f.tagged(payee(), assets.from_lovelace(f.collateral)),
+    ],
+  }
+}
+
+fn claim_payout(tx: Transaction) -> Bool {
+  spend(
+    active_datum(LoanTerms { ..terms(), proceeds_to: Some(payee()) }, 0),
+    ClaimDefault,
+    tx,
+  )
+}
+
+test np_13_claim_payout_alone_passes() {
+  claim_payout(claim_payout_tx())
+}
+
+test np_13_claim_payout_beside_a_withdrawal_fails() fail {
+  claim_payout(withdrawing(claim_payout_tx()))
+}
+
+test np_13_claim_without_payout_beside_a_withdrawal_passes() {
+  spend(active_datum(terms(), 0), ClaimDefault, withdrawing(f.claim_tx()))
+}
+
+fn repay_payout_tx() -> Transaction {
+  let t = LoanTerms { ..terms(), proceeds_to: Some(payee()) }
+  repay_tx_for(
+    t,
+    [
+      f.output(
+        f.loan_address(),
+        f.reserve_value(),
+        f.ended_datum(t, 0, Nothing),
+      ),
+      f.tagged(
+        payee(),
+        assets.from_lovelace(2_000_000)
+          |> assets.add(
+              principal.policy_id,
+              principal.asset_name,
+              principal_amount,
+            ),
+      ),
+    ],
+  )
+}
+
+test np_13_repay_payout_beside_a_withdrawal_fails() fail {
+  spend(
+    active_datum(LoanTerms { ..terms(), proceeds_to: Some(payee()) }, 0),
+    Repay,
+    withdrawing(repay_payout_tx()),
+  )
+}
+
+test np_13_repay_without_payout_beside_a_withdrawal_passes() {
+  spend(active_datum(terms(), 0), Repay, withdrawing(f.repay_tx()))
+}
+
+fn fee_take_tx() -> Transaction {
+  let tx = take_tx()
+  Transaction {
+    ..tx,
+    reference_inputs: [
+      settings_input(
+        ProtocolSettings { ..f.protocol_settings(), fee_fixed_ppm: 10_000 },
+      ),
+      f.price_input(f.price()),
+    ],
+    outputs: [
+      f.tagged(
+        f.treasury_address(),
+        assets.from_lovelace(2_000_000)
+          |> assets.add(principal.policy_id, principal.asset_name, 1_000_000),
+      ),
+      ..tx.outputs
+    ],
+  }
+}
+
+test np_13_take_with_fee_alone_passes() {
+  take(fee_take_tx())
+}
+
+test np_13_take_with_fee_beside_a_withdrawal_fails() fail {
+  take(withdrawing(fee_take_tx()))
 }

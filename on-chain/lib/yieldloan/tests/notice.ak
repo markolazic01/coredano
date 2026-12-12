@@ -413,3 +413,46 @@ test sm_n01_ec_13_notice_ignores_paused_settings_passes() {
     },
   )
 }
+
+// ## SM-N03: a notice can never push the due date more than one period
+
+/// A notice with `[lower, upper)`, due at the first period end after
+/// `upper + notice_ms`.
+fn notice_range(lower: Int, upper: Int) -> Bool {
+  notice(
+    Transaction {
+      ..notice_tx(upper, take_upper + 2 * term_ms),
+      validity_range: f.range(lower, upper),
+    },
+  )
+}
+
+test sm_n03_range_one_term_wide_passes() {
+  // upper + notice = take_upper + term + 2_000 + 120_000: period 2 ends after.
+  notice_range(take_upper + 2_000, take_upper + term_ms + 2_000)
+}
+
+test sm_n03_range_wider_than_a_term_fails() fail {
+  notice_range(take_upper + 1_999, take_upper + term_ms + 2_000)
+}
+
+/// The griefing this rule stops: an upper bound decades ahead would set a due
+/// date decades ahead, and the other side could never give notice again.
+test sm_n03_far_future_upper_bound_fails() fail {
+  let upper = take_upper + 1_000 * term_ms
+  notice(
+    Transaction {
+      ..notice_tx(upper, take_upper + 1_001 * term_ms),
+      validity_range: f.range(take_upper + 1_000, upper),
+    },
+  )
+}
+
+test sm_n03_infinite_lower_fails() fail {
+  notice(
+    Transaction {
+      ..notice_tx(early(), f.due),
+      validity_range: interval.before(early()),
+    },
+  )
+}
