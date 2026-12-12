@@ -4,9 +4,11 @@
 
 use aiken/fuzz
 use aiken/primitive/bytearray
-use cardano/address.{Address, Credential, VerificationKey}
+use cardano/address.{Address, Credential, Script, VerificationKey}
 use cardano/assets.{AssetName, PolicyId}
-use cardano/transaction.{OutputReference, Transaction}
+use cardano/transaction.{
+  InlineDatum, Input, Output, OutputReference, Transaction,
+}
 use contracts_library/settings/reference.{reference_mint, reference_spend}
 use contracts_library/settings/types.{
   MintRedeemer, SettingsDatum, SpendRedeemer,
@@ -27,6 +29,16 @@ pub const min_repay_window_ms = 60_000
 /// hold the principal for longer than the term the lender agreed to.
 pub const max_validity_cap_ms = 10_800_000
 
+/// The shortest notice Settings may set: a minute, as for the repay window
+/// (external review 2, item 3). With no notice and no grace, a lender could
+/// give notice on a Renewable loan and claim the collateral a slot later.
+pub const min_notice_ms = 60_000
+
+/// The largest treasury share of a withdrawal: 20% (external review 2, item
+/// 2). The stake script reads the share when rewards are withdrawn, so this
+/// cap is the most a Settings change can take from a running loan's yield.
+pub const max_treasury_share_bps = 2_000
+
 /// A value is admissible when it is a `ProtocolSettings` whose ranges give
 /// every loan an ordered life: it opens before its repay window (the shortest
 /// term is longer than the window), the window is long enough to hit, and
@@ -34,8 +46,8 @@ pub const max_validity_cap_ms = 10_800_000
 /// the principal asset are bounded too, so the admin cannot set a value that
 /// traps or overcharges the loans opened under it. The v1 fields: a ratio of
 /// at least 100%, a well-formed price NFT, a positive price age, positive
-/// price bounds in order, a non-negative notice and a treasury share of at
-/// most 100%. See `spec/v1.md` 4.4 and `docs/v1/INTERFACES.md` 1.2.
+/// price bounds in order, a notice of at least `min_notice_ms` and a treasury
+/// share of at most `max_treasury_share_bps` (20%). See `spec/v1.md` 4.4 and `docs/v1/INTERFACES.md` 1.2.
 pub fn is_protocol_settings(data: Data) -> Bool {
   expect s: ProtocolSettings = data
   and {
@@ -60,9 +72,9 @@ pub fn is_protocol_settings(data: Data) -> Bool {
     is_positive(s.min_price),
     is_positive(s.max_price),
     s.min_price.num * s.max_price.den <= s.max_price.num * s.min_price.den,
-    s.notice_ms >= 0,
+    s.notice_ms >= min_notice_ms,
     s.treasury_share_bps >= 0,
-    s.treasury_share_bps <= bps,
+    s.treasury_share_bps <= max_treasury_share_bps,
   }
 }
 
@@ -84,6 +96,8 @@ validator settings(
   apply_delay_ms: Int,
 ) {
   mint(redeemer: MintRedeemer, policy_id: PolicyId, self: Transaction) {
+    // SM-ST04: the Settings NFT is never burned (external review 2, item 2).
+    expect library.Mint { .. } = redeemer
     reference_mint(
       seed,
       admin,
@@ -101,6 +115,8 @@ validator settings(
     own_ref: OutputReference,
     self: Transaction,
   ) {
+    // SM-ST04: the instance is never closed (external review 2, item 2).
+    expect redeemer != library.Close
     reference_spend(
       admin,
       admin,
@@ -430,18 +446,133 @@ test sm_st02_min_price_at_most_max_price() {
   }
 }
 
-test sm_st02_notice_not_negative() {
+test sm_st02_notice_at_least_a_minute() {
   and {
-    admits(ProtocolSettings { ..sample(), notice_ms: 0 }),
+    admits(ProtocolSettings { ..sample(), notice_ms: 60_000 }),
+    !admits(ProtocolSettings { ..sample(), notice_ms: 59_999 }),
+    !admits(ProtocolSettings { ..sample(), notice_ms: 0 }),
     !admits(ProtocolSettings { ..sample(), notice_ms: -1 }),
   }
 }
 
-test sm_st02_treasury_share_between_0_and_100_percent() {
+// External review 2, item 3: with notice 0 and grace 0 a lender could give
+// notice on a Renewable loan and claim the collateral in the next slot.
+test sm_st02_review2_zero_notice_with_zero_grace_is_rejected() {
+  and {
+    admits(ProtocolSettings { ..sample(), grace_ms: 0 }),
+    !admits(ProtocolSettings { ..sample(), notice_ms: 0, grace_ms: 0 }),
+  }
+}
+
+// External review 2, item 2: the stake script reads the share when rewards
+// are withdrawn, so a share of up to 100% would let the admin take all the
+// yield of running loans. At most 20%.
+test sm_st02_treasury_share_between_0_and_20_percent() {
   and {
     admits(ProtocolSettings { ..sample(), treasury_share_bps: 0 }),
-    admits(ProtocolSettings { ..sample(), treasury_share_bps: 10_000 }),
+    admits(ProtocolSettings { ..sample(), treasury_share_bps: 2_000 }),
+    !admits(ProtocolSettings { ..sample(), treasury_share_bps: 2_001 }),
+    !admits(ProtocolSettings { ..sample(), treasury_share_bps: 10_000 }),
     !admits(ProtocolSettings { ..sample(), treasury_share_bps: -1 }),
-    !admits(ProtocolSettings { ..sample(), treasury_share_bps: 10_001 }),
   }
+}
+
+// SM-ST04 (external review 2, item 2): the Settings NFT can never be burned
+// nor the instance closed. Without Settings every non-zero reward withdrawal
+// fails, and closing a position needs a zero balance, so lender funds would
+// be stuck forever. The library's own Close and Burn accept these
+// transactions (the `_library_` tests); the wrapper refuses them.
+
+const st_admin = #"0000000000000000000000000000000000000000000000000000000a"
+
+const st_seed =
+  OutputReference {
+    transaction_id: #"1111111111111111111111111111111111111111111111111111111111111111",
+    output_index: 0,
+  }
+
+const st_ref =
+  OutputReference {
+    transaction_id: #"2222222222222222222222222222222222222222222222222222222222222222",
+    output_index: 0,
+  }
+
+const st_policy = #"0000000000000000000000000000000000000000000000000000000b"
+
+fn st_datum() -> SettingsDatum {
+  SettingsDatum { current: sample(), next: None, next_apply: None }
+}
+
+/// The admin spends the instance and burns its NFT: what Close and Burn ask.
+fn st_close_tx() -> Transaction {
+  Transaction {
+    ..transaction.placeholder,
+    inputs: [
+      Input {
+        output_reference: st_ref,
+        output: Output {
+          address: Address {
+            payment_credential: Script(st_policy),
+            stake_credential: None,
+          },
+          value: assets.from_lovelace(5_000_000)
+            |> assets.add(st_policy, "settings", 1),
+          datum: InlineDatum(st_datum()),
+          reference_script: None,
+        },
+      },
+    ],
+    mint: assets.from_asset(st_policy, "settings", -1),
+    extra_signatories: [st_admin],
+  }
+}
+
+test sm_st04_library_close_accepts_the_admin_close() {
+  reference_spend(
+    VerificationKey(st_admin),
+    VerificationKey(st_admin),
+    0,
+    Some(st_datum()),
+    library.Close,
+    st_ref,
+    st_close_tx(),
+    is_protocol_settings,
+  )
+}
+
+test sm_st04_close_is_rejected() fail {
+  settings.spend(
+    st_seed,
+    VerificationKey(st_admin),
+    "settings",
+    0,
+    Some(st_datum()),
+    library.Close,
+    st_ref,
+    st_close_tx(),
+  )
+}
+
+test sm_st04_library_burn_accepts_the_burn() {
+  reference_mint(
+    st_seed,
+    VerificationKey(st_admin),
+    "settings",
+    library.Burn,
+    st_policy,
+    st_close_tx(),
+    is_protocol_settings,
+  )
+}
+
+test sm_st04_burn_is_rejected() fail {
+  settings.mint(
+    st_seed,
+    VerificationKey(st_admin),
+    "settings",
+    0,
+    library.Burn,
+    st_policy,
+    st_close_tx(),
+  )
 }

@@ -489,7 +489,8 @@ export class Checker {
           s !== null &&
           u.output.address === s.treasuryAddress &&
           tagOf(u) === hash &&
-          lovelaceOf(u) >= min,
+          lovelaceOf(u) >= min &&
+          only(u, []),
       );
       if (s === null || (min > 0n && !treasuryPaid)) failed.push("SM-S08");
     }

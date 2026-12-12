@@ -287,8 +287,11 @@ describe("SM-ST02 the v1 Settings ranges (checked before deploy)", () => {
     ["max_price den 0", { maxPrice: { num: 1n, den: 0n } }],
     ["min_price above max_price", { minPrice: { num: 100_000_001n, den: 1n } }],
     ["notice_ms -1", { noticeMs: -1 }],
+    ["notice_ms 59 999 (review 2)", { noticeMs: 59_999 }],
+    ["notice_ms 0 with grace 0 (review 2)", { noticeMs: 0, graceMs: 0 }],
     ["treasury_share_bps -1", { treasuryShareBps: -1 }],
-    ["treasury_share_bps 10001", { treasuryShareBps: 10_001 }],
+    ["treasury_share_bps 2001 (review 2)", { treasuryShareBps: 2_001 }],
+    ["treasury_share_bps 10000 (review 2)", { treasuryShareBps: 10_000 }],
     ["min_principal 0 (SM-ST01)", { minPrincipal: 0n }],
     ["repay window of 59 999 ms (SM-ST01)", { repayWindowMs: 59_999 }],
     ["max_validity_ms above 3 h (SM-ST01)", { maxValidityMs: 10_800_001 }],
@@ -301,8 +304,9 @@ describe("SM-ST02 the v1 Settings ranges (checked before deploy)", () => {
     const edges: Partial<ProtocolSettings>[] = [
       { minRatioBps: 10_000, maxRatioBps: 10_000 },
       { treasuryShareBps: 0 },
-      { treasuryShareBps: 10_000 },
-      { noticeMs: 0 },
+      { treasuryShareBps: 2_000 },
+      { noticeMs: 60_000 },
+      { graceMs: 0 },
       { minPrice: { num: 1n, den: 3n }, maxPrice: { num: 2n, den: 6n } },
     ];
     for (const change of edges) expect(settingsProblem({ ...settings, ...change })).toBeNull();

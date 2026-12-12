@@ -194,6 +194,7 @@ A row's "e2e" column names the devnet layer: `e2e/*` (through the app) or `dn/*`
 | SM-S08 | Treasury: an output at Settings `treasury_address` with ≥ `ceil(amount × treasury_share_bps / 10000)` lovelace, tagged with the stake script hash; Settings authentic; none needed when that is 0 | no output; 1 lovelace short; untagged; wrong address; fake Settings | oc/stake-withdraw | sdk/stake | e2e/uc3 |
 | SM-S09 | Deregister: lender token present and the state token burned in the tx | no burn; borrower token | oc/stake-deregister | sdk/stake | e2e/uc8 |
 | SM-S10 | Any other certificate refused (pool registration or retirement, DRep or committee certs, a vote-carrying registration from Create) | each kind | oc/stake-register | — | dn/neg |
+| SM-S11 | Payee and treasury outputs of a withdrawal count only when they hold only ADA, as the loan's payouts do; otherwise anyone withdrawing to `rewards_to` could attach foreign tokens to the payee's output (review 2, item 3) | a foreign token on the payee output; on the treasury output | oc/stake-withdraw | sdk/stake | — |
 
 ### Price record and admin, SM-PR (spec 4.3)
 
@@ -209,8 +210,9 @@ A row's "e2e" column names the devnet layer: `e2e/*` (through the app) or `dn/*`
 | Id | Rule (passes) | Must fail | On-chain | SDK | e2e |
 |---|---|---|---|---|---|
 | SM-ST01 | Stage 1 ranges hold (existing tests in `validators/settings.ak`) | existing failing tests | oc/settings | — | — |
-| SM-ST02 | v1 ranges: `10000 <= min_ratio_bps <= max_ratio_bps`; `price_nft` well formed; `max_price_age_ms > 0`; positive fractions, `min_price <= max_price`; `notice_ms >= 0`; `0 <= treasury_share_bps <= 10000` | each bound broken by one | oc/settings | sdk/codec | — |
+| SM-ST02 | v1 ranges: `10000 <= min_ratio_bps <= max_ratio_bps`; `price_nft` well formed; `max_price_age_ms > 0`; positive fractions, `min_price <= max_price`; `notice_ms >= 60000` (review 2, item 3: notice 0 with grace 0 let a lender give notice and claim a slot later; `grace_ms >= 0` stays admissible); `0 <= treasury_share_bps <= 2000` (review 2, item 2: at most 20%, since the stake script reads the share at withdrawal time) | each bound broken by one; notice 0 with grace 0; a share of 10000 | oc/settings | sdk/codec | — |
 | SM-ST03 | The devnet, preview and preprod values of INTERFACES.md section 6 are admissible | — | oc/settings | sdk/model | — |
+| SM-ST04 | The Settings instance is never closed and its NFT never burned: `validators/settings.ak` refuses the library's `Close` (spend) and `Burn` (mint) redeemers. Without Settings every non-zero reward withdrawal fails and closing a position needs a zero balance, so lender funds would be stuck (review 2, item 2) | the admin's Close (which the library alone accepts); the admin's Burn | oc/settings | — | — |
 
 ## 5. Never possible, NP-*
 

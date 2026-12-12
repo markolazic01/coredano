@@ -182,6 +182,50 @@ test sm_s07_paying_another_address_fails() fail {
   )
 }
 
+// SM-S11 (external review 2, item 3): a payee or treasury output carries only
+// ADA, as the loan's payouts do. Otherwise anyone withdrawing to `rewards_to`
+// could attach foreign tokens to the payee's output.
+
+fn with_token(o: Output) -> Output {
+  Output { ..o, value: assets.add(o.value, #"c0ffee", "junk", 1) }
+}
+
+test sm_s11_review2_a_foreign_token_on_the_payee_output_fails() fail {
+  withdraw(
+    Transaction {
+      ..keeper_withdraw_tx(amount),
+      outputs: [
+        tagged(treasury_address(), share, own_hash),
+        with_token(tagged(payee_address(), amount - share, position_id)),
+      ],
+    },
+  )
+}
+
+test sm_s11_a_foreign_token_on_the_treasury_output_fails() fail {
+  withdraw(
+    Transaction {
+      ..keeper_withdraw_tx(amount),
+      outputs: [
+        with_token(tagged(treasury_address(), share, own_hash)),
+        tagged(payee_address(), amount - share, position_id),
+      ],
+    },
+  )
+}
+
+test sm_s11_ada_only_payee_and_treasury_outputs_pass() {
+  withdraw(
+    Transaction {
+      ..keeper_withdraw_tx(amount),
+      outputs: [
+        tagged(treasury_address(), share, own_hash),
+        tagged(payee_address(), amount - share, position_id),
+      ],
+    },
+  )
+}
+
 // SM-S08: the treasury share, tagged with the stake script hash.
 
 test sm_s08_exactly_the_minimum_share_passes() {

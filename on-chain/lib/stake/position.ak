@@ -166,14 +166,20 @@ pub fn withdrawal_datum(
 }
 
 /// Lovelace paid to `address` (as data, compared byte for byte) by the
-/// outputs whose inline datum is `tag`.
+/// outputs whose inline datum is `tag` and which hold only ADA (SM-S11): as
+/// with the loan's payouts, nobody can attach foreign tokens to the payee's
+/// or the treasury's output (external review 2, item 3).
 pub fn paid_to(outputs: List<Output>, address: Data, tag: Data) -> Int {
   list.foldl(
     outputs,
     0,
     fn(output: Output, total) {
       let at: Data = output.address
-      if at == address && output.datum == InlineDatum(tag) {
+      if and {
+        at == address,
+        output.datum == InlineDatum(tag),
+        assets.without_lovelace(output.value) == assets.zero,
+      } {
         total + assets.lovelace_of(output.value)
       } else {
         total

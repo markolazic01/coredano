@@ -233,6 +233,23 @@ describe("SM-S stake script", () => {
     }
   });
 
+  it("SM-S11 payee and treasury outputs carry only ADA; a foreign token on either fails (review 2)", async () => {
+    const s = new Scenario();
+    const id = await s.loan({ rewardsTo: addresses.other });
+    s.reward(id, 30_000_000n);
+    const { view, before } = await s.dry(id, (ctx) =>
+      buildWithdrawRewards(ctx, { ...s.wallet("keeper"), positionId: id }),
+    );
+    expect(violations("stake", view, before)).toEqual([]);
+    const junk = `${"c0".repeat(28)}6a756e6b`;
+    const payee = (u: UTxO) => u.output.address === addresses.other;
+    const onPayee = changeValue(view, payee, (v) => ({ ...v, [junk]: 1n }));
+    expect(violations("stake", onPayee, before)).toContain("SM-S07");
+    const treasury = (u: UTxO) => u.output.address === deployment.treasury;
+    const onTreasury = changeValue(view, treasury, (v) => ({ ...v, [junk]: 1n }));
+    expect(violations("stake", onTreasury, before)).toContain("SM-S08");
+  });
+
   it("SM-S08 the treasury gets >= ceil(amount × share), tagged with the stake hash", async () => {
     const s = new Scenario();
     const id = await s.loan();

@@ -14,6 +14,12 @@ import type { Hex, LoanTerms, PriceRecord, ProtocolSettings } from "./types.js";
  */
 export const MIN_RESERVE_LOVELACE = 3_000_000n;
 
+/** The shortest notice Settings admits (`validators/settings.ak` `min_notice_ms`, review 2). */
+export const MIN_NOTICE_MS = 60_000;
+
+/** The largest treasury share Settings admits: 20% (`max_treasury_share_bps`, review 2). */
+export const MAX_TREASURY_SHARE_BPS = 2_000;
+
 const HASH28 = /^[0-9a-f]{56}$/;
 const PPM = 1_000_000;
 const MIN_REPAY_WINDOW_MS = 60_000;
@@ -149,10 +155,10 @@ export function settingsProblem(s: ProtocolSettings): string | null {
       "price bounds are positive fractions",
     ],
     [fractionLte(s.minPrice, s.maxPrice), "min_price is above max_price"],
-    [s.noticeMs >= 0, "notice_ms cannot be negative"],
+    [s.noticeMs >= MIN_NOTICE_MS, "notice_ms must be at least a minute"],
     [
-      s.treasuryShareBps >= 0 && s.treasuryShareBps <= 10_000,
-      "treasury_share_bps must be between 0 and 10000",
+      s.treasuryShareBps >= 0 && s.treasuryShareBps <= MAX_TREASURY_SHARE_BPS,
+      "treasury_share_bps must be between 0 and 2000 (20%)",
     ],
   ];
   return rules.find(([ok]) => !ok)?.[1] ?? null;
