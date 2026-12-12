@@ -5,7 +5,6 @@ import { useApi } from "../app/useApi";
 import { useConfig, usePools, usePrice } from "../app/useMarket";
 import { useNow } from "../app/useNow";
 import { useWallet } from "../app/wallet";
-import { DRepPicker } from "../components/DRepPicker";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { CalendarButton } from "../components/TxSheet";
 import {
@@ -27,7 +26,6 @@ import type {
   PriceView,
 } from "../lib/api/schemas";
 import {
-  drepLabel,
   formatAda,
   formatToken,
   formatWhen,
@@ -56,7 +54,6 @@ import {
   type Side,
   type Viewer,
 } from "../lib/position";
-import type { DRepChoice } from "../lib/tx/builders";
 import { END_TEXT, termWords } from "../lib/terms";
 
 /** ROUTE-2: a shareable position page; every state of spec 4.1 renders, a 404 says so plainly. */
@@ -152,6 +149,7 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
     now,
     dayMs,
     address: wallet?.address ?? null,
+    paused: config.settings.paused,
   });
   const unitOf = (s: Side) =>
     items.find((i) => i.side === s && (s === "lender" || i.current))?.unit ??
@@ -268,7 +266,6 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
                   : formatAda(p.collateralLovelace)
               }
             />
-            <Row label="Your vote" value={drepLabel(p.stake.drep)} />
             <Row
               label="Interest"
               value="none; the staking rewards go to the lender"
@@ -347,15 +344,17 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
         </dl>
         <h2 className="display small-head">History</h2>
         <ol className="events">
-          {p.events.map((e) => (
-            <li key={e.txHash + e.type} className="num">
-              <span>{eventText(e)}</span>{" "}
-              <span className="muted small">
-                {formatWhen(e.time, dayMs)} ·{" "}
-                <span className="mono">{e.txHash.slice(0, 8)}…</span>
-              </span>
-            </li>
-          ))}
+          {p.events
+            .filter((e) => e.type !== "vote")
+            .map((e) => (
+              <li key={e.txHash + e.type} className="num">
+                <span>{eventText(e)}</span>{" "}
+                <span className="muted small">
+                  {formatWhen(e.time, dayMs)} ·{" "}
+                  <span className="mono">{e.txHash.slice(0, 8)}…</span>
+                </span>
+              </li>
+            ))}
         </ol>
       </details>
     </>
@@ -519,7 +518,7 @@ function Gauge({
   );
 }
 
-type FormId = "setPayouts" | "changePool" | "changeVote" | "transfer";
+type FormId = "setPayouts" | "transfer";
 
 /** One side's buttons; disabled ones say why (INTERFACES.md 5). */
 function SidePanel({
@@ -565,7 +564,6 @@ function SidePanel({
                     priceAsOf: price.asOf,
                   },
           },
-          drep: null,
         });
         return;
       case "repay":
@@ -578,10 +576,12 @@ function SidePanel({
         start({ kind: "giveNotice", position: p, as: side ?? "lender" });
         return;
       case "setPayouts":
-      case "changePool":
-      case "changeVote":
       case "transfer":
         setForm((f) => (f === id ? null : id));
+        return;
+      case "changePool":
+      case "changeVote":
+        // Not offered in the app (owner decision, 12 Dec): the SDK keeps them.
         return;
     }
   };
@@ -627,27 +627,12 @@ function SidePanel({
           );
         })}
       </div>
-      {form === "changePool" && (
-        <PoolForm
-          current={p.stake.pool}
-          onReview={(pool, label) => {
-            start({ kind: "changePool", position: p, pool, poolLabel: label });
-          }}
-        />
-      )}
       {form === "setPayouts" && (
         <PayoutsForm
           p={p}
           loanAddress={config.deployment.loan.address}
           onReview={(rewardsTo, proceedsTo) => {
             start({ kind: "setPayouts", position: p, rewardsTo, proceedsTo });
-          }}
-        />
-      )}
-      {form === "changeVote" && (
-        <VoteForm
-          onReview={(drep) => {
-            start({ kind: "changeVote", position: p, drep });
           }}
         />
       )}
@@ -662,53 +647,6 @@ function SidePanel({
         />
       )}
     </section>
-  );
-}
-
-function PoolForm({
-  current,
-  onReview,
-}: {
-  current: string | null;
-  onReview: (pool: string, label: string) => void;
-}) {
-  const pools = usePools();
-  const list = pools.state === "ready" ? pools.data.pools : [];
-  const [pick, setPick] = useState<string | null>(null);
-  const pool = pick ?? list.find((x) => x.id !== current)?.id ?? null;
-  return (
-    <form
-      className="inline-form"
-      aria-label="Change pool"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (pool !== null) onReview(pool, poolLabel(list, pool));
-      }}
-    >
-      <label className="stack-tight">
-        <span className="strong small">Stake pool</span>
-        <select
-          value={pool ?? ""}
-          onChange={(e) => {
-            setPick(e.target.value);
-          }}
-        >
-          {list.map((x) => (
-            <option key={x.id} value={x.id}>
-              {poolLabel(list, x.id)}
-              {x.id === current ? " (current)" : ""}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button
-        type="submit"
-        className="btn btn-primary"
-        disabled={pool === null || pool === current}
-      >
-        Review
-      </button>
-    </form>
   );
 }
 
@@ -775,29 +713,6 @@ function PayoutsForm({
         type="submit"
         className="btn btn-primary"
         disabled={rp !== null || pp !== null || same}
-      >
-        Review
-      </button>
-    </form>
-  );
-}
-
-function VoteForm({ onReview }: { onReview: (d: DRepChoice) => void }) {
-  const [drep, setDrep] = useState<DRepChoice | null>({ kind: "abstain" });
-  return (
-    <form
-      className="inline-form"
-      aria-label="Change vote"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (drep) onReview(drep);
-      }}
-    >
-      <DRepPicker value={drep} onChange={setDrep} />
-      <button
-        type="submit"
-        className="btn btn-primary"
-        disabled={drep === null}
       >
         Review
       </button>

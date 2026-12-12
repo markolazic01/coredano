@@ -16,7 +16,6 @@ import {
   type Tracked,
 } from "../lib/tx/machine";
 import { describeTx, type TxAction, type TxSummary } from "../lib/tx/summary";
-import { DRepPicker } from "./DRepPicker";
 import { ErrorMessage } from "./ErrorMessage";
 import { Sheet } from "./Sheet";
 import { Skeleton } from "./ui";
@@ -414,9 +413,7 @@ function Review({
   close: () => void;
 }) {
   const { wallet, funds, machine, open } = useWallet();
-  const { sign, pending, update } = useTx();
-  // The DRep picker answers null while its typed id is not valid: block signing.
-  const [badDrep, setBadDrep] = useState(false);
+  const { sign, pending } = useTx();
   const offerId = action.kind === "take" ? action.offer.id : null;
   // Liveness: an offer that left the book while the sheet is open.
   const book = useApi((a) => a.offers(), offerId ? "offers" : null, {
@@ -459,9 +456,7 @@ function Review({
             ? "A transaction for this is still confirming."
             : stale
               ? "The price is being updated. Try again in a minute."
-              : badDrep
-                ? "Enter a DRep id (drep1…), or pick Abstain."
-                : null;
+              : null;
   return (
     <div className="review">
       {action.kind === "take" && (
@@ -476,18 +471,6 @@ function Review({
           <li key={s}>{s}</li>
         ))}
       </ul>
-      {action.kind === "take" && (
-        <details className="details" open={action.drep !== null}>
-          <summary>Your vote (optional)</summary>
-          <DRepPicker
-            value={action.drep ?? { kind: "abstain" }}
-            onChange={(drep) => {
-              setBadDrep(drep === null);
-              if (drep) update({ ...action, drep });
-            }}
-          />
-        </details>
-      )}
       <details className="details">
         <summary>Details</summary>
         <dl className="rows">

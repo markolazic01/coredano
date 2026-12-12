@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   addressProblem,
-  drepProblem,
   earliestUntil,
   lendCheck,
   lendMessage,
@@ -126,11 +125,6 @@ describe("address and DRep checks", () => {
     expect(addressProblem(PAYEE, LOAN)).toBeNull();
     expect(addressProblem("", LOAN)).toMatch(/addr_test1/);
     expect(addressProblem(LOAN, LOAN)).toMatch(/contract/);
-  });
-  it("drepProblem", () => {
-    expect(drepProblem(`drep1${"y".repeat(53)}`)).toBeNull();
-    expect(drepProblem("drep1")).toMatch(/drep1/);
-    expect(drepProblem(`pool1${"y".repeat(53)}`)).toMatch(/drep1/);
   });
 });
 

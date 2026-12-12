@@ -70,6 +70,8 @@ export interface Ctx {
   dayMs: number;
   /** the wallet's address, to refuse taking one's own offer */
   address?: string | null;
+  /** Settings `paused`: new loans (Take) are refused; nothing else is (spec 4.4, F5). */
+  paused?: boolean;
 }
 
 /** Withdraw rewards: the lender side, or anyone with a custom `rewardsTo` (spec 4.2). */
@@ -126,7 +128,8 @@ export function lenderActions(
     if (v.terms.end.kind === "renewable" && phase === "before-window")
       list.push(off("giveNotice", "Notice was already given."));
   }
-  list.push(on("changePool"), on("setPayouts"), on("transfer"));
+  // No pool picker in the app (owner decision, 12 Dec): offers use the protocol's default pool.
+  list.push(on("setPayouts"), on("transfer"));
   return list;
 }
 
@@ -179,7 +182,8 @@ export function borrowerActions(
     case "closed":
       break;
   }
-  list.push(on("changeVote"), on("transfer"));
+  // The vote is the borrower side's on chain, but the app does not show it (owner decision, 12 Dec).
+  list.push(on("transfer"));
   return list;
 }
 
@@ -194,11 +198,13 @@ export function anyoneActions(
     const own =
       typeof ctx.address === "string" && v.holders.lender === ctx.address;
     list.push(
-      own
-        ? off("take", "This is your own offer.")
-        : v.expiresAt !== null && ctx.now >= v.expiresAt - SUBMIT_MARGIN_MS
-          ? off("take", "This offer is about to expire.")
-          : on("take"),
+      ctx.paused === true
+        ? off("take", "New loans are paused. Existing loans are not affected.")
+        : own
+          ? off("take", "This is your own offer.")
+          : v.expiresAt !== null && ctx.now >= v.expiresAt - SUBMIT_MARGIN_MS
+            ? off("take", "This offer is about to expire.")
+            : on("take"),
     );
   }
   if (phase === "claimable" && v.terms.proceedsTo !== null)
@@ -613,16 +619,15 @@ export const ACTION_LABEL: Record<ActionId, string> = {
   setPayouts: "Change payouts",
   close: "Close",
   withdraw: "Withdraw rewards",
+  // Not offered in the app (owner decision, 12 Dec); kept for the API's action ids.
   changePool: "Change pool",
   changeVote: "Change vote",
   transfer: "Transfer",
 };
 
-/** Actions that need a small form first (an address, a pool, a DRep). */
+/** Actions that need a small form first (an address). */
 export const NEEDS_FORM: ReadonlySet<ActionId> = new Set<ActionId>([
   "setPayouts",
-  "changePool",
-  "changeVote",
   "transfer",
 ]);
 

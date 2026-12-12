@@ -23,7 +23,7 @@ import type { TxAction } from "./summary";
 
 const offer = offerRow("book-safe");
 const loan = view("borrower-window");
-const ACCEPT: TxAction = { kind: "take", offer, drep: null };
+const ACCEPT: TxAction = { kind: "take", offer };
 const REPAY: TxAction = { kind: "repay", position: loan };
 
 const tracked = (txHash: string, o: Partial<Tracked> = {}): Tracked => ({
@@ -271,41 +271,8 @@ describe("positionNameOf", () => {
         },
         expiresAt: 0,
         pool: "pool1",
-        poolLabel: "pool1",
       }),
     ).toBeNull();
-  });
-});
-
-describe("update (the Take's DRep picker edits the action under review)", () => {
-  it("replaces the action while in review", () => {
-    const s = run([
-      { type: "open", action: ACCEPT },
-      {
-        type: "update",
-        action: { ...ACCEPT, drep: { kind: "noConfidence" } } as TxAction,
-      },
-    ]);
-    expect(s.sheet).toMatchObject({
-      kind: "review",
-      action: { drep: { kind: "noConfidence" } },
-    });
-  });
-  it("is ignored once signing started, or for another kind of action", () => {
-    const signing = run([
-      { type: "open", action: ACCEPT },
-      { type: "sign", flow: 1 },
-      {
-        type: "update",
-        action: { ...ACCEPT, drep: { kind: "noConfidence" } } as TxAction,
-      },
-    ]);
-    expect(signing.sheet).toMatchObject({ kind: "working", action: ACCEPT });
-    const other = run([
-      { type: "open", action: ACCEPT },
-      { type: "update", action: REPAY },
-    ]);
-    expect(other.sheet).toMatchObject({ kind: "review", action: ACCEPT });
   });
 });
 

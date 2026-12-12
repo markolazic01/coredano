@@ -10,7 +10,7 @@ import { RouteError } from "./RouteError";
 setupMockServer();
 
 describe("routes (UX_SPEC.md section 2)", () => {
-  it("three tabs, Earn as a 'Soon' pill, the network chip and the mark", async () => {
+  it("three tabs, no Earn item (owner decision 12 Dec), the network chip and the mark", async () => {
     renderApp("/");
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(
@@ -18,9 +18,7 @@ describe("routes (UX_SPEC.md section 2)", () => {
         .getAllByRole("link")
         .map((a) => a.textContent),
     ).toEqual(["Borrow", "Lend", "Portfolio"]);
-    expect(within(nav).getByLabelText("Earn, coming soon")).toHaveTextContent(
-      "Earn · Soon",
-    );
+    expect(within(nav).queryByText(/Earn/)).toBeNull();
     expect(screen.getByText("Devnet")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "yieldloan home" }),
@@ -31,7 +29,6 @@ describe("routes (UX_SPEC.md section 2)", () => {
   it.each([
     ["/borrow", /Cash for your ADA/],
     ["/market", /Cash for your ADA/],
-    ["/earn", /Cash for your ADA/],
     ["/loans", /Portfolio/],
     ["/crash-test", /Lend tUSDC/],
   ])("old route %s redirects", async (path, heading) => {
@@ -39,6 +36,11 @@ describe("routes (UX_SPEC.md section 2)", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: heading }),
     ).toBeInTheDocument();
+  });
+
+  it("/earn is gone: it is an unknown path", async () => {
+    renderApp("/earn");
+    expect(await screen.findByText("Nothing here.")).toBeInTheDocument();
   });
 
   it("an unknown path is a page with the nav, not a crash (ROUTE-1)", async () => {

@@ -9,23 +9,21 @@ import {
   shortAddress,
 } from "../format";
 import { ratioText, treasuryShare } from "../loan";
-import type { Side } from "../position";
+import { noticeDue, type Side } from "../position";
 import { END_TEXT, termWords } from "../terms";
-import type { DRepChoice, NewTerms } from "./builders";
+import type { NewTerms } from "./builders";
 
 export type TxAction =
   | {
       kind: "create";
       terms: NewTerms;
       expiresAt: number;
+      /** the protocol's default pool; the app has no pool picker (owner decision, 12 Dec) */
       pool: string;
-      poolLabel: string;
     }
   | {
       kind: "take";
       offer: OfferRow;
-      /** null: the default, abstain (spec 7, Borrow) */
-      drep: DRepChoice | null;
     }
   | { kind: "repay"; position: PositionView }
   | { kind: "claim"; position: PositionView }
@@ -38,13 +36,6 @@ export type TxAction =
     }
   | { kind: "close"; position: PositionView }
   | { kind: "withdraw"; position: PositionView }
-  | {
-      kind: "changePool";
-      position: PositionView;
-      pool: string;
-      poolLabel: string;
-    }
-  | { kind: "changeVote"; position: PositionView; drep: DRepChoice }
   | {
       kind: "transfer";
       position: PositionView;
@@ -64,8 +55,6 @@ export const TX_KINDS: readonly TxKind[] = [
   "setPayouts",
   "close",
   "withdraw",
-  "changePool",
-  "changeVote",
   "transfer",
 ];
 
@@ -88,19 +77,6 @@ export interface TxSummary {
   warning: string | null;
 }
 
-/** "Abstain", "No confidence", "drep1…". */
-export function drepText(d: DRepChoice | null): string {
-  if (d === null) return "Abstain";
-  switch (d.kind) {
-    case "abstain":
-      return "Abstain";
-    case "noConfidence":
-      return "No confidence";
-    case "drep":
-      return shortAddress(d.id);
-  }
-}
-
 /** The repay window a loan taken now would have (spec 12.6: due = opened_at + term). */
 export function windowAtTake(
   openedAt: number,
@@ -118,6 +94,12 @@ export interface SummaryCtx {
   now: number;
   /** the wallet's address, when connected */
   address: string | null;
+  /**
+   * The built transaction's upper bound, once known (QA-2, QA-3). A Take opens the loan at it
+   * (`opened_at`), and GiveNotice counts the notice from it, so the done text and the toast use
+   * the chain's dates; before building, `now` stands in and the times are "about".
+   */
+  validTo?: number | null;
 }
 
 export function describeTx(
@@ -170,7 +152,6 @@ export function describeTx(
             label: "Least ADA locked",
             value: formatAda(t.minCollateralLovelace),
           },
-          { label: "Stake pool", value: action.poolLabel },
           {
             label: "Rewards go to",
             value: payoutText(t.rewardsTo, "whoever holds the lender token"),
@@ -196,18 +177,21 @@ export function describeTx(
         graceMs: config.settings.graceMs,
       };
       const renewable = o.terms.end.kind === "renewable";
-      const w = windowAtTake(ctx.now, o.terms.termMs, clock);
+      const opened = ctx.validTo ?? null;
+      const w = windowAtTake(opened ?? ctx.now, o.terms.termMs, clock);
+      // Before signing the loan's opening time is not known yet (QA-2).
+      const about = opened === null ? "about " : "";
       const repay = renewable
         ? `you repay ${get} after either side gives notice`
-        : `you repay ${get} by ${when(w.due)}`;
+        : `you repay ${get} by ${about}${when(w.due)}`;
       return {
         ...base,
         title: `Borrow ${get}`,
         sentences: [
-          `You lock ${lock} · you get ${get} · ${repay} · no interest · no liquidation · your ADA keeps your vote · miss the date and the ADA goes to the lender.`,
+          `You lock ${lock} · you get ${get} · ${repay} · no interest · no liquidation · miss the date and the ADA goes to the lender.`,
           renewable
             ? `It renews every ${termWords(o.terms.termMs, dayMs)} with no transaction. Once notice is given, repay in the window before the period end.`
-            : `Repayment is open from ${when(w.from)} to ${when(w.to)}. There is no early repayment.`,
+            : `Repayment is open from ${about}${when(w.from)} to ${when(w.to)}. There is no early repayment.`,
           "While it is locked, your ADA's staking rewards go to the lender.",
         ],
         walletHint: `Check your wallet. You'll see ${lock} locked and ${get} coming to you.`,
@@ -235,10 +219,9 @@ export function describeTx(
             : [
                 {
                   label: "Repay window",
-                  value: `${when(w.from)} – ${when(w.to)}`,
+                  value: `${about}${when(w.from)} – ${when(w.to)}`,
                 },
               ]),
-          { label: "Your vote", value: drepText(action.drep) },
           { label: "Price", value: "published by the protocol" },
           { label: "Fee", value: "none" },
           {
@@ -261,7 +244,7 @@ export function describeTx(
         title: `Repay ${amt}`,
         sentences: [
           `Pay back ${amt}, get your ${back} back.`,
-          "Your vote delegation for this loan is reset to Abstain; the borrower token is burned.",
+          "The borrower token is burned.",
           repost
             ? "The lender keeps lending: the money goes back on offer for the next borrower."
             : "The loan ends.",
@@ -313,17 +296,28 @@ export function describeTx(
     }
     case "giveNotice": {
       const p = action.position;
+      const noticeMs = p.clock?.noticeMs ?? config.settings.noticeMs;
+      // QA-3 (SM-N03): the first period end at or after the upper bound plus the notice.
+      const upper = ctx.validTo ?? ctx.now;
+      const due = noticeDue(
+        p.openedAt ?? upper,
+        p.terms.termMs,
+        noticeMs,
+        upper,
+      );
+      const by = `${(ctx.validTo ?? null) === null ? "about " : ""}${when(due)}`;
       return {
         ...base,
         title: "Give notice",
         sentences: [
           "End this renewable loan at the next period end it can still reach.",
-          `The due date is set at least ${termWords(p.clock?.noticeMs ?? config.settings.noticeMs, dayMs)} from now. Then the borrower repays in the window before it, or the lender may claim after the grace.`,
+          `The borrower must repay by ${by}, in the window before it, or the lender may claim after the grace.`,
           "Notice can be given once, by either side.",
         ],
         walletHint: "Check your wallet. Nothing is paid but the network fee.",
-        doneText: "Notice given. The due date is set.",
+        doneText: `Notice given. Repay by ${when(due)}.`,
         lines: [
+          { label: "Repay by", value: by },
           {
             label: "As",
             value:
@@ -426,30 +420,6 @@ export function describeTx(
             : null,
       };
     }
-    case "changePool":
-      return {
-        ...base,
-        title: "Change stake pool",
-        sentences: [
-          `Stake the locked ADA with ${action.poolLabel}.`,
-          "Rewards from the new pool start after about two epochs.",
-        ],
-        walletHint: "Check your wallet. Nothing is paid but the network fee.",
-        doneText: "Stake pool changed.",
-        lines: [{ label: "Pool", value: action.poolLabel }],
-      };
-    case "changeVote":
-      return {
-        ...base,
-        title: "Change vote",
-        sentences: [
-          `Your locked ADA votes through: ${drepText(action.drep)}.`,
-          "Only the borrower side chooses the vote.",
-        ],
-        walletHint: "Check your wallet. Nothing is paid but the network fee.",
-        doneText: "Vote changed.",
-        lines: [{ label: "DRep", value: drepText(action.drep) }],
-      };
     case "transfer": {
       const p = action.position;
       const custom =
@@ -463,7 +433,7 @@ export function describeTx(
           `The new holder gets the ${action.side} side at once: ${
             action.side === "lender"
               ? "the rewards, the repayment or the ADA, and every lender action"
-              : "the right to repay and get the ADA back, and the vote"
+              : "the right to repay and get the ADA back"
           }.`,
           "Sending to a wrong address is permanent.",
         ],

@@ -14,6 +14,7 @@ import {
   stakeDetailSchema,
   statsSchema,
   txHashSchema,
+  txStatusSchema,
 } from "./schemas";
 
 export class ApiError extends Error {
@@ -137,14 +138,17 @@ export function createApiClient(
       request(txHashSchema, "/api/faucet", post({ address })),
     submit: (cbor: string) =>
       request(txHashSchema, "/api/submit", post({ cbor })),
-    /** SUB-3: is the transaction on chain? Through the keyless chain proxy; 404 means not (yet). */
-    chainTx: async (hash: string): Promise<boolean> => {
-      const res = await send(`/api/chain/txs/${encodeURIComponent(hash)}`);
-      if (res.status === 404) return false;
-      if (!res.ok)
-        throw new ApiError(res.status, "http", `HTTP ${String(res.status)}`);
-      return true;
-    },
+    /**
+     * SUB-3: is the transaction on chain? QA-5: `/api/chain/tx-status` answers 200
+     * `{ confirmed }` either way, so polling a pending transaction logs no 404.
+     */
+    chainTx: async (hash: string): Promise<boolean> =>
+      (
+        await request(
+          txStatusSchema,
+          `/api/chain/tx-status/${encodeURIComponent(hash)}`,
+        )
+      ).confirmed,
   };
 }
 

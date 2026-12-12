@@ -4,7 +4,6 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import {
   eventsOf,
-  MOCK_DREP,
   MOCK_TX_HASH,
   priceFixture,
   wire,
@@ -25,7 +24,7 @@ setupMockServer();
 
 const offer = offerRow("book-safe");
 const loan = view("borrower-window");
-const ACCEPT: TxAction = { kind: "take", offer, drep: null };
+const ACCEPT: TxAction = { kind: "take", offer };
 const TITLE = "Borrow 500 tUSDC";
 /** the position as the API serves it, with these events */
 const withEvents = (events: { type: string; txHash: string }[]) =>
@@ -101,14 +100,14 @@ describe("the sheet: review", () => {
     });
     expect(dialog).toHaveTextContent("0 → 500");
     expect(dialog).toHaveTextContent(
-      "You lock 2,419 ADA · you get 500 tUSDC · you repay 500 tUSDC by 11 Mar 2027 · no interest · no liquidation · your ADA keeps your vote · miss the date and the ADA goes to the lender.",
+      "You lock 2,419 ADA · you get 500 tUSDC · you repay 500 tUSDC by about 11 Mar 2027 · no interest · no liquidation · miss the date and the ADA goes to the lender.",
     );
     expect(within(dialog).getByRole("button", { name: TITLE })).toBeEnabled();
     expect(wallet.signTx).not.toHaveBeenCalled();
   });
 
-  it("UC2: the optional DRep picker edits what is signed; an invalid id blocks signing", async () => {
-    let taken: unknown = null;
+  it("UC2: no vote in the sheet; the Take is built without a vote certificate (owner decision)", async () => {
+    let taken: unknown = "unset";
     const builders = {
       ...mockTxBuilders(),
       take: (_w: unknown, a: { positionId: string; drep: unknown }) => {
@@ -119,26 +118,10 @@ describe("the sheet: review", () => {
     const { click } = open(ACCEPT, { deps: { builders } });
     await click();
     const dialog = await screen.findByRole("dialog", { name: TITLE });
-    await userEvent.click(within(dialog).getByText("Your vote (optional)"));
-    await userEvent.click(within(dialog).getByLabelText(/^A DRep/));
-    await userEvent.type(
-      within(dialog).getByPlaceholderText("drep1…"),
-      "drep1nope",
-    );
-    expect(
-      within(dialog).getByText("Enter a DRep id (drep1…), or pick Abstain."),
-    ).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: TITLE })).toBeDisabled();
-    await userEvent.clear(within(dialog).getByPlaceholderText("drep1…"));
-    await userEvent.type(
-      within(dialog).getByPlaceholderText("drep1…"),
-      MOCK_DREP,
-    );
-    const sign = within(dialog).getByRole("button", { name: TITLE });
-    expect(sign).toBeEnabled();
-    await userEvent.click(sign);
+    expect(within(dialog).queryByText(/vote|DRep/i)).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: TITLE }));
     await waitFor(() => {
-      expect(taken).toEqual({ kind: "drep", id: MOCK_DREP });
+      expect(taken).toBeNull();
     });
   });
 
@@ -335,8 +318,8 @@ describe("the stepper", () => {
     let clock = NOW;
     server.use(
       http.get(`${TEST_API}/api/positions/:name`, () => withEvents([])),
-      http.get(`${TEST_API}/api/chain/txs/:hash`, () =>
-        HttpResponse.json({}, { status: 404 }),
+      http.get(`${TEST_API}/api/chain/tx-status/:hash`, () =>
+        HttpResponse.json({ confirmed: false }),
       ),
     );
     const { click } = open(ACCEPT, { deps: { now: () => clock } });
@@ -367,8 +350,8 @@ describe("the stepper", () => {
           { status: 502 },
         ),
       ),
-      http.get(`${TEST_API}/api/chain/txs/:hash`, () =>
-        HttpResponse.json({}, { status: 404 }),
+      http.get(`${TEST_API}/api/chain/tx-status/:hash`, () =>
+        HttpResponse.json({ confirmed: false }),
       ),
     );
     const wallet = richWallet(4120, 0, {

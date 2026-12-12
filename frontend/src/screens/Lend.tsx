@@ -13,7 +13,6 @@ import {
   formatWhen,
   formatWhole,
   parseUnits,
-  poolLabel,
 } from "../lib/format";
 import {
   lendCheck,
@@ -61,29 +60,38 @@ export default function Lend() {
   );
 }
 
-const END_OPTIONS: { value: EndChoice; label: string; hint: string }[] = [
-  {
-    value: "payBack",
-    label: "Pay me back",
-    hint: "At the end of the term the borrower repays and the loan ends.",
-  },
-  {
-    value: "keepLending",
-    label: "Keep lending until…",
-    hint: "When it is repaid, it goes back on offer for the next borrower, until the date you pick.",
-  },
-  {
-    value: "renewable",
-    label: "Renew with the same borrower",
-    hint: "It renews every term with no transaction, until either side gives notice.",
-  },
+/** Three compact choices (owner decision, 12 Dec); one hint line for the selected one. */
+const END_OPTIONS: { value: EndChoice; label: string }[] = [
+  { value: "payBack", label: "Pay back" },
+  { value: "keepLending", label: "Keep lending" },
+  { value: "renewable", label: "Auto-renew" },
 ];
+
+/** The one line under the end-of-term choices. */
+export function endHint(
+  end: EndChoice,
+  until: number | null,
+  dayMs: number,
+): string {
+  switch (end) {
+    case "payBack":
+      return "The borrower repays and the loan ends.";
+    case "keepLending":
+      return until === null
+        ? "Repayments go back on offer until the date you pick."
+        : `Repayments go back on offer until ${formatWhen(until, dayMs)}.`;
+    case "renewable":
+      return "Renews each term until either side gives notice.";
+  }
+}
 
 function LendBody({ config }: { config: AppConfig }) {
   const { now } = useDeps();
   const { wallet, funds, open } = useWallet();
   const { start } = useTx();
   const price = usePrice();
+  // No pool picker (owner decision, 12 Dec): new offers use the protocol's default pool, the
+  // first one the backend lists.
   const pools = usePools();
   const { presets, dayMs, settings } = config;
   const { decimals, ticker } = config.principal;
@@ -98,9 +106,8 @@ function LendBody({ config }: { config: AppConfig }) {
   const [until, setUntil] = useState<number | null>(null);
   const [rewardsTo, setRewardsTo] = useState("");
   const [proceedsTo, setProceedsTo] = useState("");
-  const [pickedPool, setPool] = useState<string | null>(null);
-  const poolList = pools.state === "ready" ? pools.data.pools : [];
-  const pool = pickedPool ?? poolList[0]?.id ?? null;
+  const pool =
+    pools.state === "ready" ? (pools.data.pools[0]?.id ?? null) : null;
   const termMs = days * dayMs;
   const t = now();
   const balance = funds?.state === "ready" ? funds.data.principal : null;
@@ -150,7 +157,6 @@ function LendBody({ config }: { config: AppConfig }) {
           ? check.end.until
           : t + OFFER_OPEN_DAYS * dayMs,
       pool,
-      poolLabel: poolLabel(poolList, pool),
     });
   };
 
@@ -241,28 +247,19 @@ function LendBody({ config }: { config: AppConfig }) {
               safer for you; lower fills faster.
             </span>
           </div>
-          <fieldset className="field end-choice">
-            <legend className="strong">4 · At the end of the term</legend>
-            {END_OPTIONS.map((o) => (
-              <label
-                key={o.value}
-                className={`choice${end === o.value ? " choice--on" : ""}`}
-              >
-                <input
-                  type="radio"
-                  name="end"
-                  value={o.value}
-                  checked={end === o.value}
-                  onChange={() => {
-                    setEnd(o.value);
-                  }}
-                />
-                <span className="choice-body">
-                  {o.label}
-                  <span className="small muted block">{o.hint}</span>
-                </span>
-              </label>
-            ))}
+          <div className="field end-choice">
+            <span className="strong" id="end-label">
+              4 · At the end of the term
+            </span>
+            <Segmented
+              label="At the end of the term"
+              options={END_OPTIONS}
+              value={end}
+              onChange={setEnd}
+            />
+            <span className="small muted" data-testid="end-hint">
+              {endHint(end, until, dayMs)}
+            </span>
             {end === "keepLending" && (
               <UntilInput
                 dayMs={dayMs}
@@ -272,28 +269,9 @@ function LendBody({ config }: { config: AppConfig }) {
                 onChange={setUntil}
               />
             )}
-          </fieldset>
+          </div>
           <details className="field advanced">
             <summary className="strong">Advanced</summary>
-            <label className="stack-tight">
-              <span className="strong small">Stake pool</span>
-              {pools.state === "error" ? (
-                <span className="field-error">Couldn't load the pools.</span>
-              ) : (
-                <select
-                  value={pool ?? ""}
-                  onChange={(e) => {
-                    setPool(e.target.value);
-                  }}
-                >
-                  {poolList.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {poolLabel(poolList, p.id)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </label>
             <AddressField
               id="rewards-to"
               label="Send rewards to"

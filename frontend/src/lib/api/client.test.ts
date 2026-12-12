@@ -191,11 +191,20 @@ describe("timeouts and the chain lookup (DATA-1, SUB-3)", () => {
     await expect(hung.health()).rejects.toMatchObject({ code: "timeout" });
   });
 
-  it("chainTx: true when on chain, false on 404, an error otherwise", async () => {
+  it("chainTx: reads { confirmed } from tx-status (QA-5: no 404 while pending), an error otherwise", async () => {
+    const paths: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      paths.push(new URL(request.url).pathname);
+    });
     expect(await api.chainTx(MOCK_TX_HASH)).toBe(true);
     expect(await api.chainTx("00")).toBe(false);
+    expect(paths).toEqual([
+      `/api/chain/tx-status/${MOCK_TX_HASH}`,
+      "/api/chain/tx-status/00",
+    ]);
+    server.events.removeAllListeners();
     server.use(
-      http.get(`${BASE}/api/chain/txs/:hash`, () =>
+      http.get(`${BASE}/api/chain/tx-status/:hash`, () =>
         HttpResponse.json({}, { status: 503 }),
       ),
     );

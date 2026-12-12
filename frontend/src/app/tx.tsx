@@ -44,8 +44,6 @@ interface TxApi {
   dispatch: (e: TxEvent) => void;
   /** position names with a transaction in flight (TX-2) */
   pending: ReadonlySet<string>;
-  /** replaces the action under review (the Take's DRep picker) */
-  update: (action: TxAction) => void;
 }
 
 const TxContext = createContext<TxApi | null>(null);
@@ -83,9 +81,12 @@ export function TxProvider({ children }: { children: ReactNode }) {
       const cfg = config.data;
       dispatch({ type: "sign", flow });
       const track = (sent: Sent, status: TrackStatus): Tracked => {
+        // QA-2 / QA-3: the done text and the toast use the built transaction's upper bound
+        // (a Take's opened_at), not the time the sheet was opened.
         const summary = describeTx(action, cfg, {
           now: now(),
           address: wallet.address,
+          validTo: sent.validTo,
         });
         const at = now();
         return {
@@ -192,9 +193,6 @@ export function TxProvider({ children }: { children: ReactNode }) {
       state,
       dispatch,
       pending: pendingNames(state),
-      update: (action) => {
-        dispatch({ type: "update", action });
-      },
       start: (action, opts = {}) => {
         dispatch({ type: "open", action });
         if (opts.confirmed) {

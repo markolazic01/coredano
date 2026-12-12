@@ -891,9 +891,6 @@ details > summary {
   gap: var(--sp-4);
   padding: 14px 20px;
 }
-.earn-card p {
-  margin: 0;
-}
 .confirm-inline {
   display: inline-flex;
   align-items: center;
@@ -1456,35 +1453,6 @@ legend {
   padding: 0;
   margin-bottom: var(--sp-2);
 }
-.choice {
-  display: flex;
-  gap: var(--sp-3);
-  align-items: flex-start;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-control);
-  cursor: pointer;
-  transition:
-    border-color var(--dur-1),
-    background-color var(--dur-1);
-}
-.choice + .choice {
-  margin-top: var(--sp-2);
-}
-.choice input {
-  margin-top: 4px;
-  accent-color: var(--accent);
-}
-.choice-body {
-  font-weight: 600;
-}
-.choice-body .block {
-  font-weight: 400;
-}
-.choice--on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
 .end-choice .custom-term {
   margin-top: var(--sp-3);
 }
@@ -1596,10 +1564,6 @@ legend {
 }
 .inline-form .btn {
   align-self: flex-start;
-}
-.drep-picker {
-  display: flex;
-  flex-direction: column;
 }
 .events {
   margin: 0;
@@ -1749,7 +1713,6 @@ legend {
   /* Mobile shows ADA only; tUSDC is in the wallet menu and on Lend. */
   /* The pin and the countdown line say "today"; the label would collide. */
   .timeline-today-label,
-  .nav-soon,
   .wallet-token {
     display: none;
   }

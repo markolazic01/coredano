@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  drepLabel,
   formatWhen,
   poolLabel,
   formatAda,
@@ -124,11 +123,5 @@ describe("v1 helpers", () => {
     expect(poolLabel(pools, "aa")).toBe("LEAF · aa…aa");
     expect(poolLabel([], "pool1zzzzzzzzzzzzzzzz")).toBe("pool1zzzz…zzzz");
     expect(poolLabel(pools, null)).toBe("none");
-  });
-  it("drepLabel: the four kinds of vote", () => {
-    expect(drepLabel(null)).toMatch(/not set/);
-    expect(drepLabel("abstain")).toBe("Abstain");
-    expect(drepLabel("no-confidence")).toBe("No confidence");
-    expect(drepLabel(`drep1${"x".repeat(53)}`)).toMatch(/^drep1x/);
   });
 });

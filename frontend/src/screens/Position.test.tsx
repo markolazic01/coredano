@@ -6,17 +6,12 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import {
   MOCK_ADDRESS,
-  MOCK_DREP,
   MOCK_LOAN_ADDRESS,
   MOCK_PAYOUT,
   priceFixture,
 } from "../lib/api/mocks/fixtures";
 import { FIXTURE_KEYS, fixtureId, type FixtureKey } from "../lib/api/mocks/ids";
-import {
-  mockTxBuilders,
-  type DRepChoice,
-  type WalletInputs,
-} from "../lib/tx/builders";
+import { mockTxBuilders, type WalletInputs } from "../lib/tx/builders";
 import {
   ACTION_LABEL,
   actionsFor,
@@ -143,22 +138,17 @@ describe("lender side (UC1, UC3, UC7, UC8)", () => {
     ).toBeInTheDocument();
   });
 
-  it("UC3: change pool, then review", async () => {
+  it("no pool control on the lender side (owner decision, 12 Dec)", async () => {
     renderApp(at("lender-lent"), { wallet: richWallet(4120) });
     const r = await panel("Your lender side");
-    await userEvent.click(
-      within(r).getByRole("button", { name: "Change pool" }),
-    );
-    const form = within(r).getByRole("form", { name: "Change pool" });
-    await waitFor(() => {
-      expect(
-        within(form).getByRole("button", { name: "Review" }),
-      ).toBeEnabled();
-    });
-    await userEvent.click(within(form).getByRole("button", { name: "Review" }));
-    expect(
-      await screen.findByRole("dialog", { name: "Change stake pool" }),
-    ).toBeInTheDocument();
+    expect(within(r).queryByRole("button", { name: /pool/i })).toBeNull();
+  });
+
+  it("no vote controls or vote line on the borrower side (owner decision, 12 Dec)", async () => {
+    renderApp(at("borrower-lent"), { wallet: richWallet(4120) });
+    const b = await panel("Your borrower side");
+    expect(within(b).queryByRole("button", { name: /vote/i })).toBeNull();
+    expect(b).not.toHaveTextContent(/vote|DRep/i);
   });
 
   it("SM-P: change payouts checks the address and refuses no change", async () => {
@@ -253,44 +243,6 @@ describe("borrower side (UC2, UC4, UC6)", () => {
     expect(
       within(r).getByRole("button", { name: /^Repay/ }),
     ).toHaveAccessibleDescription("Repayment closed; the lender may claim.");
-  });
-
-  it("UC2: change vote with the DRep picker", async () => {
-    let drep: unknown = null;
-    const builders = {
-      ...mockTxBuilders(),
-      changeVote: (
-        w: WalletInputs,
-        a: { positionId: string; drep: DRepChoice },
-      ) => {
-        drep = a.drep;
-        return mockTxBuilders().changeVote(w, a);
-      },
-    };
-    renderApp(at("borrower-lent"), {
-      wallet: richWallet(4120),
-      deps: { builders },
-    });
-    const r = await panel("Your borrower side");
-    expect(r).toHaveTextContent("Your voteAbstain");
-    await userEvent.click(
-      within(r).getByRole("button", { name: "Change vote" }),
-    );
-    const form = within(r).getByRole("form", { name: "Change vote" });
-    await userEvent.click(within(form).getByLabelText(/^A DRep/));
-    expect(within(form).getByRole("button", { name: "Review" })).toBeDisabled();
-    await userEvent.type(
-      within(form).getByPlaceholderText("drep1…"),
-      MOCK_DREP,
-    );
-    await userEvent.click(within(form).getByRole("button", { name: "Review" }));
-    const sheet = await screen.findByRole("dialog", { name: "Change vote" });
-    await userEvent.click(
-      within(sheet).getByRole("button", { name: "Change vote" }),
-    );
-    await waitFor(() => {
-      expect(drep).toEqual({ kind: "drep", id: MOCK_DREP });
-    });
   });
 
   it("notice given: due on a period end, and no second notice", async () => {

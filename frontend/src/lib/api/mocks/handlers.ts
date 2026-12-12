@@ -134,11 +134,9 @@ export function createHandlers(baseUrl: string) {
         return apiError(400, "bad_request", "address is required");
       return HttpResponse.json({ txHash: MOCK_TX_HASH });
     }),
-    // The chain proxy's transaction lookup (SUB-3): only the mock hash is "on chain".
-    http.get(u("/api/chain/txs/:hash"), ({ params }) =>
-      params.hash === MOCK_TX_HASH
-        ? HttpResponse.json({ hash: MOCK_TX_HASH })
-        : HttpResponse.json({ status_code: 404 }, { status: 404 }),
+    // Is a transaction on chain (SUB-3, QA-5): only the mock hash is.
+    http.get(u("/api/chain/tx-status/:hash"), ({ params }) =>
+      HttpResponse.json({ confirmed: params.hash === MOCK_TX_HASH }),
     ),
     http.post(u("/api/submit"), async ({ request }) => {
       const body: unknown = await request.json();

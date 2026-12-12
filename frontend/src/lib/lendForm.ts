@@ -40,7 +40,6 @@ export interface LendInput {
 
 const BECH32 = "[qpzry9x8gf2tvdw0s3jn54khce6mua7l]";
 const TEST_ADDRESS = new RegExp(`^addr_test1${BECH32}{50,}$`);
-const DREP_ID = new RegExp(`^drep1${BECH32}{20,}$`);
 
 /** Why an address typed by a person cannot be paid; null when it looks payable. */
 export function addressProblem(
@@ -53,11 +52,6 @@ export function addressProblem(
   if (a === loanAddress)
     return "That is the YieldLoan contract; pick a wallet address.";
   return null;
-}
-
-/** A DRep id typed by a person (CIP-129 `drep1…`); null when it looks valid. */
-export function drepProblem(text: string): string | null {
-  return DREP_ID.test(text.trim()) ? null : "Enter a DRep id (drep1…).";
 }
 
 /** The earliest `until` that makes Keep lending differ from Pay back: one term from now. */
@@ -122,7 +116,7 @@ export function lendMessage(
     case "bad-address":
       return `${c.field === "rewardsTo" ? "Send rewards to" : "Send repayments to"}: ${c.why}`;
     case "no-pool":
-      return "Pick a stake pool in Advanced.";
+      return "The stake pools are still loading. Try again in a moment.";
     case "checking":
       return "Checking your wallet…";
     case "exceeds-balance":

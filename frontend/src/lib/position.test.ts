@@ -95,114 +95,64 @@ describe("phaseAt (INTERFACES 3.1 phaseOf; spec 4.1)", () => {
 
 // The whole table: every fixture state, both sides, what is enabled.
 const TABLE: Record<FixtureKey, [string, string, string, string]> = {
-  "book-safe": ["waiting", "close,changePool,setPayouts,transfer", "", "take"],
-  "book-renewable": [
-    "waiting",
-    "close,changePool,setPayouts,transfer",
-    "",
-    "take",
-  ],
-  "book-keep": ["waiting", "close,changePool,setPayouts,transfer", "", "take"],
-  "book-small": ["waiting", "close,changePool,setPayouts,transfer", "", "take"],
-  "book-big": ["waiting", "close,changePool,setPayouts,transfer", "", "take"],
-  "lender-waiting": [
-    "waiting",
-    "close,changePool,setPayouts,transfer",
-    "",
-    "take",
-  ],
-  "lender-expired": ["expired", "close,changePool,setPayouts,transfer", "", ""],
+  "book-safe": ["waiting", "close,setPayouts,transfer", "", "take"],
+  "book-renewable": ["waiting", "close,setPayouts,transfer", "", "take"],
+  "book-keep": ["waiting", "close,setPayouts,transfer", "", "take"],
+  "book-small": ["waiting", "close,setPayouts,transfer", "", "take"],
+  "book-big": ["waiting", "close,setPayouts,transfer", "", "take"],
+  "lender-waiting": ["waiting", "close,setPayouts,transfer", "", "take"],
+  "lender-expired": ["expired", "close,setPayouts,transfer", "", ""],
   "lender-reposted": [
     "waiting",
-    "withdraw,close,changePool,setPayouts,transfer",
+    "withdraw,close,setPayouts,transfer",
     "",
     "take",
   ],
   "lender-running": [
     "running",
-    "withdraw,giveNotice,changePool,setPayouts,transfer",
-    "giveNotice,changeVote,transfer",
+    "withdraw,giveNotice,setPayouts,transfer",
+    "giveNotice,transfer",
     "",
   ],
   "lender-lent": [
     "before-window",
-    "changePool,setPayouts,transfer",
-    "changeVote,transfer",
+    "setPayouts,transfer",
+    "transfer",
     "withdraw",
   ],
-  "lender-grace": [
-    "grace",
-    "changePool,setPayouts,transfer",
-    "repay,changeVote,transfer",
-    "",
-  ],
+  "lender-grace": ["grace", "setPayouts,transfer", "repay,transfer", ""],
   "lender-claimable": [
     "claimable",
-    "withdraw,claim,changePool,setPayouts,transfer",
-    "changeVote,transfer",
+    "withdraw,claim,setPayouts,transfer",
+    "transfer",
     "",
   ],
-  "lender-proceeds": [
-    "ended",
-    "withdraw,close,changePool,setPayouts,transfer",
-    "",
-    "",
-  ],
-  "lender-collateral": [
-    "ended",
-    "withdraw,close,changePool,setPayouts,transfer",
-    "",
-    "",
-  ],
-  "lender-paid-out": ["ended", "close,changePool,setPayouts,transfer", "", ""],
+  "lender-proceeds": ["ended", "withdraw,close,setPayouts,transfer", "", ""],
+  "lender-collateral": ["ended", "withdraw,close,setPayouts,transfer", "", ""],
+  "lender-paid-out": ["ended", "close,setPayouts,transfer", "", ""],
   "borrower-window": [
     "repay-window",
-    "changePool,setPayouts,transfer",
-    "repay,changeVote,transfer",
+    "setPayouts,transfer",
+    "repay,transfer",
     "",
   ],
-  "borrower-soon": [
-    "before-window",
-    "changePool,setPayouts,transfer",
-    "changeVote,transfer",
-    "",
-  ],
-  "borrower-lent": [
-    "before-window",
-    "changePool,setPayouts,transfer",
-    "changeVote,transfer",
-    "",
-  ],
-  "borrower-grace": [
-    "grace",
-    "changePool,setPayouts,transfer",
-    "repay,changeVote,transfer",
-    "",
-  ],
+  "borrower-soon": ["before-window", "setPayouts,transfer", "transfer", ""],
+  "borrower-lent": ["before-window", "setPayouts,transfer", "transfer", ""],
+  "borrower-grace": ["grace", "setPayouts,transfer", "repay,transfer", ""],
   "borrower-claimable": [
     "claimable",
-    "claim,changePool,setPayouts,transfer",
-    "changeVote,transfer",
+    "claim,setPayouts,transfer",
+    "transfer",
     "",
   ],
   "borrower-running": [
     "running",
-    "giveNotice,changePool,setPayouts,transfer",
-    "giveNotice,changeVote,transfer",
+    "giveNotice,setPayouts,transfer",
+    "giveNotice,transfer",
     "",
   ],
-  "borrower-noticed": [
-    "before-window",
-    "changePool,setPayouts,transfer",
-    "changeVote,transfer",
-    "",
-  ],
-  "borrower-defaulted": [
-    "ended",
-    "close,changePool,setPayouts,transfer",
-    "",
-    "",
-  ],
+  "borrower-noticed": ["before-window", "setPayouts,transfer", "transfer", ""],
+  "borrower-defaulted": ["ended", "close,setPayouts,transfer", "", ""],
   closed: ["closed", "", "", ""],
 };
 
@@ -318,6 +268,44 @@ describe("Take (SM-T)", () => {
   });
   it("an expired offer cannot be taken", () => {
     expect(anyoneActions(v, "expired", ctx)).toEqual([]);
+  });
+  it("F5 SM-T03 a paused protocol disables Take with the reason, before the sheet opens", () => {
+    expect(
+      anyoneActions(v, "waiting", {
+        ...ctx,
+        address: MOCK_ADDRESS,
+        paused: true,
+      })[0],
+    ).toEqual({
+      id: "take",
+      enabled: false,
+      reason: "New loans are paused. Existing loans are not affected.",
+    });
+    expect(
+      anyoneActions(v, "waiting", {
+        ...ctx,
+        address: MOCK_ADDRESS,
+        paused: false,
+      })[0]?.enabled,
+    ).toBe(true);
+  });
+});
+
+describe("no pool or vote actions in the app (owner decision, 12 Dec)", () => {
+  it("neither side is offered Change pool or Change vote", () => {
+    for (const name of [
+      "borrower-window",
+      "lender-running",
+      "lender-claimable",
+    ] as const) {
+      const v = view(name);
+      const ids = [
+        ...lenderActions(v, phaseAt(v, NOW), ctx),
+        ...borrowerActions(v, phaseAt(v, NOW), ctx),
+      ].map((a) => a.id);
+      expect(ids).not.toContain("changePool");
+      expect(ids).not.toContain("changeVote");
+    }
   });
 });
 
@@ -640,14 +628,9 @@ describe("timeline (spec 4.1 diagram)", () => {
 });
 
 describe("buttons", () => {
-  it("labels every action; four need a form first", () => {
+  it("labels every action; two need a form first (no pool or vote form: owner decision)", () => {
     expect(Object.keys(ACTION_LABEL)).toHaveLength(10);
-    expect([...NEEDS_FORM].sort()).toEqual([
-      "changePool",
-      "changeVote",
-      "setPayouts",
-      "transfer",
-    ]);
+    expect([...NEEDS_FORM].sort()).toEqual(["setPayouts", "transfer"]);
   });
   it("puts the urgent action first, and none when nothing is enabled", () => {
     expect(

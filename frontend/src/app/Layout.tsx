@@ -31,12 +31,6 @@ export function Layout() {
                   {item.label}
                 </NavLink>
               ))}
-              <span
-                className="pill pill--neutral nav-soon"
-                aria-label="Earn, coming soon"
-              >
-                Earn · Soon
-              </span>
             </nav>
           </div>
           <div className="header-right">

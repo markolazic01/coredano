@@ -54,7 +54,7 @@ describe("axe: no violations", () => {
     expect(await violations()).toEqual([]);
   });
 
-  it("Borrow, the review sheet with the DRep picker open", async () => {
+  it("Borrow, the review sheet", async () => {
     renderApp("/", { wallet: richWallet(4120) });
     const best = await screen.findByRole("region", { name: "Best for you" });
     await waitFor(() => {
@@ -62,15 +62,16 @@ describe("axe: no violations", () => {
     });
     await userEvent.click(within(best).getByRole("button"));
     const sheet = await screen.findByRole("dialog");
-    await userEvent.click(within(sheet).getByText("Your vote (optional)"));
-    await userEvent.click(within(sheet).getByLabelText(/^A DRep/));
+    expect(
+      (await within(sheet).findAllByText(/^You lock/)).length,
+    ).toBeGreaterThan(0);
     expect(await violations()).toEqual([]);
   });
 
   it("Lend, with Keep lending and Advanced open", async () => {
     renderApp("/lend", { wallet: richWallet(100, 2000) });
     await settle(/A borrower would lock about/);
-    await userEvent.click(screen.getByLabelText(/^Keep lending until…/));
+    await userEvent.click(screen.getByRole("radio", { name: "Keep lending" }));
     await userEvent.click(screen.getByText("Advanced"));
     expect(await violations()).toEqual([]);
   });
@@ -94,14 +95,14 @@ describe("axe: no violations", () => {
     expect(await violations()).toEqual([]);
   });
 
-  it("Position forms: payouts, pool, transfer", async () => {
+  it("Position forms: payouts, transfer", async () => {
     renderApp(`/positions/${fixtureId("lender-lent")}`, {
       wallet: richWallet(4120),
     });
     const panel = await screen.findByRole("region", {
       name: "Your lender side",
     });
-    for (const name of ["Change payouts", "Change pool", "Transfer"]) {
+    for (const name of ["Change payouts", "Transfer"]) {
       await userEvent.click(within(panel).getByRole("button", { name }));
       expect(await violations()).toEqual([]);
     }

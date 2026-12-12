@@ -18,6 +18,9 @@ const assetId = z.object({ policyId: z.string(), assetName: z.string() });
 
 export const networkSchema = z.enum(["devnet", "preview", "preprod"]);
 
+/** GET /api/chain/tx-status/:hash (QA-5). */
+export const txStatusSchema = z.object({ confirmed: z.boolean() });
+
 /** INTERFACES.md section 3.1, `Phase`. */
 export const phaseSchema = z.enum([
   "waiting",

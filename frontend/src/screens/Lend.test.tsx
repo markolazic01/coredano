@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import {
+  poolsFixture,
   configFixture,
   MOCK_LOAN_ADDRESS,
   MOCK_NEW_POSITION_ID,
@@ -74,20 +75,35 @@ describe("Lend: the readout", () => {
 });
 
 describe("Lend: the end of the term (UC1, UC5, UC6)", () => {
-  it("three choices, Pay me back by default, each with its line", async () => {
+  it("three compact choices, Pay back by default, one hint line for the selected one", async () => {
     renderApp("/lend");
     await ready();
-    const group = screen.getByRole("group", {
-      name: "4 · At the end of the term",
+    const group = screen.getByRole("radiogroup", {
+      name: "At the end of the term",
     });
-    expect(within(group).getAllByRole("radio")).toHaveLength(3);
-    expect(screen.getByLabelText(/^Pay me back/)).toBeChecked();
+    expect(
+      within(group)
+        .getAllByRole("radio")
+        .map((r) => r.textContent),
+    ).toEqual(["Pay back", "Keep lending", "Auto-renew"]);
+    expect(
+      within(group).getByRole("radio", { name: "Pay back" }),
+    ).toBeChecked();
+    expect(screen.getAllByTestId("end-hint")).toHaveLength(1);
+    expect(screen.getByTestId("end-hint")).toHaveTextContent(
+      "The borrower repays and the loan ends.",
+    );
+    expect(screen.queryByLabelText("Keep lending until")).toBeNull();
     expect(readout()).toHaveTextContent(
       "Repaid 90 days after a borrower takes it.",
     );
     await userEvent.click(
-      screen.getByLabelText(/^Renew with the same borrower/),
+      within(group).getByRole("radio", { name: "Auto-renew" }),
     );
+    expect(screen.getByTestId("end-hint")).toHaveTextContent(
+      "Renews each term until either side gives notice.",
+    );
+    expect(screen.queryByLabelText("Keep lending until")).toBeNull();
     expect(readout()).toHaveTextContent(
       "Renews every 90 days until either side gives notice.",
     );
@@ -96,7 +112,10 @@ describe("Lend: the end of the term (UC1, UC5, UC6)", () => {
   it("UC5: keep lending needs a date at least one term away", async () => {
     renderApp("/lend", { wallet: richWallet(100, 2000) });
     await ready();
-    await userEvent.click(screen.getByLabelText(/^Keep lending until…/));
+    await userEvent.click(screen.getByRole("radio", { name: "Keep lending" }));
+    expect(screen.getByTestId("end-hint")).toHaveTextContent(
+      "Repayments go back on offer until the date you pick.",
+    );
     expect(await within(readout()).findByRole("status")).toHaveTextContent(
       /Keep lending needs a date after 11 Mar 2027/,
     );
@@ -108,6 +127,9 @@ describe("Lend: the end of the term (UC1, UC5, UC6)", () => {
     });
     expect(readout()).toHaveTextContent(
       "Reposted after each repayment until 30 Jun 2027.",
+    );
+    expect(screen.getByTestId("end-hint")).toHaveTextContent(
+      "Repayments go back on offer until 30 Jun 2027.",
     );
   });
 });
@@ -141,30 +163,14 @@ describe("Lend: Advanced (SM-C03)", () => {
     expect(postButton()).toBeEnabled();
   });
 
-  it("lists the pools; a pool list error says so", async () => {
+  it("Advanced holds only the two payout fields: no stake pool picker (owner decision)", async () => {
     renderApp("/lend");
     await ready();
     await userEvent.click(screen.getByText("Advanced"));
-    expect(
-      await screen.findByRole("option", { name: /^LEAF · / }),
-    ).toBeInTheDocument();
-  });
-
-  it("a pool list error says so plainly", async () => {
-    server.use(
-      http.get(`${TEST_API}/api/pools`, () =>
-        HttpResponse.json(
-          { error: { code: "x", message: "down" } },
-          { status: 500 },
-        ),
-      ),
-    );
-    renderApp("/lend");
-    await ready();
-    await userEvent.click(screen.getByText("Advanced"));
-    expect(
-      await screen.findByText("Couldn't load the pools."),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByText(/stake pool/i)).toBeNull();
+    expect(screen.getByLabelText("Send rewards to")).toBeInTheDocument();
+    expect(screen.getByLabelText("Send repayments to")).toBeInTheDocument();
   });
 });
 
@@ -245,7 +251,7 @@ describe("Lend: the form states", () => {
     expect(
       screen.getByText("1 day = 1 minute on the devnet."),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText(/^Keep lending until…/));
+    await userEvent.click(screen.getByRole("radio", { name: "Keep lending" }));
     const days = screen.getByRole("spinbutton");
     await userEvent.type(days, "200");
     await waitFor(() => {
@@ -255,7 +261,7 @@ describe("Lend: the form states", () => {
 });
 
 describe("Lend: UC1 post an offer", () => {
-  it("builds Create with the chosen terms, pool and payouts, and says the offer is live", async () => {
+  it("builds Create with the chosen terms, the default pool and payouts, and says the offer is live", async () => {
     const got: { terms: NewTerms; expiresAt: number; pool: string }[] = [];
     const builders = {
       ...mockTxBuilders(),
@@ -271,9 +277,7 @@ describe("Lend: UC1 post an offer", () => {
     await ready();
     await userEvent.click(screen.getByRole("radio", { name: "180 days" }));
     await userEvent.click(screen.getByRole("radio", { name: "400%" }));
-    await userEvent.click(
-      screen.getByLabelText(/^Renew with the same borrower/),
-    );
+    await userEvent.click(screen.getByRole("radio", { name: "Auto-renew" }));
     await userEvent.click(screen.getByText("Advanced"));
     await userEvent.type(screen.getByLabelText("Send rewards to"), MOCK_PAYOUT);
     await waitFor(() => {
@@ -301,7 +305,8 @@ describe("Lend: UC1 post an offer", () => {
       },
       expiresAt: NOW + 30 * DAY,
     });
-    expect(got[0]?.pool).toMatch(/^pool1/);
+    // No picker: the first pool the backend lists, the protocol default.
+    expect(got[0]?.pool).toBe(poolsFixture.pools[0]?.id);
     expect(
       within(sheet).getByRole("link", { name: "See offer" }),
     ).toBeInTheDocument();

@@ -11,6 +11,7 @@ import {
   MOCK_TX_HASH,
 } from "../api/mocks/fixtures";
 import { configSchema } from "../api/schemas";
+import { formatWhen } from "../format";
 import { SubmitOutcomeUnknown } from "../errors";
 import type { ConnectedWallet } from "../wallet/types";
 import { WalletError } from "../wallet/types";
@@ -23,13 +24,7 @@ import {
   walletInputs,
   withTimeout,
 } from "./flow";
-import {
-  describeTx,
-  drepText,
-  TX_KINDS,
-  windowAtTake,
-  type TxAction,
-} from "./summary";
+import { describeTx, TX_KINDS, windowAtTake, type TxAction } from "./summary";
 
 setupMockServer();
 
@@ -72,12 +67,11 @@ const CREATE: TxAction = {
   },
   expiresAt: MOCK_NOW + 30 * 86_400_000,
   pool: "pool1x",
-  poolLabel: "LEAF · pool1x",
 };
 const lent = view("lender-lent");
 const ACTIONS: TxAction[] = [
   CREATE,
-  { kind: "take", offer, drep: null },
+  { kind: "take", offer },
   { kind: "repay", position: loan },
   { kind: "claim", position: view("lender-claimable") },
   { kind: "giveNotice", position: view("lender-running"), as: "lender" },
@@ -89,8 +83,6 @@ const ACTIONS: TxAction[] = [
   },
   { kind: "close", position: view("lender-proceeds") },
   { kind: "withdraw", position: lent },
-  { kind: "changePool", position: lent, pool: "pool1y", poolLabel: "SEED" },
-  { kind: "changeVote", position: loan, drep: { kind: "noConfidence" } },
   {
     kind: "transfer",
     position: lent,
@@ -121,12 +113,12 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
     }
   });
 
-  it("UC2: the pre-sign line says lock, get, repay by, no interest, no liquidation, vote, default", () => {
-    const d = describeTx({ kind: "take", offer, drep: null }, config, ctx);
+  it("UC2: the pre-sign line says lock, get, repay by (about), no interest, no liquidation, default", () => {
+    const d = describeTx({ kind: "take", offer }, config, ctx);
     const due = windowAtTake(MOCK_NOW, offer.terms.termMs, config.settings).due;
     expect(due).toBe(MOCK_NOW + 90 * 86_400_000);
     expect(d.sentences[0]).toBe(
-      "You lock 2,419 ADA · you get 500 tUSDC · you repay 500 tUSDC by 11 Mar 2027 · no interest · no liquidation · your ADA keeps your vote · miss the date and the ADA goes to the lender.",
+      "You lock 2,419 ADA · you get 500 tUSDC · you repay 500 tUSDC by about 11 Mar 2027 · no interest · no liquidation · miss the date and the ADA goes to the lender.",
     );
     expect(d.doneText).toBe(
       "Loan open. Repay 500 tUSDC between 4 Mar 2027 and 14 Mar 2027.",
@@ -139,7 +131,7 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
 
   it("UC2/UC6: a renewable offer has no date until notice, and no calendar window", () => {
     const d = describeTx(
-      { kind: "take", offer: offerRow("book-renewable"), drep: null },
+      { kind: "take", offer: offerRow("book-renewable") },
       config,
       ctx,
     );
@@ -154,7 +146,7 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
 
   it("UC2: without a fresh quote the lock is priced at signing", () => {
     const d = describeTx(
-      { kind: "take", offer: { ...offer, quote: null }, drep: null },
+      { kind: "take", offer: { ...offer, quote: null } },
       config,
       ctx,
     );
@@ -181,12 +173,77 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
     expect(after.sentences[2]).toBe("The loan ends.");
   });
 
-  it("UC4: repaying resets the vote to Abstain", () => {
+  it("UC4: repaying burns the borrower token", () => {
     expect(
       describeTx({ kind: "repay", position: loan }, config, ctx).sentences.join(
         " ",
       ),
-    ).toMatch(/reset to Abstain/);
+    ).toMatch(/borrower token is burned/);
+  });
+
+  it("no summary mentions the vote, a DRep or a stake pool (owner decision, 12 Dec)", () => {
+    for (const a of ACTIONS) {
+      const d = describeTx(a, config, ctx);
+      const text = [
+        ...d.sentences,
+        d.doneText,
+        ...d.lines.map((l) => `${l.label} ${l.value}`),
+      ].join(" ");
+      expect(text, a.kind).not.toMatch(/vote|drep|abstain|stake pool/i);
+    }
+  });
+
+  it("QA-2: the done text uses the chain's opened_at (the Take's upper bound), not when the sheet opened", () => {
+    const openedAt = MOCK_NOW + 20 * 86_400_000;
+    const d = describeTx({ kind: "take", offer }, config, {
+      ...ctx,
+      validTo: openedAt,
+    });
+    const w = windowAtTake(openedAt, offer.terms.termMs, config.settings);
+    expect(d.doneText).toBe(
+      `Loan open. Repay 500 tUSDC between ${formatWhen(w.from, config.dayMs)} and ${formatWhen(w.to, config.dayMs)}.`,
+    );
+    expect(d.repayWindow).toEqual({ from: w.from, to: w.to });
+    expect(d.sentences[0]).not.toMatch(/about/);
+    // Before building, the same summary is from the sheet's clock and says "about".
+    const before = describeTx({ kind: "take", offer }, config, ctx);
+    expect(before.doneText).not.toBe(d.doneText);
+  });
+
+  it("QA-3: notice says the due date it creates, on both sides of the notice date", () => {
+    const p = view("lender-running");
+    const opened = p.openedAt ?? 0;
+    const term = p.terms.termMs;
+    const notice = p.clock?.noticeMs ?? config.settings.noticeMs;
+    const next = opened + Math.ceil((MOCK_NOW - opened + 1) / term) * term;
+    const noticeBy = next - notice;
+    const early = describeTx(
+      { kind: "giveNotice", position: p, as: "lender" },
+      config,
+      {
+        ...ctx,
+        now: noticeBy - 1,
+      },
+    );
+    expect(early.sentences[1]).toContain(
+      `repay by about ${formatWhen(next, config.dayMs)}`,
+    );
+    expect(early.lines).toContainEqual({
+      label: "Repay by",
+      value: `about ${formatWhen(next, config.dayMs)}`,
+    });
+    const late = describeTx(
+      { kind: "giveNotice", position: p, as: "lender" },
+      config,
+      {
+        ...ctx,
+        now: noticeBy + 1,
+        validTo: noticeBy + 1,
+      },
+    );
+    expect(late.doneText).toBe(
+      `Notice given. Repay by ${formatWhen(next + term, config.dayMs)}.`,
+    );
   });
 
   it("UC7: a claim with a payout address sends the ADA there; without, it waits for Close", () => {
@@ -247,7 +304,7 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
   });
 
   it("UC9: transferring warns about custom payouts, and only then", () => {
-    const custom = describeTx(ACTIONS[10]!, config, ctx); // eslint-disable-line @typescript-eslint/no-non-null-assertion -- fixed list
+    const custom = describeTx(ACTIONS[8]!, config, ctx); // eslint-disable-line @typescript-eslint/no-non-null-assertion -- fixed list
     expect(custom.warning).toMatch(/custom payout address/);
     // spec/v1.md section 5 (Transfer): the exact warning wording.
     expect(custom.warning).toMatch(
@@ -267,22 +324,13 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
     expect(plain.warning).toBeNull();
     expect(plain.sentences.join(" ")).toMatch(/permanent/);
   });
-
-  it("names the DRep choices", () => {
-    expect(drepText(null)).toBe("Abstain");
-    expect(drepText({ kind: "abstain" })).toBe("Abstain");
-    expect(drepText({ kind: "noConfidence" })).toBe("No confidence");
-    expect(drepText({ kind: "drep", id: `drep1${"y".repeat(53)}` })).toMatch(
-      /^drep1y/,
-    );
-  });
 });
 
 describe("runTx", () => {
   it("builds, signs and submits, reporting each step", async () => {
     const steps: string[] = [];
     const sent = await runTx(
-      { kind: "take", offer, drep: null },
+      { kind: "take", offer },
       { builders: mockTxBuilders(), api, wallet: wallet() },
       hooks(steps),
     );

@@ -21,8 +21,7 @@ export function HowItWorks({ close }: { close: () => void }) {
         </li>
         <li>
           <b>While it runs,</b> the locked ADA earns staking rewards: 90% to the
-          lender side, 10% to the protocol. The lender picks the pool; the
-          borrower keeps the vote.
+          lender side, 10% to the protocol.
         </li>
         <li>
           <b>At the end,</b> the borrower repays the same amount and takes the
@@ -67,7 +66,7 @@ export function HowItWorks({ close }: { close: () => void }) {
         <dt>What does borrowing cost?</dt>
         <dd>
           No interest and no fee. Your ADA's staking rewards go to the lender
-          while it is locked. You keep your vote.
+          while it is locked.
         </dd>
         <dt>Can I repay early?</dt>
         <dd>No. Repayment opens a little before the due date.</dd>

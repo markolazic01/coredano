@@ -71,8 +71,7 @@ export type TxEvent =
   | { type: "close" }
   | { type: "status"; txHash: string; status: TrackStatus }
   | { type: "dismiss"; txHash: string }
-  | { type: "resume"; tracked: Tracked[] }
-  | { type: "update"; action: TxAction };
+  | { type: "resume"; tracked: Tracked[] };
 
 export const SLOW_MS = 90_000;
 
@@ -126,8 +125,6 @@ export function txReducer(state: TxState, e: TxEvent): TxState {
             : t,
         ),
       };
-    case "update":
-      return updateAction(state, e.action);
     case "resume":
       return {
         ...state,
@@ -223,13 +220,6 @@ export function positionNameOf(action: TxAction): string | null {
   if (action.kind === "create") return null;
   if (action.kind === "take") return action.offer.id;
   return action.position.id;
-}
-
-/** Replace the action under review (the DRep picker edits a Take before signing). */
-export function updateAction(state: TxState, action: TxAction): TxState {
-  const s = state.sheet;
-  if (s.kind !== "review" || s.action.kind !== action.kind) return state;
-  return { ...state, sheet: { ...s, action } };
 }
 
 const STORAGE_KEY = "yieldloan.tracked";

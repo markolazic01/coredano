@@ -145,11 +145,3 @@ export function poolLabel(
   const short = `${id.slice(0, 9)}…${id.slice(-4)}`;
   return p?.ticker ? `${p.ticker} · ${short}` : short;
 }
-
-/** A DRep from the stake summary: "abstain" | "no-confidence" | drep1… | null. */
-export function drepLabel(drep: string | null): string {
-  if (drep === null) return "not set (counts as no vote)";
-  if (drep === "abstain") return "Abstain";
-  if (drep === "no-confidence") return "No confidence";
-  return shortAddress(drep);
-}

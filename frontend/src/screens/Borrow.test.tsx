@@ -1,15 +1,10 @@
 // Borrow (spec/v1.md 7; UC2): the offer book with badges, the pre-sign
-// summary, and the optional DRep picker.
+// summary. No vote in the UI (owner decision, 12 Dec).
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import {
-  configFixture,
-  MOCK_DREP,
-  priceFixture,
-  wire,
-} from "../lib/api/mocks/fixtures";
+import { configFixture, priceFixture, wire } from "../lib/api/mocks/fixtures";
 import { offerRow } from "../test/views";
 import { server, setupMockServer, TEST_API } from "../test/msw";
 import { renderApp, richWallet } from "../test/render";
@@ -23,15 +18,13 @@ const rows = async () => {
 const best = () => screen.getByRole("region", { name: "Best for you" });
 
 describe("Borrow: the promise", () => {
-  it("says no interest, no liquidation, and the vote stays, with 3 steps on a first visit", async () => {
+  it("says no interest and no liquidation, with 3 steps on a first visit", async () => {
     renderApp("/");
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
       "Cash for your ADA.Keep it staked.",
     );
     expect(
-      screen.getByText(
-        "No interest. No liquidation. Your ADA keeps voting for you.",
-      ),
+      screen.getByText("No interest. No liquidation. Your ADA stays staked."),
     ).toBeInTheDocument();
     expect(
       within(
@@ -98,7 +91,8 @@ describe("Borrow: the offer book (only waiting offers)", () => {
     expect(best()).toHaveTextContent(
       "Lock 2,419 ADA · repay 500 tUSDC by 11 Mar 2027 · no interest · no liquidation",
     );
-    expect(best()).toHaveTextContent("keeps your vote");
+    expect(best()).toHaveTextContent("Your ADA stays staked");
+    expect(best()).not.toHaveTextContent(/vote/i);
   });
 
   it("marks own offers and the ADA shortfall; those open the position page", async () => {
@@ -252,7 +246,7 @@ describe("Borrow: the offer book (only waiting offers)", () => {
 });
 
 describe("Borrow: UC2 take, end to end against the mocks", () => {
-  it("review shows the plain pre-sign line; the DRep is optional; done links to the loan", async () => {
+  it("review shows the plain pre-sign line, no vote; done links to the loan", async () => {
     const wallet = richWallet(4120);
     renderApp("/", { wallet });
     await waitFor(() => {
@@ -265,14 +259,9 @@ describe("Borrow: UC2 take, end to end against the mocks", () => {
       name: "Borrow 500 tUSDC",
     });
     expect(sheet).toHaveTextContent(
-      "You lock 2,419 ADA · you get 500 tUSDC · you repay 500 tUSDC by 11 Mar 2027 · no interest · no liquidation · your ADA keeps your vote · miss the date and the ADA goes to the lender.",
+      "You lock 2,419 ADA · you get 500 tUSDC · you repay 500 tUSDC by about 11 Mar 2027 · no interest · no liquidation · miss the date and the ADA goes to the lender.",
     );
-    await userEvent.click(within(sheet).getByText("Your vote (optional)"));
-    await userEvent.click(within(sheet).getByLabelText(/^A DRep/));
-    await userEvent.type(
-      within(sheet).getByPlaceholderText("drep1…"),
-      MOCK_DREP,
-    );
+    expect(within(sheet).queryByText(/vote|DRep/i)).toBeNull();
     await userEvent.click(
       within(sheet).getByRole("button", { name: "Borrow 500 tUSDC" }),
     );

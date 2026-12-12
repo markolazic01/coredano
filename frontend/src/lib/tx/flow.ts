@@ -91,10 +91,9 @@ export function buildTx(
         pool: action.pool,
       });
     case "take":
-      return builders.take(w, {
-        positionId: action.offer.id,
-        drep: action.drep,
-      });
+      // No vote certificate: the app does not show voting (owner decision, 12 Dec). The
+      // protocol still lets only the borrower side set it (SM-S03), through the SDK.
+      return builders.take(w, { positionId: action.offer.id, drep: null });
     case "repay":
       return builders.repay(w, { positionId: action.position.id });
     case "claim":
@@ -114,16 +113,6 @@ export function buildTx(
       return builders.close(w, { positionId: action.position.id });
     case "withdraw":
       return builders.withdraw(w, { positionId: action.position.id });
-    case "changePool":
-      return builders.changePool(w, {
-        positionId: action.position.id,
-        pool: action.pool,
-      });
-    case "changeVote":
-      return builders.changeVote(w, {
-        positionId: action.position.id,
-        drep: action.drep,
-      });
     case "transfer":
       return builders.transfer(w, {
         positionId: action.position.id,

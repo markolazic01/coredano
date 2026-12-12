@@ -18,7 +18,7 @@ function page(node: ReactNode): ReactNode {
   );
 }
 
-/** UX_SPEC.md section 2: three tabs; Earn is a "Soon" pill, not a page. */
+/** UX_SPEC.md section 2: three tabs (no Earn item: owner decision, 12 Dec). */
 export const NAV = [
   { to: "/", label: "Borrow" },
   { to: "/lend", label: "Lend" },
@@ -39,7 +39,6 @@ export const routes: RouteObject[] = [
       // Old routes (stage 1 D4) land on the page that absorbed them.
       { path: "borrow", element: redirect("/") },
       { path: "market", element: redirect("/") },
-      { path: "earn", element: redirect("/") },
       { path: "loans", element: redirect("/portfolio") },
       { path: "crash-test", element: redirect("/lend") },
       { path: "*", element: <NotFound /> },

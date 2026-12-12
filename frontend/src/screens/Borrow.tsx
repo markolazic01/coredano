@@ -66,7 +66,7 @@ function PromiseBlock() {
           Keep it staked.
         </h1>
         <p className="lede">
-          No interest. No liquidation. Your ADA keeps voting for you.
+          No interest. No liquidation. Your ADA stays staked.
         </p>
       </div>
       {!seen && (
@@ -255,7 +255,7 @@ function BorrowBody({ config }: { config: AppConfig }) {
             );
           }
           const take = (o: OfferRow) => {
-            start({ kind: "take", offer: o, drep: null });
+            start({ kind: "take", offer: o });
           };
           return (
             <>
@@ -450,8 +450,7 @@ function BestCard({
           · no interest · no liquidation
         </span>
         <span className="num best-sub">
-          Your ADA stays staked and keeps your vote; its rewards go to the
-          lender.
+          Your ADA stays staked; its rewards go to the lender.
         </span>
       </div>
       <button
