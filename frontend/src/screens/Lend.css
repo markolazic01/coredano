@@ -240,4 +240,9 @@
   .lend-payouts {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Three choices in a 300px control: "Keep lending" keeps a gap to its neighbours. */
+  .lend-grid .segmented button {
+    padding: 0 var(--sp-1);
+    font-size: 14px;
+  }
 }

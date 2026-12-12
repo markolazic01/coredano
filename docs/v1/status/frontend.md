@@ -168,3 +168,27 @@ Interface requests:
   Portfolio and Position; worth moving to `components/` with the foundation.
 
 `just check` (frontend): green; vitest 717 passed; coverage statements 98.42%, branches 92.64%.
+
+## Redesign integration (13 Dec, branch `v1/integration`)
+
+Merged `v1/ui-borrow` (A), `v1/ui-lend` (B) and `v1/ui-portfolio` (C). The only conflict was this
+file (both sections kept). Fixes found by the fast e2e run on the devnet (5310/5311) and the visual
+pass (light, dark, 390px):
+
+- Portfolio: the "Needs you" rows carry `data-needs-id`, not `data-position-id`, so one id finds one
+  card (IR-2; e2e `card()` hit two elements). Test in `Portfolio.test.tsx`.
+- The status chip of an offer uses the pill's words, "Waiting for a borrower" and "Repaid and
+  reposted" (UC1, UC5; was "Offer" / "Reposted"). "Still waiting" stays. Test in `position.test.ts`.
+- Transfer sheet: the custom-payout warning line stays visible; its (i) no longer repeats the
+  phrase, so e2e UC9 finds the visible line, not the hidden tooltip.
+- Mobile Borrow: a row you can't take shows its reason on one line with Open filling the rest (it
+  wrapped to three lines). Mobile Lend: the three end-of-term choices no longer touch.
+- e2e (`demo/e2e/ui.ts`): the wallet chip's name is "Wallet <label>: <balances>", so `connect()`
+  matches `^Wallet <label>` followed by ":" , "," or the end (still exact per QA-6).
+
+Screenshots re-shot (46, axe in Chromium); `borrow-filter-renewable.png` removed (the filter is
+gone), README updated.
+
+Interface requests: none new. Open from A/B/C: `CountUp` clamp and double text, the disabled
+primary fill, dead legacy rules in `styles.css`, `RoleToken` to `components/`, Claim's sign button
+in ink in TxSheet.
