@@ -53,6 +53,22 @@ void describe("deployment files", () => {
     assert.throws(() => parseDeployment(d, "preview"), /expected preview/);
   });
 
+  void it("DM-DEP-03 the price record's own admin is checked when present (review 2)", () => {
+    const d = sampleDeployment();
+    const priceAdmin = { ...d.admin, members: [h28("c")] };
+    const withPriceAdmin = { ...d, priceAdmin };
+    assert.deepEqual(parseDeployment(withPriceAdmin).priceAdmin, priceAdmin);
+    assert.equal(parseDeployment(d).priceAdmin, undefined);
+    const cases: [string, unknown, RegExp][] = [
+      ["priceAdmin.members", [], /priceAdmin.members/],
+      ["priceAdmin.threshold", 2, /above the member count/],
+      ["priceAdmin.scriptHash", "abc", /priceAdmin.scriptHash/],
+    ];
+    for (const [path, value, why] of cases) {
+      assert.throws(() => parseDeployment(set(withPriceAdmin, path, value)), why, path);
+    }
+  });
+
   void it("DM-DEP-01 fails: a missing or non-JSON file says what to do", () => {
     const dir = mkdtempSync(join(tmpdir(), "dep-"));
     assert.throws(() => readDeployment(join(dir, "none.json")), /deploy first/);

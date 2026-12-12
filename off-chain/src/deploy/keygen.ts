@@ -12,13 +12,19 @@ export function newMnemonic(): string {
 
 import { SECRETS_FILE } from "./env.js";
 
-/** Returns false when a mnemonic is already there; it is never overwritten. */
-export function keygen(file = SECRETS_FILE): boolean {
-  const current = existsSync(file) ? readFileSync(file, "utf8") : "";
-  if (/^DEPLOYER_MNEMONIC=\S/m.test(current)) return false;
-  const separator = current === "" || current.endsWith("\n") ? "" : "\n";
-  appendFileSync(file, `${separator}DEPLOYER_MNEMONIC=${newMnemonic()}\n`, {
-    mode: 0o600,
-  });
-  return true;
+/**
+ * Writes the missing keys: the deployer's (the protocol admin) and the price signer's (the price
+ * record's own admin, external review 2). Returns the keys written; one already there is never
+ * overwritten.
+ */
+export function keygen(file = SECRETS_FILE): string[] {
+  const written: string[] = [];
+  for (const key of ["DEPLOYER_MNEMONIC", "PRICE_SIGNER_MNEMONIC"]) {
+    const current = existsSync(file) ? readFileSync(file, "utf8") : "";
+    if (new RegExp(`^${key}=\\S`, "m").test(current)) continue;
+    const separator = current === "" || current.endsWith("\n") ? "" : "\n";
+    appendFileSync(file, `${separator}${key}=${newMnemonic()}\n`, { mode: 0o600 });
+    written.push(key);
+  }
+  return written;
 }

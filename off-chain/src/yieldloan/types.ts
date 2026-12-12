@@ -193,16 +193,25 @@ export interface Deployment {
     /** Additive (status/sdk.md, interface requests): propose and apply spend through it. */
     referenceScript?: UtxoRef;
   };
-  admin: {
-    scriptHash: Hex;
-    rewardAddress: string;
-    members: Hex[];
-    threshold: number;
-    referenceScript: UtxoRef;
-  };
+  admin: AdminScript;
+  /**
+   * The price record's own admin (external review 2, item 2): an M-of-N admin script with other
+   * members than `admin`, so the key that publishes prices cannot change Settings. Absent in
+   * deployments made before it: the protocol admin then governs the price record too.
+   */
+  priceAdmin?: AdminScript;
   principal: AssetId & { ticker: string; decimals: number };
   treasury: string;
   params: DeploymentParams;
+}
+
+/** An M-of-N admin script behind a zero-withdrawal credential (`validators/admin.ak`). */
+export interface AdminScript {
+  scriptHash: Hex;
+  rewardAddress: string;
+  members: Hex[];
+  threshold: number;
+  referenceScript: UtxoRef;
 }
 
 /** What every chain read and builder takes (INTERFACES.md section 3.3). */

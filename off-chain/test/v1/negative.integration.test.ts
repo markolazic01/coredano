@@ -44,6 +44,7 @@ import {
   type YieldLoanError,
 } from "../../src/yieldloan/index.js";
 import { stakeScript } from "../../src/yieldloan/scripts.js";
+import { adminParts } from "../../src/yieldloan/tx/price.js";
 import { noticeDue } from "../../src/yieldloan/time.js";
 import { build, loanRef, redeemer } from "../../src/yieldloan/tx/common.js";
 import { stakeWitness } from "../../src/yieldloan/tx/stake.js";
@@ -540,18 +541,18 @@ describe.skipIf(!devnetUp)("dn/neg", () => {
     const record = { num: 450_000n, den: 1n, asOf: Date.now() - 30_000 };
     await net.refusedTwice(async (ctx) => {
       const tx = await buildProposePrice(ctx, {
-        ...(await net.input(net.admin)),
+        ...(await net.input(net.priceAdmin)),
         record,
-        signers: [net.admin.keyHash],
+        signers: [net.priceAdmin.keyHash],
       });
-      return attempt(net.admin, drop(tx.parts ?? [], byKind("guard")));
+      return attempt(net.priceAdmin, drop(tx.parts ?? [], byKind("guard")));
     });
     // A non-member's signature instead of the admin's.
     await net.refusedTwice(async (ctx) => {
       const tx = await buildProposePrice(ctx, {
         ...(await net.input(stranger)),
         record,
-        signers: [net.admin.keyHash],
+        signers: [net.priceAdmin.keyHash],
       });
       return attempt(
         stranger,
@@ -559,6 +560,20 @@ describe.skipIf(!devnetUp)("dn/neg", () => {
           guard.pubKey({ keyHash: stranger.keyHash, label: "admin signer" }),
         ),
       );
+    });
+  });
+
+  it("SM-PR05 the protocol admin alone cannot move the price (review 2: the price record has its own admin)", async () => {
+    const record = { num: 450_000n, den: 1n, asOf: Date.now() - 30_000 };
+    await net.refusedTwice(async (ctx) => {
+      const tx = await buildProposePrice(ctx, {
+        ...(await net.input(net.admin)),
+        record,
+        signers: [net.priceAdmin.keyHash],
+      });
+      // The protocol admin's withdraw-zero and signature in place of the price admin's.
+      const parts = (tx.parts ?? []).filter((p) => p.kind !== "withdrawal" && p.kind !== "guard");
+      return attempt(net.admin, [...parts, ...adminParts(ctx, [net.admin.keyHash], "settings")]);
     });
   });
 
@@ -617,19 +632,19 @@ describe.skipIf(!devnetUp)("dn/neg", () => {
   it("EC-02 a Take at a price above max_price is refused (SDK: price-out-of-bounds; node)", async () => {
     const record = { num: 100_000_001n, den: 1n, asOf: Date.now() - 30_000 };
     await net.send(
-      net.admin,
+      net.priceAdmin,
       await buildProposePrice(net.ctx, {
-        ...(await net.input(net.admin)),
+        ...(await net.input(net.priceAdmin)),
         record,
-        signers: [net.admin.keyHash],
+        signers: [net.priceAdmin.keyHash],
       }),
     );
     await until((await readPrice(net.ctx)).nextApply ?? 0);
     await net.send(
-      net.admin,
+      net.priceAdmin,
       await buildApplyPrice(net.ctx, {
-        ...(await net.input(net.admin)),
-        signers: [net.admin.keyHash],
+        ...(await net.input(net.priceAdmin)),
+        signers: [net.priceAdmin.keyHash],
       }),
     );
     expect((await readPrice(net.ctx)).price).toEqual(record);

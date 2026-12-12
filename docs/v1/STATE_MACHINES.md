@@ -204,6 +204,7 @@ A row's "e2e" column names the devnet layer: `e2e/*` (through the app) or `dn/*`
 | SM-PR02 | Propose and apply need the admin (`Script(admin)` withdraw-zero); apply only at or after `next_apply` | no admin withdrawal; apply early | oc/price | sdk/model | dn/flows |
 | SM-PR03 | Admin withdraw: `members_signed(members, threshold, extra_signatories)`; admin publish: registration only | threshold − 1 signatures; a non-member; deregistration | oc/admin | — | dn/neg |
 | SM-PR04 | Backend updater proposes then applies when the median of ≥ 2 sources moves > 0.5% or every refresh | one source only; no move and not due | — | sdk/model (updatePriceOnce) | dn/flows |
+| SM-PR05 | The price record has its own admin (`priceAdmin`, members from `PRICE_SIGNER_MNEMONIC`), never a protocol admin member: price propose / apply spend its withdraw-zero, the backend's updater signs with that key only (no fallback to the deployer key). Testnet deploys apply Settings changes after 1 day and prices after 5 min; the devnet at once (review 2, item 2) | a price proposal approved by the protocol admin's withdraw-zero and key; the backend or the demo signing prices with the deployer key | — (deploy parameters) | sdk/model, `src/deploy/keygen.test.ts`, backend `config.test.ts`, demo `chain.test.ts` | dn/neg |
 
 ### Settings, SM-ST (spec 4.4)
 

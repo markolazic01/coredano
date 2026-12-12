@@ -119,7 +119,9 @@ export async function publishPrice(
   const admin = await openWallet(signerWords().join(" "), d.provider);
   const actor: Actor = { label: "admin", wallet: admin, address: await admin.getChangeAddress() };
   await ensureCollateral(d.provider, actor.address);
-  const signers = d.deployment.admin.members.slice(0, d.deployment.admin.threshold);
+  // The price record's own admin (review 2); older deployment files have only the protocol admin.
+  const priceAdmin = d.deployment.priceAdmin ?? d.deployment.admin;
+  const signers = priceAdmin.members.slice(0, priceAdmin.threshold);
   const ctx = ctxOf(d);
   const full = { ...d, actors: new Map(), pool: "" } satisfies Deps;
   await run(full, actor, (w) => d.sdk.buildProposePrice(ctx, { ...w, record, signers }));

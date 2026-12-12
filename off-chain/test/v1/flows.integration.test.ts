@@ -273,10 +273,10 @@ describe.skipIf(!devnetUp)("dn/flows", () => {
         Promise.resolve(url.includes("coingecko") ? { cardano: { usd } } : { price: String(usd) });
     const deps = (sources: string[]) => ({
       ctx: net.ctx,
-      wallet: net.admin.wallet,
+      wallet: net.priceAdmin.wallet,
       quote: () => fetchAdaUsd(sources, quote(0.45)),
       decimals: TUSDC.decimals,
-      submit: (tx: Parameters<Devnet["send"]>[1]) => net.send(net.admin, tx),
+      submit: (tx: Parameters<Devnet["send"]>[1]) => net.send(net.priceAdmin, tx),
     });
     expect((await updatePriceOnce(deps(["coingecko"]))).action).toBe("none");
     const proposed = await updatePriceOnce(deps(["coingecko", "binance"]));

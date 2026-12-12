@@ -95,7 +95,10 @@ export interface PriceUpdaterConfig {
   moveBps: number;
   /** Devnet / offline: publish this fixed ADA price instead of fetching (deterministic). */
   fixedUsd: number | null;
-  /** The admin member key that signs propose and apply. Never logged, never sent to a browser. */
+  /**
+   * The price admin's member key (PRICE_SIGNER_MNEMONIC) that signs propose and apply; there is no
+   * fallback to the deployer key. Never logged, never sent to a browser.
+   */
   mnemonic: string | null;
 }
 
@@ -162,7 +165,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       refreshMs: e.PRICE_REFRESH_MS,
       moveBps: e.PRICE_MOVE_BPS,
       fixedUsd: e.PRICE_FIXED_USD ?? null,
-      mnemonic: e.PRICE_SIGNER_MNEMONIC ?? e.DEPLOYER_MNEMONIC ?? null,
+      // The price record's own admin key only (external review 2): never the deployer's, which
+      // is the protocol admin and could change Settings.
+      mnemonic: e.PRICE_SIGNER_MNEMONIC ?? null,
     },
     keeper: {
       enabled: e.KEEPER_ENABLED,

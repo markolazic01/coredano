@@ -4,7 +4,7 @@
 // a failing test either sees the builder refuse with the right error code, or
 // mutates a built transaction and sees the mirror name the broken rule.
 import fc from "fast-check";
-import type { UTxO } from "@meshsdk/core";
+import type { TxPart, UTxO } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import { quantityOf, readPosition } from "./chain.js";
@@ -15,7 +15,7 @@ import { borrowerTokenName, lenderTokenName, positionIdOf, stateTokenName } from
 import { collateralFor } from "./money.js";
 import { NETWORK_PARAMS, settingsFromParams } from "./presets.js";
 import { MIN_RESERVE_LOVELACE, priceRecordProblem, settingsProblem } from "./rules.js";
-import { positionAddress, stakeScript } from "./scripts.js";
+import { positionAddress, rewardAddressOf, stakeScript } from "./scripts.js";
 import { claimFrom, dueAtTake, noticeDue, repayWindow } from "./time.js";
 import { decodePositionDatum, decodeProtocolSettings, decodeSettingsDatum } from "./codec.js";
 import {
@@ -41,7 +41,8 @@ import {
   viewOf,
   type TxView,
 } from "./test/view.js";
-import { buildApplyPrice, buildProposePrice } from "./tx/price.js";
+import { adminParts, buildApplyPrice, buildProposePrice } from "./tx/price.js";
+import { APPLY_DELAY_MS } from "../deploy/deploy.js";
 import { buildApplySettings, buildProposeSettings } from "./tx/settings.js";
 import {
   buildClaimDefault,
@@ -1261,6 +1262,39 @@ describe("SM-PR price record", () => {
     const view = viewOf(tx);
     expect(view.withdrawals).toEqual({ [deployment.admin.rewardAddress]: 0n });
     expect(view.signers).toEqual([keys.admin]);
+  });
+
+  it("SM-PR05 the price record is approved by its own admin, Settings by the protocol admin (review 2)", () => {
+    const priceAdmin = {
+      ...deployment.admin,
+      scriptHash: "ab".repeat(28),
+      rewardAddress: rewardAddressOf("ab".repeat(28)),
+      members: ["cd".repeat(28)],
+    };
+    const ctx = { ...new Scenario().ctx, deployment: { ...deployment, priceAdmin } };
+    const withdrawalOf = (parts: TxPart[]) =>
+      (parts.find((p) => p.kind === "withdrawal") as unknown as { rewardAddress: string })
+        .rewardAddress;
+    expect(withdrawalOf(adminParts(ctx, priceAdmin.members, "price"))).toBe(
+      priceAdmin.rewardAddress,
+    );
+    expect(withdrawalOf(adminParts(ctx, [keys.admin], "settings"))).toBe(
+      deployment.admin.rewardAddress,
+    );
+    // A deployment from before review 2 has no priceAdmin: the protocol admin governs both.
+    expect(withdrawalOf(adminParts(new Scenario().ctx, [keys.admin], "price"))).toBe(
+      deployment.admin.rewardAddress,
+    );
+  });
+
+  it("SM-PR05 testnet deploys apply Settings and price changes after a delay; the devnet at once", () => {
+    for (const network of ["preview", "preprod"] as const) {
+      expect(APPLY_DELAY_MS[network].settings).toBeGreaterThanOrEqual(86_400_000);
+      expect(APPLY_DELAY_MS[network].price).toBeGreaterThan(0);
+      // The price must still be fresh when its proposal applies.
+      expect(APPLY_DELAY_MS[network].price).toBeLessThan(NETWORK_PARAMS[network].maxPriceAgeMs);
+    }
+    expect(APPLY_DELAY_MS.devnet).toEqual({ settings: 0, price: 0 });
   });
 
   it("SM-PR02 too few signers, apply early, or apply with nothing pending are refused", async () => {

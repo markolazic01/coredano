@@ -20,6 +20,14 @@ export interface UtxoRef {
   outputIndex: number;
 }
 
+export interface AdminScript {
+  scriptHash: string;
+  rewardAddress: string;
+  members: string[];
+  threshold: number;
+  referenceScript: UtxoRef;
+}
+
 export interface Deployment {
   version: 1;
   network: Network;
@@ -35,13 +43,9 @@ export interface Deployment {
     tokenName: string;
     applyDelayMs: number;
   };
-  admin: {
-    scriptHash: string;
-    rewardAddress: string;
-    members: string[];
-    threshold: number;
-    referenceScript: UtxoRef;
-  };
+  admin: AdminScript;
+  /** The price record's own admin (review 2); absent in older files. */
+  priceAdmin?: AdminScript;
   principal: { policyId: string; assetName: string; ticker: string; decimals: number };
   treasury: string;
   params: Record<string, unknown>;
@@ -117,17 +121,25 @@ export function parseDeployment(raw: unknown, expect?: Network): Deployment {
   int("price.applyDelayMs");
   str("principal.ticker");
   int("principal.decimals");
-  const members = at(raw, "admin.members");
-  if (
-    !Array.isArray(members) ||
-    members.length === 0 ||
-    !members.every((m) => typeof m === "string" && HASH28.test(m))
-  ) {
-    throw bad("admin.members", "not a list of key hashes");
-  }
-  int("admin.threshold", 1);
-  if ((at(raw, "admin.threshold") as number) > members.length)
-    throw bad("admin.threshold", "above the member count");
+  const admin = (key: string) => {
+    str(`${key}.scriptHash`, HASH28);
+    str(`${key}.rewardAddress`, /^stake_test1[0-9a-z]+$/);
+    ref(`${key}.referenceScript`);
+    const members = at(raw, `${key}.members`);
+    if (
+      !Array.isArray(members) ||
+      members.length === 0 ||
+      !members.every((m) => typeof m === "string" && HASH28.test(m))
+    ) {
+      throw bad(`${key}.members`, "not a list of key hashes");
+    }
+    int(`${key}.threshold`, 1);
+    if ((at(raw, `${key}.threshold`) as number) > members.length)
+      throw bad(`${key}.threshold`, "above the member count");
+  };
+  admin("admin");
+  // The price record's own admin (review 2), when the file has one.
+  if (at(raw, "priceAdmin") !== undefined) admin("priceAdmin");
   if (!isObj(at(raw, "params"))) throw bad("params", "missing");
   return raw as Deployment;
 }

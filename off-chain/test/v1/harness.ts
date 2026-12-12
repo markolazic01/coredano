@@ -87,16 +87,21 @@ export class Devnet {
   /** No evaluation: every redeemer declares `DECLARED_BUDGET`; the node judges. */
   nodeCtx!: Ctx;
   pool = "";
+  /** The protocol admin (Settings): the deployer key. */
   admin!: Party;
+  /** The price record's own admin (review 2): a fresh key, never a protocol admin member. */
+  priceAdmin!: Party;
 
   async setUp(): Promise<void> {
     this.deployer = await connectDeployer(env);
     const price = recordFromUsd(0.5, TUSDC.decimals, Date.now() - 30_000);
+    const priceWallet = await walletFrom(newMnemonic().split(" "), this.deployer.provider);
     this.deployment = await deploy("devnet", {
       env,
       price,
       blueprint: loadBlueprint(),
       write: false,
+      priceSigner: priceWallet,
     });
     this.ctx = { deployment: this.deployment, fetcher: this.deployer.provider, network: "devnet" };
     this.nodeCtx = { ...this.ctx, evaluator: null };
@@ -107,6 +112,14 @@ export class Devnet {
       wallet: this.deployer.wallet,
       address: this.deployer.address,
       keyHash: this.deployer.keyHash,
+    };
+    const priceAddress = await priceWallet.getChangeAddress();
+    await faucet(this.deployment, priceAddress, { usdc: 0n, lovelace: 50n * ADA }, this.deployer);
+    await faucet(this.deployment, priceAddress, { usdc: 0n, lovelace: 10n * ADA }, this.deployer);
+    this.priceAdmin = {
+      wallet: priceWallet,
+      address: priceAddress,
+      keyHash: deserializeAddress(priceAddress).pubKeyHash,
     };
   }
 

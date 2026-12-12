@@ -37,9 +37,14 @@ async function main([command = "", ...args]: string[]): Promise<void> {
   const env = loadEnv();
   switch (command) {
     case "keygen":
-      print(
-        keygen() ? "wrote DEPLOYER_MNEMONIC to off-chain/.env" : "DEPLOYER_MNEMONIC already set",
-      );
+      {
+        const written = keygen();
+        print(
+          written.length > 0
+            ? `wrote ${written.join(" and ")} to off-chain/.env`
+            : "DEPLOYER_MNEMONIC and PRICE_SIGNER_MNEMONIC already set",
+        );
+      }
       return;
     case "deploy": {
       const network = networkArg(args[0], env.network);

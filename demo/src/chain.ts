@@ -39,19 +39,20 @@ export function parseDotenv(text: string): Record<string, string> {
   return out;
 }
 
-/** The admin member key that signs price updates: PRICE_SIGNER_MNEMONIC, else the deployer's. */
+/**
+ * The price admin's member key that signs price updates: PRICE_SIGNER_MNEMONIC only. It is never
+ * the deployer's key, which is the protocol admin (external review 2).
+ */
 export function signerWords(
   env: Readonly<Record<string, string | undefined>> = process.env,
+  file = resolve(ROOT, "off-chain", ".env"),
 ): string[] {
-  const file = resolve(ROOT, "off-chain", ".env");
   const fromFile = existsSync(file) ? parseDotenv(readFileSync(file, "utf8")) : {};
-  const words =
-    env.PRICE_SIGNER_MNEMONIC ??
-    fromFile.PRICE_SIGNER_MNEMONIC ??
-    env.DEPLOYER_MNEMONIC ??
-    fromFile.DEPLOYER_MNEMONIC;
+  const words = env.PRICE_SIGNER_MNEMONIC ?? fromFile.PRICE_SIGNER_MNEMONIC;
   if (words === undefined || words.trim().split(/\s+/).length < 12) {
-    throw new Error("no admin signer: run `just -f off-chain/Justfile keygen` and deploy first");
+    throw new Error(
+      "no admin signer: set PRICE_SIGNER_MNEMONIC (`just -f off-chain/Justfile keygen`) and deploy first",
+    );
   }
   return words.trim().split(/\s+/);
 }

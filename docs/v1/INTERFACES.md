@@ -184,6 +184,8 @@ Every transaction spends at most one position. Several withdrawals for different
   "price": { "scriptHash": "hex28", "address": "addr_test1w...", "policyId": "hex28", "tokenName": "hex", "applyDelayMs": 0 },
   "admin": { "scriptHash": "hex28", "rewardAddress": "stake_test1...", "members": ["hex28"], "threshold": 1,
              "referenceScript": { "txHash": "hex32", "outputIndex": 0 } },
+  "priceAdmin": { "scriptHash": "hex28", "rewardAddress": "stake_test1...", "members": ["hex28"], "threshold": 1,
+                  "referenceScript": { "txHash": "hex32", "outputIndex": 0 } },
   "principal": { "policyId": "hex28", "assetName": "hex", "ticker": "tUSDC", "decimals": 6 },
   "treasury": "addr_test1...",
   "params": {
@@ -196,7 +198,7 @@ Every transaction spends at most one position. Several withdrawals for different
 }
 ```
 
-`params` is what was deployed; the live values are always the Settings datum (`GET /api/config`). Integers that can exceed 2^53 are decimal strings.
+`priceAdmin` (external review 2, accepted at integration) is the price record's own M-of-N admin script, whose members are never members of `admin`; propose and apply of the price spend its withdraw-zero. Files written before it have none: then `admin` governs the price record too. `params` is what was deployed; the live values are always the Settings datum (`GET /api/config`). Integers that can exceed 2^53 are decimal strings.
 
 ## 3. SDK (`coredano-off-chain`)
 
@@ -492,7 +494,9 @@ Keeper (optional, `KEEPER_ENABLED`): for each position with `rewardsTo = Some(a)
 | `min_ratio_bps` / `max_ratio_bps` / `treasury_share_bps` | 25_000 / 50_000 / 1_000 | same |
 | `min_principal` | 1_000_000 (1 tUSDC) | same |
 | Admin | 1-of-1 (deployer key) | 2-of-3 if time allows, else 1-of-1 |
-| Price `apply_delay_ms` | 0 | 0 |
+| Price `apply_delay_ms` | 0 | 300_000 (5 min) |
+| Settings `apply_delay_ms` | 0 | 86_400_000 (1 day) |
+| Price admin | its own key (`PRICE_SIGNER_MNEMONIC`), 1-of-1 | same |
 | Fees | 0 / 0 | 0 / 0 |
 
 The devnet compresses the windows more than the terms (window 1 min, notice 2 min, terms from 2 min) so end-to-end tests run in minutes: tests use `termMs` of 2 to 3 minutes through the SDK; the demo uses the presets. Rewards on the devnet appear about 4 epochs (4 minutes) after the collateral lands (vote trial: funded in epoch 69, rewards in epoch 73).
@@ -509,7 +513,7 @@ New in v1:
 | `PRICE_SOURCES` | `coingecko,binance,kraken` | at least two answering sources, median |
 | `PRICE_REFRESH_MS` | `300000` | propose at least this often |
 | `PRICE_MOVE_BPS` | `50` | propose sooner when the price moves this much |
-| `PRICE_SIGNER_MNEMONIC` | falls back to `DEPLOYER_MNEMONIC` | admin member key that signs propose / apply (backend only, never the browser) |
+| `PRICE_SIGNER_MNEMONIC` | none (`keygen` writes it to `off-chain/.env`) | the price record's own admin key (`priceAdmin`, 1-of-1): deploy launches the record with it, and it signs every price propose / apply (backend only, never the browser). Never the deployer key, never a protocol admin member (external review 2) |
 | `PRICE_FIXED_USD` | blank | devnet/offline: publish this fixed ADA price instead of fetching |
 | `KEEPER_ENABLED`, `KEEPER_INTERVAL_MS`, `KEEPER_MIN_LOVELACE`, `KEEPER_MNEMONIC` | `off`, `60000`, `2000000`, blank | optional reward keeper |
 | `STAKING_RATE_ESTIMATE_PCT` | `2.1` | lender yield estimate shown in the app |

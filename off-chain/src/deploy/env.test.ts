@@ -71,7 +71,7 @@ describe("loadEnv", () => {
     expect(loadEnv({ BLOCKFROST_PROJECT_ID: "key" }, {}).indexerUrl).toBe("");
   });
 
-  it("the price signer falls back to the deployer; price and admin keys parse", () => {
+  it("the price signer never falls back to the deployer (review 2); price and admin keys parse", () => {
     const env = loadEnv(
       {
         DEPLOYER_MNEMONIC: "a b c",
@@ -82,7 +82,7 @@ describe("loadEnv", () => {
       },
       {},
     );
-    expect(env.priceSignerMnemonic).toEqual(["a", "b", "c"]);
+    expect(env.priceSignerMnemonic).toEqual([]);
     expect(env.priceFixedUsd).toBe(0.5);
     expect(env.priceSources).toEqual(["binance", "kraken"]);
     expect(env.adminMembers).toEqual(["aa", "bb", "cc"]);

@@ -21,7 +21,7 @@ import { builderData } from "../data.js";
 import { YieldLoanError } from "../errors.js";
 import { priceRecordProblem } from "../rules.js";
 import { UNIT_REDEEMER } from "../scripts.js";
-import type { Ctx, Hex, PriceRecord } from "../types.js";
+import type { AdminScript, Ctx, Hex, PriceRecord } from "../types.js";
 import { LAG_MS, rangeOf, usableHorizonMs } from "../validity.js";
 import {
   build,
@@ -51,9 +51,19 @@ function instanceScript(ctx: Ctx, which: Instance) {
   return { reference: referenceScript, scriptHash, version: "V3" as const };
 }
 
+/**
+ * The admin that governs `which`: Settings by the protocol admin, the price record by its own
+ * admin (`priceAdmin`; the protocol admin in deployments made before it existed).
+ */
+export function adminOf(ctx: Ctx, which: Instance): AdminScript {
+  return which === "price"
+    ? (ctx.deployment.priceAdmin ?? ctx.deployment.admin)
+    : ctx.deployment.admin;
+}
+
 /** The admin's approval: a withdraw-zero from its script, and each signer as a required signer. */
-export function adminParts(ctx: Ctx, signers: Hex[]): TxPart[] {
-  const { scriptHash, rewardAddress, referenceScript, threshold } = ctx.deployment.admin;
+export function adminParts(ctx: Ctx, signers: Hex[], which: Instance = "settings"): TxPart[] {
+  const { scriptHash, rewardAddress, referenceScript, threshold } = adminOf(ctx, which);
   if (signers.length < threshold) {
     const detail = `${String(threshold)} admin signatures are needed`;
     throw new YieldLoanError("bad-terms", detail, { detail });
@@ -162,7 +172,7 @@ export async function buildProposePrice(
     [
       spendPrice(ctx, utxo, (tx) => proposeRedeemer(tx.output(PRICE_OUTPUT))),
       await priceOutput(ctx, utxo, datum),
-      ...adminParts(ctx, w.signers),
+      ...adminParts(ctx, w.signers, "price"),
       ...validityPart(range),
     ],
     { positionId: "", range },
@@ -192,7 +202,7 @@ export async function buildApplyPrice(
     [
       spendPrice(ctx, utxo, (tx) => applyRedeemer(tx.output(PRICE_OUTPUT))),
       await priceOutput(ctx, utxo, encodeSettingsDatum(encodePriceRecord(next))),
-      ...adminParts(ctx, w.signers),
+      ...adminParts(ctx, w.signers, "price"),
       ...validityPart(range),
     ],
     { positionId: "", range },

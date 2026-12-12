@@ -123,7 +123,7 @@ sequenceDiagram
 | Who may do what (lender, borrower, anyone) | ✓ by token presence; one position per transaction | |
 | Offer terms inside Settings (amount, ratio, term) | ✓ at Create | presets 250/300/400% and 30/90/180 days |
 | Collateral amount at Take, from the price record | ✓ exact formula, price fresh (≤ 15 min devnet, 1 h testnets) and inside bounds | the quote shown before signing |
-| Price value | only freshness and bounds | published by a backend job (median of public sources), signed by the admin |
+| Price value | only freshness and bounds | published by a backend job (median of public sources), signed by the price record's own admin key (not the protocol admin) |
 | Repay window, grace, notice of a running loan | ✓ copied into the loan at Take, so Settings cannot move them | countdowns, "repayment opens on" |
 | Stake pool, vote, withdrawals, deregistration | ✓ stake script: pool and deregistration = lender, vote = borrower, withdrawal = lender (or anyone with `rewards_to`), 10% to the treasury | default vote: abstain |
 | Payouts to `rewards_to` / `proceeds_to` | ✓ tagged with the position id, so one output never pays two positions | warning that they survive a transfer |
@@ -142,7 +142,7 @@ sequenceDiagram
 | ContractsLibrary `withdraw_zero` (zero-withdrawal credential) | The admin credential used by Settings and the price record | One script authorises propose/apply without holding funds. |
 | ContractsLibrary `authorization` | **Rejected** for v1 | Stage 1 let a lender be a key or a script. In v1 every right follows a token, so there is nothing to authorise by credential. |
 | ContractsLibrary `vesting/linear` | **Rejected** | A loan is repaid all at once inside a window; nothing vests. |
-| ContractsLibrary `dao/*` | **Rejected** | Protocol changes go through the M-of-N admin and the Settings delay; a token-vote DAO is out of scope. |
+| ContractsLibrary `dao/*` | **Rejected** | Protocol changes go through the M-of-N admin and the Settings apply delay (one day on preview and preprod; none on the devnet, so tests run in minutes); a token-vote DAO is out of scope. |
 | ContractsLibrary `event_triggered/*` (CIP-113) | **Rejected** | Position tokens must be plain NFTs any wallet or marketplace can hold and move. |
 | ContractsLibrary `upgradeability/*` | **Rejected** | Positions hold users' funds; an upgrade path would be a trust assumption. v1 redeploys instead. |
 | ContractsLibrary `smart_wallet` withdrawal scripts | **Rejected** | Spending limits for a wallet; our admin only needs signatures. |
@@ -174,7 +174,9 @@ Offers sit at the loan script's address. An active or ended loan sits at the sam
 
 ## Honest limitations
 
-- **The price is published by the protocol.** An M-of-N admin (1-of-1 on the devnet) signs it. The chain only checks that it is fresh and inside the Settings bounds (0.01 to 100 USD per ADA). It is read once, when an offer is taken, and never again: no liquidation can be triggered by it.
+- **The price is published by the protocol.** The price record has its own admin key (1-of-1), separate from the M-of-N admin that governs Settings, and the backend's price job holds only that key. On preview and preprod a new price applies five minutes after it is proposed (at once on the devnet). The chain only checks that it is fresh and inside the Settings bounds (0.01 to 100 USD per ADA). It is read once, when an offer is taken, and never again: no liquidation can be triggered by it.
+- **What the admin can change under a running loan.** Only the treasury share of future reward withdrawals, capped at 20% on chain; a Settings change applies one day after it is proposed on preview and preprod (at once on the devnet). Settings can never be closed. Every other value a loan uses is copied into it when it is taken.
+- **Small reward withdrawals.** The treasury output needs about 1 ADA, so withdrawing a small balance pays the treasury more than its 10%; withdraw at 10 ADA or more (spec 13.3). A lender who delegates to their own 100%-margin pool collects the yield as operator and the treasury gets nothing (spec 13.2).
 - **No liquidation means real risk for lenders.** If ADA falls further than the collateral ratio covers, a borrower can walk away and the lender keeps ADA worth less than the loan. The risk labels come from a back-test of every start day since April 2018 ([`docs/v1/backtest/`](docs/v1/backtest/)); they describe the past, not a promise.
 - **Rewards are slow at first.** The collateral earns from about the 4th epoch after it lands: about 20 days on mainnet, so a 30-day loan earns for only about its last 10 days. Longer terms and Keep lending suit lenders better.
 - **After a default the old vote stays** until the lender side closes the position: nobody holds a current borrower token (spec 12.8).

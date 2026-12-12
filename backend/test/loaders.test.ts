@@ -29,16 +29,29 @@ describe("loadDeployment", () => {
     expect(() => loadDeployment(path)).toThrow(/invalid deployment/);
   });
 
-  it("rejects a non-positive maxValidityMs and a treasury share above 100%", () => {
+  it("rejects a non-positive maxValidityMs, a treasury share above 20% or a notice under a minute", () => {
     const dir = mkdtempSync(join(tmpdir(), "yl-"));
     const path = join(dir, "devnet.json");
     for (const params of [
       { ...deployment.params, maxValidityMs: 0 },
       { ...deployment.params, treasuryShareBps: 10_001 },
+      { ...deployment.params, treasuryShareBps: 2_001 },
+      { ...deployment.params, noticeMs: 59_999 },
     ]) {
       writeFileSync(path, JSON.stringify({ ...deployment, params }));
       expect(() => loadDeployment(path)).toThrow(/invalid deployment/);
     }
+  });
+
+  it("reads the price record's own admin when present (review 2); older files have none", () => {
+    const dir = mkdtempSync(join(tmpdir(), "yl-"));
+    const path = join(dir, "devnet.json");
+    const priceAdmin = { ...deployment.admin, members: ["cd".repeat(28)] };
+    writeFileSync(path, JSON.stringify({ ...deployment, priceAdmin }));
+    expect(loadDeployment(path)?.priceAdmin).toEqual(priceAdmin);
+    writeFileSync(path, JSON.stringify({ ...deployment, priceAdmin: { members: [] } }));
+    expect(() => loadDeployment(path)).toThrow(/invalid deployment/);
+    expect(loadDeployment(join(fixtures, "deployment.devnet.json"))?.priceAdmin).toBeUndefined();
   });
 
   it("accepts preview, the third network", () => {

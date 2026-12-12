@@ -127,12 +127,12 @@ Set these keys in the root `.env`:
 | `BLOCKFROST_PROJECT_ID`               | your key, sent as a header by the backend and deploy (the browser reads through `/api/chain`)   |
 | `VITE_BACKEND_URL`, `FRONTEND_ORIGIN` | where the backend and the frontend are served                                                   |
 | `VITE_DEMO_WALLETS`                   | delete it (a preprod build never includes demo wallets)                                         |
-| `PRICE_UPDATER`                       | `on` to run the price job (its signer is `PRICE_SIGNER_MNEMONIC`, else the deployer)           |
+| `PRICE_UPDATER`                       | `on` to run the price job (its signer is `PRICE_SIGNER_MNEMONIC` only; `keygen` writes it)     |
 
 Then:
 
 ```bash
-just -f off-chain/Justfile keygen          # once; fund the printed deployer with preprod tADA
+just -f off-chain/Justfile keygen          # once (deployer and price signer keys); fund the deployer with preprod tADA
 just -f off-chain/Justfile deploy preprod  # writes deployments/preprod.json (commit it)
 (cd demo && npx tsx src/deployments.ts --write)   # the README deployments table
 just frontend                              # use a CIP-30 wallet (Eternl, Lace) on preprod

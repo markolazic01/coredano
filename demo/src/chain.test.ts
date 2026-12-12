@@ -57,6 +57,13 @@ void describe("devnet plumbing", () => {
     assert.deepEqual(signerWords({ PRICE_SIGNER_MNEMONIC: words12 }).length, 12);
     assert.throws(() => signerWords({ PRICE_SIGNER_MNEMONIC: "too short" }), /no admin signer/);
   });
+
+  void it("DM-CHN-03 fails: the deployer key never signs prices (review 2: the price record has its own admin)", () => {
+    assert.throws(
+      () => signerWords({ DEPLOYER_MNEMONIC: words12 }, "/nonexistent/off-chain/.env"),
+      /no admin signer/,
+    );
+  });
 });
 
 void describe("collateral for the price signer", () => {

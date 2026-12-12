@@ -129,8 +129,12 @@ export async function confirmed(
 }
 
 /** Sign with the deployer, submit and wait until the indexer sees the transaction. */
-export async function submit(deployer: Deployer, built: BuiltTx): Promise<string> {
-  await built.sign({ signers: deployer.wallet });
+export async function submit(
+  deployer: Deployer,
+  built: BuiltTx,
+  cosigners: MeshWallet[] = [],
+): Promise<string> {
+  await built.sign({ signers: [deployer.wallet, ...cosigners] });
   await built.submit();
   await confirmed(deployer.provider, built.txHash);
   return built.txHash;
@@ -186,6 +190,18 @@ export const INSTANCE_LOVELACE = 5_000_000n;
 
 const plutus = (cbor: Hex): PlutusScript => ({ code: cbor, version: "V3" });
 
+/**
+ * The apply delay of each ContractsLibrary instance, per network (external review 2, item 2): a
+ * Settings change proposed on a testnet applies a day later, so lenders see it coming; a price
+ * five minutes later (the record may be an hour old, so the updater still keeps it fresh). The
+ * devnet applies at once, so end-to-end tests run in minutes.
+ */
+export const APPLY_DELAY_MS: Record<Network, { settings: number; price: number }> = {
+  devnet: { settings: 0, price: 0 },
+  preview: { settings: 86_400_000, price: 300_000 },
+  preprod: { settings: 86_400_000, price: 300_000 },
+};
+
 interface Admin {
   hash: Hex;
   cbor: Hex;
@@ -193,10 +209,12 @@ interface Admin {
   members: Hex[];
   threshold: number;
   referenceScript: UtxoRef;
+  /** The member wallets that sign its approvals during the deploy. */
+  signers: { wallet: MeshWallet; keyHash: Hex }[];
 }
 
-/** The admin's approval: its withdraw-zero (by reference) and the deployer's signature. */
-function adminApproval(deployer: Deployer, admin: Admin): TxPart[] {
+/** The admin's approval: its withdraw-zero (by reference) and its signers' signatures. */
+function adminApproval(admin: Admin): TxPart[] {
   return [
     withdrawal.plutus({
       script: { reference: admin.referenceScript, scriptHash: admin.hash, version: "V3" },
@@ -205,7 +223,7 @@ function adminApproval(deployer: Deployer, admin: Admin): TxPart[] {
       rewardAddress: admin.rewardAddress,
       label: "admin",
     }),
-    guard.pubKey({ keyHash: deployer.keyHash, label: "admin member" }),
+    ...admin.signers.map(({ keyHash }) => guard.pubKey({ keyHash, label: "admin member" })),
   ];
 }
 
@@ -284,6 +302,7 @@ async function deployAdmin(
   blueprint: Blueprint,
   members: Hex[],
   threshold: number,
+  signers: Admin["signers"],
 ): Promise<Admin> {
   const { cbor, hash } = applyParams(
     compiledCode(blueprint, TITLES.admin),
@@ -318,6 +337,7 @@ async function deployAdmin(
     members,
     threshold,
     referenceScript: refOf(built, "reference"),
+    signers,
   };
 }
 
@@ -359,11 +379,15 @@ async function launchInstance(
         label: "instance",
       }),
       output({ address: holder, value: {}, scriptRef: plutus(cbor), label: "reference" }),
-      ...adminApproval(deployer, admin),
+      ...adminApproval(admin),
     ],
     { payer: deployer.wallet },
   );
-  await submit(deployer, built);
+  await submit(
+    deployer,
+    built,
+    admin.signers.filter(({ keyHash }) => keyHash !== deployer.keyHash).map((s) => s.wallet),
+  );
   return {
     scriptHash: hash,
     address,
@@ -389,6 +413,13 @@ export interface DeployOptions {
   env?: Env;
   /** Admin members (key hashes) and threshold; default: the deployer key, 1-of-1. */
   admin?: { members: Hex[]; threshold: number };
+  /**
+   * The price record's own admin key (1-of-1), which signs its launch here and every propose and
+   * apply later; default: PRICE_SIGNER_MNEMONIC. It must not be a protocol admin member.
+   */
+  priceSigner?: MeshWallet;
+  /** Apply delays; default: `APPLY_DELAY_MS[network]`. */
+  applyDelayMs?: { settings: number; price: number };
   params?: Partial<DeploymentParams>;
   /** The first price record; required (the CLI fetches it or reads PRICE_FIXED_USD). */
   price: PriceRecord;
@@ -438,15 +469,40 @@ export async function deploy(network: Network, options: DeployOptions): Promise<
   const draftProblem = settingsProblem(draft);
   if (draftProblem !== null) throw new Error(`Settings: ${draftProblem}`);
 
-  const admin = await deployAdmin(deployer, blueprint, members, threshold);
-  const applyDelayMs = 0;
+  const priceWallet =
+    options.priceSigner ??
+    (env.priceSignerMnemonic.length > 0
+      ? await walletFrom(env.priceSignerMnemonic, deployer.provider)
+      : null);
+  if (priceWallet === null) {
+    throw new Error(
+      "set PRICE_SIGNER_MNEMONIC (just -f off-chain/Justfile keygen): the price record has its own admin key",
+    );
+  }
+  const priceKey = deserializeAddress(await priceWallet.getChangeAddress()).pubKeyHash;
+  if (members.includes(priceKey)) {
+    throw new Error("the price signer must not be a protocol admin member (PRICE_SIGNER_MNEMONIC)");
+  }
+  const delays = options.applyDelayMs ?? APPLY_DELAY_MS[network];
+
+  const deployerSigner = [{ wallet: deployer.wallet, keyHash: deployer.keyHash }];
+  const admin = await deployAdmin(
+    deployer,
+    blueprint,
+    members,
+    threshold,
+    members.includes(deployer.keyHash) ? deployerSigner : [],
+  );
+  const priceAdmin = await deployAdmin(deployer, blueprint, [priceKey], 1, [
+    { wallet: priceWallet, keyHash: priceKey },
+  ]);
   const price = await launchInstance(
     deployer,
     blueprint,
-    admin,
+    priceAdmin,
     TITLES.price,
     PRICE_TOKEN_NAME,
-    applyDelayMs,
+    delays.price,
     encodePriceRecord(options.price),
   );
   const settingsValue = {
@@ -459,7 +515,7 @@ export async function deploy(network: Network, options: DeployOptions): Promise<
     admin,
     TITLES.settings,
     SETTINGS_TOKEN_NAME,
-    applyDelayMs,
+    delays.settings,
     encodeProtocolSettings(settingsValue, network),
   );
   const settingsNft = { policyId: settings.policyId, assetName: SETTINGS_TOKEN_NAME };
@@ -484,14 +540,14 @@ export async function deploy(network: Network, options: DeployOptions): Promise<
       policyId: settings.policyId,
       tokenName: settings.tokenName,
       referenceScript: settings.referenceScript,
-      applyDelayMs,
+      applyDelayMs: delays.settings,
     },
     price: {
       scriptHash: price.scriptHash,
       address: price.address,
       policyId: price.policyId,
       tokenName: price.tokenName,
-      applyDelayMs,
+      applyDelayMs: delays.price,
       referenceScript: price.referenceScript,
     },
     admin: {
@@ -500,6 +556,13 @@ export async function deploy(network: Network, options: DeployOptions): Promise<
       members,
       threshold,
       referenceScript: admin.referenceScript,
+    },
+    priceAdmin: {
+      scriptHash: priceAdmin.hash,
+      rewardAddress: priceAdmin.rewardAddress,
+      members: priceAdmin.members,
+      threshold: priceAdmin.threshold,
+      referenceScript: priceAdmin.referenceScript,
     },
     principal,
     treasury,

@@ -1,8 +1,8 @@
 //// YieldLoan v1 price record: a second ContractsLibrary Settings instance
 //// whose `current` value is a `PriceRecord` (1 ADA = `num / den` smallest
 //// units of the principal, observed at `as_of`). See `spec/v1.md` 4.3; the
-//// rules are in `lib/price/record.ak`, the Take check in
-//// `lib/price/check.ak`.
+//// rules are in `lib/price/record.ak`. Take reads the price through the
+//// loan validator (`lib/yieldloan/settings.ak`, `read_price`).
 
 use cardano/address.{Credential}
 use cardano/assets.{AssetName, PolicyId}

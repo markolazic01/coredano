@@ -72,7 +72,8 @@ export function loadEnv(
     blockfrostProjectId,
     yaciAdminUrl: get("YACI_ADMIN_URL"),
     deployerMnemonic,
-    priceSignerMnemonic: signer.length > 0 ? signer : deployerMnemonic,
+    // Never the deployer's key (external review 2): the price key can only publish prices.
+    priceSignerMnemonic: signer,
     priceFixedUsd: get("PRICE_FIXED_USD") !== "" && fixed > 0 ? fixed : null,
     priceSources: sources
       .split(",")
