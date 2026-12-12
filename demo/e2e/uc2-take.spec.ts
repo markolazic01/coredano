@@ -27,7 +27,7 @@ test("UC2 SM-T05 SM-T07 SM-S03: the borrower sees the summary, picks a DRep and 
   const id = await chain.offer({ amountUsdc: 40, ratioBps: 30_000, termMs: 30 * MINUTE });
   const sheet = await openBorrow(borrower, id);
   for (const line of COPY.summary) await expect(sheet.getByText(line)).toBeVisible();
-  await expect(sheet.getByText(COPY.publishedPrice)).toBeVisible();
+  await expect(sheet.getByText(COPY.publishedPrice).first()).toBeVisible();
   await pickDrep(sheet, "No confidence");
   const price = await rest.price();
   if (price === null) throw new Error("no price");
@@ -63,7 +63,7 @@ test("@full UC2 SM-T02 fails: an expired offer leaves the book and cannot be tak
   await nav(borrower, "Borrow");
   await expect(card(borrower, id)).toHaveCount(0);
   await gotoPosition(borrower, id);
-  await expect(borrower.getByText(ERRORS.expired)).toBeVisible();
+  await expect(borrower.getByText(ERRORS.expired).first()).toBeVisible();
   // Only Close and SetPayouts remain, for the lender side.
   const v = await rest.position(id);
   expect(v?.actions.anyone).not.toContain("take");

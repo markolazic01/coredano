@@ -21,7 +21,12 @@ export default defineConfig({
   // collateral check elsewhere never sees the price change under it.
   projects: [
     { name: "flows", grepInvert: process.env.E2E_FULL ? /@price/ : /@price|@full/ },
-    { name: "price", grep: /@price/, grepInvert: process.env.E2E_FULL ? undefined : /@full/, dependencies: ["flows"] },
+    {
+      name: "price",
+      grep: /@price/,
+      ...(process.env.E2E_FULL ? {} : { grepInvert: /@full/ }),
+      dependencies: ["flows"],
+    },
   ],
   use: {
     baseURL: process.env.DEMO_URL ?? config.frontendUrl,

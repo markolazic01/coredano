@@ -66,7 +66,10 @@ test("@full UC8 SM-X01 fails: an active loan cannot be closed", async ({ lender 
   expect((await rest.position(loan.id))?.actions.lender).not.toContain("close");
 });
 
-test("@full UC8 SM-X02 fails: only the lender token holder can close", async ({ borrower, buyer }) => {
+test("@full UC8 SM-X02 fails: only the lender token holder can close", async ({
+  borrower,
+  buyer,
+}) => {
   const chain = await chainFor("uc8");
   const id = await chain.offer({ amountUsdc: 93, termMs: 30 * MINUTE });
   for (const page of [borrower, buyer]) {

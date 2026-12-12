@@ -17,14 +17,14 @@ test("UC9 EC-11: the lender side is sold; the buyer changes payouts and claims, 
   const loan = await chain.loan({ amountUsdc: 100, termMs: 2 * MINUTE, rewardsTo: "lender" });
   // spec 5 (Transfer): the custom-payout warning is on every card.
   await nav(lender, "Portfolio");
-  await expect(card(lender, loan.id).getByText(COPY.customPayouts)).toBeVisible({
+  await expect(card(lender, loan.id).getByText(COPY.customPayouts).first()).toBeVisible({
     timeout: 60_000,
   });
 
   await act(lender, loan.id, "Lender side", ACTIONS.transfer, {
     fill: async (sheet) => {
-      await expect(sheet.getByText(COPY.customPayouts)).toBeVisible();
-      await expect(sheet.getByText(COPY.permanent)).toBeVisible();
+      await expect(sheet.getByText(COPY.customPayouts).first()).toBeVisible();
+      await expect(sheet.getByText(COPY.permanent).first()).toBeVisible();
       await sheet.getByRole("textbox", { name: "To address" }).fill(chain.address("buyer"));
     },
   });
@@ -69,7 +69,7 @@ test("UC9: the borrower side is sold; the buyer repays, the seller cannot", asyn
   const unit = loan.units.borrower ?? "";
   await act(borrower, loan.id, "Borrower side", ACTIONS.transfer, {
     fill: async (sheet) => {
-      await expect(sheet.getByText(COPY.permanent)).toBeVisible();
+      await expect(sheet.getByText(COPY.permanent).first()).toBeVisible();
       await sheet.getByRole("textbox", { name: "To address" }).fill(chain.address("buyer"));
     },
   });

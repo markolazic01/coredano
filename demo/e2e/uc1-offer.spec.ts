@@ -155,6 +155,6 @@ test("@full UC1 SM-C03 fails: an amount under the minimum principal is outside t
     await post.click();
     await confirmSheetFails(lender, ACTIONS.post, ERRORS.badTerms);
   } else {
-    await expect(form.getByText(ERRORS.badTerms)).toBeVisible();
+    await expect(form.getByText(ERRORS.badTerms).first()).toBeVisible();
   }
 });

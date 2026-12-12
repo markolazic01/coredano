@@ -354,13 +354,18 @@ export function statusOf(
       const dueIfNow = v.clock
         ? noticeDue(opened, v.terms.termMs, v.clock.noticeMs, c.now)
         : next;
+      // Spec 4.1 (Renewable): "Renews on [next period end]; give notice by [period end - notice]".
+      // Once this period's notice date has passed, the date shown is the one for the period
+      // end that notice can still reach.
+      const reachableBy =
+        noticeBy > c.now ? noticeBy : dueIfNow - (next - noticeBy);
       return {
         pill: "Renewing",
         tone: "ok",
-        headline: `Renews on ${when(next)}.`,
+        headline: `Renews on ${when(next)}; give notice by ${when(reachableBy)}.`,
         detail:
           noticeBy > c.now
-            ? `Give notice by ${when(noticeBy)} to end it then. No repayment until someone gives notice.`
+            ? `Notice by then ends it on ${when(next)}. No repayment until someone gives notice.`
             : `Notice given now makes it due on ${when(dueIfNow)}. No repayment until someone gives notice.`,
         next: { label: "Renews", at: next },
         urgent: false,
