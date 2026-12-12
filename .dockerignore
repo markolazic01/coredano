@@ -1,0 +1,15 @@
+# Keep keys, local state and build output out of the image context.
+.git
+.env
+.env.*
+!.env.example
+**/.env
+**/node_modules
+**/dist
+**/.cache
+**/coverage
+on-chain/build
+devnet
+demo
+.claude
+*.env

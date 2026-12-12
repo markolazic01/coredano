@@ -1,0 +1,39 @@
+diff --git a/frontend/src/lib/wallet/cip30.ts b/frontend/src/lib/wallet/cip30.ts
+index 6b677c0..34bae42 100644
+--- a/frontend/src/lib/wallet/cip30.ts
++++ b/frontend/src/lib/wallet/cip30.ts
+@@ -119,7 +119,10 @@ async function connectCip30(
+       pickCollateral(await wallet.getUtxos()),
+     signTx: async (tx) => {
+       try {
+-        return await wallet.signTx(tx, false, true);
++        // Partial sign: most transactions carry certificates of a position's stake script, which
++        // the script witnesses, not the wallet. Without it Lace refuses to sign at all ("the
++        // wallet does not have the secret key associated with some of the inputs or certificates").
++        return await wallet.signTx(tx, true, true);
+       } catch (e) {
+         throw signError(e);
+       }
+diff --git a/frontend/src/lib/wallet/wallet.test.ts b/frontend/src/lib/wallet/wallet.test.ts
+index 547b7f9..d0093f6 100644
+--- a/frontend/src/lib/wallet/wallet.test.ts
++++ b/frontend/src/lib/wallet/wallet.test.ts
+@@ -117,6 +117,18 @@ describe("CIP-30 adapters", () => {
+     await expect(a?.connect()).rejects.toMatchObject({ code: "refused" });
+   });
+ 
++  it("asks for a partial signature and the whole transaction back", async () => {
++    // A Create registers the position's stake script: a certificate no wallet key signs.
++    const signTx = vi.fn((tx: string) => Promise.resolve(`${tx}signed`));
++    const [a] = await cip30Adapters(
++      "preview",
++      cip30Module(browserWallet({ signTx })),
++    );
++    const w = await a?.connect();
++    await expect(w?.signTx("84")).resolves.toBe("84signed");
++    expect(signTx).toHaveBeenCalledWith("84", true, true);
++  });
++
+   it("maps a CIP-30 decline (code 2) to sign-declined", async () => {
+     const [a] = await cip30Adapters(
+       "preprod",

@@ -34,3 +34,6 @@ devnet/yaci-cli.history
 .claude/worktrees/
 .claude/settings.local.json
 .git-hook-stamps/
+
+# Keys for a locally run container (hosting/README.md)
+hosting.env

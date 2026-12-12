@@ -1,0 +1,22 @@
+# A free host puts the service to sleep after 15 minutes without a request, which also stops the
+# price updater. This asks for the health route every 10 minutes while HOSTED_URL is set
+# (repository Settings, Secrets and variables, Actions, Variables). Unset it to switch this off.
+name: keep-awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: ${{ vars.HOSTED_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ask the hosted app for its health
+        env:
+          HOSTED_URL: ${{ vars.HOSTED_URL }}
+        run: curl --silent --show-error --max-time 120 --retry 2 "${HOSTED_URL%/}/api/health"

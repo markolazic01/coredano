@@ -1,0 +1,43 @@
+# Render Blueprint: YieldLoan on Preview as one free web service, rebuilt on every push to master.
+# In Render: New, Blueprint, pick this repository. It asks once for the values marked
+# `sync: false`; nothing secret is stored in this file. See hosting/README.md.
+services:
+  - type: web
+    name: yieldloan
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: master
+    autoDeployTrigger: commit
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: CARDANO_NETWORK
+        value: preview
+      # The chain provider: a Blockfrost-compatible URL and its key (or a blockfrost.io project id
+      # alone, leaving INDEXER_URL empty).
+      - key: INDEXER_URL
+        sync: false
+      - key: BLOCKFROST_PROJECT_ID
+        sync: false
+      # The price record's own key and the test-funds wallet. Never the deployer's mnemonic.
+      - key: PRICE_SIGNER_MNEMONIC
+        sync: false
+      - key: FAUCET_MNEMONIC
+        sync: false
+      # The stake pool new offers delegate to (pool1... or hex). Optional.
+      - key: DEFAULT_POOL
+        sync: false
+      - key: PRICE_UPDATER
+        value: "on"
+      # A fresh price every 30 minutes: inside the 1 hour limit, a fraction of the fees.
+      - key: PRICE_REFRESH_MS
+        value: "1800000"
+      # Poll the provider every 5 s instead of every second.
+      - key: POLL_INTERVAL_MS
+        value: "5000"
+      # Behind the host's proxy every visitor has the same peer address, so the per-IP faucet
+      # limit would be shared by all of them. The per-address limit still applies.
+      - key: FAUCET_CLAIMS_PER_IP
+        value: "1000"
