@@ -1,10 +1,17 @@
 //// SetPayouts: the lender side changes where rewards and proceeds go
-//// (spec 4.1, UC3; checklist SM-P01 to SM-P03). Nothing else may change.
+//// (spec 4.1, UC3; checklist SM-P01 to SM-P04). Nothing else may change.
+////
+//// SM-P04 (security review SEC-01): on an Active position with a due date,
+//// SetPayouts must end before the repay window opens. Otherwise the lender
+//// side could spend the position again and again during
+//// `[due - repay_window_ms, due + grace_ms)`, so every Repay the borrower
+//// builds finds its input already spent, and then claim the collateral.
 
 use cardano/transaction.{InlineDatum, Transaction}
 use yieldloan/create
 use yieldloan/guard.{require}
 use yieldloan/position.{Position}
+use yieldloan/time
 use yieldloan/types.{Active, Ended, LoanTerms, Offer, PositionDatum}
 
 /// Offer / Active / Ended -> the same, with new `rewards_to` and
@@ -44,6 +51,26 @@ pub fn validate(datum: PositionDatum, p: Position, tx: Transaction) -> Bool {
     require(output.reference_script == None, @"payouts: no reference script"),
     // SM-P03
     create.valid_payouts(terms, p.policy),
+    // SM-P04 (SEC-01)
+    before_repay_window(datum, tx),
+  }
+}
+
+/// An Active position with a due date may change its payouts only in a
+/// transaction whose validity ends at or before `due - repay_window_ms`.
+/// Offer, Ended and a Renewable Active with no notice yet (Repay is not
+/// possible there) are not limited.
+fn before_repay_window(datum: PositionDatum, tx: Transaction) -> Bool {
+  when datum is {
+    Active { due: Some(due), clock, .. } ->
+      require(
+        time.finite_upper(
+          tx.validity_range,
+          @"payouts: a finite upper bound on a dated loan",
+        ) <= due - clock.repay_window_ms,
+        @"payouts: before the repay window opens",
+      )
+    _ -> True
   }
 }
 

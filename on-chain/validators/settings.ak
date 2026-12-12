@@ -165,11 +165,11 @@ fn admits(s: ProtocolSettings) -> Bool {
   is_protocol_settings(data)
 }
 
-test devnet_settings_are_admissible() {
+test sm_st01_devnet_settings_are_admissible() {
   admits(sample())
 }
 
-test preprod_settings_are_admissible() {
+test sm_st01_preprod_settings_are_admissible() {
   admits(
     ProtocolSettings {
       ..sample(),
@@ -181,19 +181,19 @@ test preprod_settings_are_admissible() {
   )
 }
 
-test zero_grace_is_admissible() {
+test sm_st01_zero_grace_is_admissible() {
   admits(ProtocolSettings { ..sample(), grace_ms: 0 })
 }
 
-test a_window_as_long_as_the_shortest_term_is_rejected() {
+test sm_st01_a_window_as_long_as_the_shortest_term_is_rejected() {
   !admits(ProtocolSettings { ..sample(), repay_window_ms: 120_000 })
 }
 
-test an_empty_repay_window_is_rejected() {
+test sm_st01_an_empty_repay_window_is_rejected() {
   !admits(ProtocolSettings { ..sample(), repay_window_ms: 0 })
 }
 
-test a_repay_window_under_a_minute_is_rejected() {
+test sm_st01_a_repay_window_under_a_minute_is_rejected() {
   and {
     !admits(ProtocolSettings { ..sample(), repay_window_ms: 1 }),
     !admits(ProtocolSettings { ..sample(), repay_window_ms: 59_999 }),
@@ -201,7 +201,7 @@ test a_repay_window_under_a_minute_is_rejected() {
   }
 }
 
-test a_fee_rate_above_one_hundred_percent_is_rejected() {
+test sm_st01_a_fee_rate_above_one_hundred_percent_is_rejected() {
   and {
     admits(ProtocolSettings { ..sample(), fee_fixed_ppm: 1_000_000 }),
     !admits(ProtocolSettings { ..sample(), fee_fixed_ppm: 1_000_001 }),
@@ -210,14 +210,14 @@ test a_fee_rate_above_one_hundred_percent_is_rejected() {
   }
 }
 
-test an_accept_range_wider_than_three_hours_is_rejected() {
+test sm_st01_an_accept_range_wider_than_three_hours_is_rejected() {
   and {
     admits(ProtocolSettings { ..sample(), max_validity_ms: 10_800_000 }),
     !admits(ProtocolSettings { ..sample(), max_validity_ms: 10_800_001 }),
   }
 }
 
-test an_unpayable_treasury_is_rejected() {
+test sm_st01_an_unpayable_treasury_is_rejected() {
   !admits(
     ProtocolSettings {
       ..sample(),
@@ -229,7 +229,7 @@ test an_unpayable_treasury_is_rejected() {
   )
 }
 
-test a_malformed_principal_asset_is_rejected() {
+test sm_st01_a_malformed_principal_asset_is_rejected() {
   and {
     !admits(
       ProtocolSettings {
@@ -249,37 +249,37 @@ test a_malformed_principal_asset_is_rejected() {
   }
 }
 
-test a_negative_grace_is_rejected() {
+test sm_st01_a_negative_grace_is_rejected() {
   !admits(ProtocolSettings { ..sample(), grace_ms: -1 })
 }
 
-test a_minimum_term_above_the_maximum_is_rejected() {
+test sm_st01_a_minimum_term_above_the_maximum_is_rejected() {
   !admits(ProtocolSettings { ..sample(), max_duration_ms: 119_999 })
 }
 
-test a_zero_min_principal_is_rejected() {
+test sm_st01_a_zero_min_principal_is_rejected() {
   !admits(ProtocolSettings { ..sample(), min_principal: 0 })
 }
 
-test a_negative_fee_is_rejected() {
+test sm_st01_a_negative_fee_is_rejected() {
   and {
     !admits(ProtocolSettings { ..sample(), fee_fixed_ppm: -1 }),
     !admits(ProtocolSettings { ..sample(), fee_per_year_ppm: -1 }),
   }
 }
 
-test a_zero_max_validity_is_rejected() {
+test sm_st01_a_zero_max_validity_is_rejected() {
   !admits(ProtocolSettings { ..sample(), max_validity_ms: 0 })
 }
 
-test a_value_of_another_shape_is_rejected() fail {
+test sm_st01_a_value_of_another_shape_is_rejected() fail {
   let data: Data = (1, 2)
   is_protocol_settings(data)
 }
 
 /// Admitted Settings give every term an ordered loan window:
 /// opened_at < repay_from < default_from (spec/yieldloan.md, Time).
-test prop_admitted_settings_order_every_loan(
+test sm_st01_prop_admitted_settings_order_every_loan(
   (window, grace, extra) via fuzz.tuple3(
     fuzz.int_between(-1000, 1_000_000),
     fuzz.int_between(-1000, 1_000_000),

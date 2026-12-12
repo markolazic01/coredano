@@ -34,6 +34,7 @@ stateDiagram-v2
   running --> before: GiveNotice sets due = first period end >= upper + notice
   [*] --> running: Take, Renewable
   [*] --> before: Take, PayBack / KeepLending (due = opened_at + term)
+  before --> before: SetPayouts (lender)
   before --> window: time
   window --> grace: time
   grace --> claimable: time
@@ -58,7 +59,7 @@ stateDiagram-v2
 | Repay | | ✓ (burned) | |
 | ClaimDefault | ✓ | | only if `proceeds_to = Some(a)` |
 | GiveNotice | ✓ | ✓ | |
-| SetPayouts | ✓ | | |
+| SetPayouts | ✓ (a dated Active: before its repay window) | | |
 | Close | ✓ (burned) | | |
 | Withdraw rewards | ✓ (`rewards_to = None`) | | only if `rewards_to = Some(a)` |
 | Change pool | ✓ | | |
@@ -75,13 +76,14 @@ Settings `paused` blocks only Create and Take.
 |---|---|---|
 | `oc/create` `oc/take` `oc/repay` `oc/claim` `oc/notice` `oc/payouts` `oc/close` `oc/mint` `oc/general` `oc/props` | `on-chain/lib/yieldloan/tests/<name>.ak` | 1a |
 | `oc/stake-register` `oc/stake-delegate` `oc/stake-withdraw` `oc/stake-deregister` | `on-chain/lib/stake/tests/<name minus "stake-">.ak` | 1b |
+| `oc/security` | `on-chain/lib/yieldloan/tests/security.ak` (security review regressions) | verify |
 | `oc/price` `oc/admin` | `on-chain/lib/price/tests/<name>.ak` | 1b |
 | `oc/settings` | `on-chain/validators/settings.ak` (inline tests) | 1b |
 | `sdk/model` | `off-chain/src/yieldloan/lifecycle.model.test.ts`: an executable model of 4.1 / 4.2 with a clock; every builder's guard is checked against it (pass and refuse) | 1c |
 | `sdk/stake` | `off-chain/src/yieldloan/stake.model.test.ts` | 1c |
 | `sdk/codec` | `off-chain/src/yieldloan/codec.test.ts` (round trips + byte vectors shared with `oc/general`) | 1c |
 | `dn/neg` | `off-chain/test/v1/negative.integration.test.ts`: adversarial transactions on the devnet, expected to be refused by the node (as the vote trial did) | 1c |
-| `dn/flows` | `off-chain/test/v1/lifecycle.integration.test.ts`: every flow through the SDK on the devnet | 1c |
+| `dn/flows` | `off-chain/test/v1/flows.integration.test.ts`: every flow through the SDK on the devnet | 1c |
 | `e2e/ucN` | `demo/e2e/ucN-<name>.spec.ts` (Playwright on the running v1 demo, section 7) | 1f |
 | `e2e/edge` | `demo/e2e/edge.spec.ts` | 1f |
 
@@ -150,6 +152,7 @@ A row's "e2e" column names the devnet layer: `e2e/*` (through the app) or `dn/*`
 | SM-P01 | Lender token present | no lender token; borrower token only | oc/payouts | sdk/model | e2e/uc3 |
 | SM-P02 | From Offer, Active or Ended: same address, same value, datum equal except `terms.rewards_to` and `terms.proceeds_to` | any other field, constructor, cycle or collateral changed (NP-08); value or address changed | oc/payouts | sdk/model | e2e/uc3 |
 | SM-P03 | Each new `Some(a)` is payable and not the loan script | unpayable address; the loan script | oc/payouts | sdk/model | dn/neg |
+| SM-P04 | On an Active with `due = Some(d)`: finite upper bound `<= d - repay_window_ms` (security review SEC-01: no repayment griefing); Offer, Ended and a Renewable Active with `due = None` need no range | upper bound one ms into the window; in grace; no upper bound; unchanged datum inside the window | oc/payouts, oc/security | sdk/model | dn/neg |
 
 ### Close, SM-X
 

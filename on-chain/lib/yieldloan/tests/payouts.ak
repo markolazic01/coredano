@@ -12,11 +12,19 @@ use yieldloan/tests/fixtures.{
 } as f
 use yieldloan/types.{
   Active, Collateral, Ended, LoanTerms, Offer, PositionDatum, Proceeds,
-  SetPayouts,
+  Renewable, SetPayouts,
 }
 
 fn paid(t: LoanTerms) -> LoanTerms {
   LoanTerms { ..t, rewards_to: Some(payee()), proceeds_to: Some(payee()) }
+}
+
+/// A validity range that ends exactly when the repay window opens (SM-P04).
+fn before_window(tx: Transaction) -> Transaction {
+  Transaction {
+    ..tx,
+    validity_range: f.range(f.repay_from - 60_000, f.repay_from),
+  }
 }
 
 fn set_offer(after: PositionDatum) -> Bool {
@@ -70,11 +78,13 @@ test sm_p01_borrower_token_only_fails() fail {
     active_datum(t, 0),
     SetPayouts,
     Transaction {
-      ..payouts_tx(
-        loan_address(),
-        active_value(),
-        active_datum(t, 0),
-        active_datum(paid(t), 0),
+      ..before_window(
+        payouts_tx(
+          loan_address(),
+          active_value(),
+          active_datum(t, 0),
+          active_datum(paid(t), 0),
+        ),
       ),
       inputs: [
         position_input(
@@ -121,11 +131,13 @@ test sm_p02_active_passes() {
   spend(
     active_datum(t, 0),
     SetPayouts,
-    payouts_tx(
-      loan_address(),
-      active_value(),
-      active_datum(t, 0),
-      active_datum(paid(t), 0),
+    before_window(
+      payouts_tx(
+        loan_address(),
+        active_value(),
+        active_datum(t, 0),
+        active_datum(paid(t), 0),
+      ),
     ),
   )
 }
@@ -200,18 +212,20 @@ test sm_p02_np_08_collateral_changed_fails() fail {
   spend(
     active_datum(t, 0),
     SetPayouts,
-    payouts_tx(
-      loan_address(),
-      active_value(),
-      active_datum(t, 0),
-      Active {
-        terms: paid(t),
-        cycle: 0,
-        collateral_lovelace: 1,
-        opened_at: f.take_upper,
-        due: Some(f.due),
-        clock: f.clock(),
-      },
+    before_window(
+      payouts_tx(
+        loan_address(),
+        active_value(),
+        active_datum(t, 0),
+        Active {
+          terms: paid(t),
+          cycle: 0,
+          collateral_lovelace: 1,
+          opened_at: f.take_upper,
+          due: Some(f.due),
+          clock: f.clock(),
+        },
+      ),
     ),
   )
 }
@@ -221,18 +235,20 @@ test sm_p02_np_08_due_changed_fails() fail {
   spend(
     active_datum(t, 0),
     SetPayouts,
-    payouts_tx(
-      loan_address(),
-      active_value(),
-      active_datum(t, 0),
-      Active {
-        terms: paid(t),
-        cycle: 0,
-        collateral_lovelace: f.collateral,
-        opened_at: f.take_upper,
-        due: Some(f.due + 1),
-        clock: f.clock(),
-      },
+    before_window(
+      payouts_tx(
+        loan_address(),
+        active_value(),
+        active_datum(t, 0),
+        Active {
+          terms: paid(t),
+          cycle: 0,
+          collateral_lovelace: f.collateral,
+          opened_at: f.take_upper,
+          due: Some(f.due + 1),
+          clock: f.clock(),
+        },
+      ),
     ),
   )
 }
@@ -359,4 +375,78 @@ test sm_p01_ec_13_set_payouts_ignores_paused_settings_passes() {
 
 test sm_p01_lender_wallet_fixture_holds_the_lender_token() {
   assets.quantity_of(lender_wallet().output.value, policy, f.lender_name()) == 1
+}
+
+// ## SM-P04 (SEC-01): on a dated Active loan, only before the repay window
+
+fn set_active_in(
+  before: PositionDatum,
+  after: PositionDatum,
+  lower: Int,
+  upper: Int,
+) -> Bool {
+  spend(
+    before,
+    SetPayouts,
+    Transaction {
+      ..payouts_tx(loan_address(), active_value(), before, after),
+      validity_range: f.range(lower, upper),
+    },
+  )
+}
+
+test sm_p04_upper_at_window_open_passes() {
+  let t = terms()
+  set_active_in(
+    active_datum(t, 0),
+    active_datum(paid(t), 0),
+    f.repay_from - 1_000,
+    f.repay_from,
+  )
+}
+
+test sm_p04_upper_one_ms_into_the_window_fails() fail {
+  let t = terms()
+  set_active_in(
+    active_datum(t, 0),
+    active_datum(paid(t), 0),
+    f.repay_from - 1_000,
+    f.repay_from + 1,
+  )
+}
+
+test sm_p04_noticed_renewable_in_window_fails() fail {
+  let t = f.terms_with(Renewable)
+  let after = Active {
+    terms: paid(t),
+    cycle: 0,
+    collateral_lovelace: f.collateral,
+    opened_at: f.take_upper,
+    due: Some(f.due),
+    clock: f.clock(),
+  }
+  set_active_in(
+    f.noticed_datum(f.due),
+    after,
+    f.repay_from,
+    f.repay_from + 1_000,
+  )
+}
+
+test sm_p04_renewable_without_notice_needs_no_range_passes() {
+  let t = f.terms_with(Renewable)
+  spend(
+    active_datum(t, 0),
+    SetPayouts,
+    payouts_tx(
+      loan_address(),
+      active_value(),
+      active_datum(t, 0),
+      active_datum(paid(t), 0),
+    ),
+  )
+}
+
+test sm_p04_ended_needs_no_range_passes() {
+  sm_p02_ended_passes()
 }
