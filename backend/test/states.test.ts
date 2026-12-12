@@ -90,6 +90,30 @@ describe("store bookkeeping", () => {
     expect(store.loanStakes()).toEqual([]);
   });
 
+  it("serves the offers book from memory until the next write, then re-reads it", () => {
+    const store = new Store();
+    store.upsertLive(pos(), at(1));
+    const first = store.offers();
+    expect(store.offers()).toBe(first);
+    expect(store.viewData(first)).toBe(store.viewData(first));
+    const other = position(id("b2"), offerDatum(), ref("02"));
+    store.upsertLive(other, at(2));
+    expect(store.offers().map((r) => r.id)).toEqual([pid, id("b2")]);
+    store.addEvent(pid, "created", at(1), 0, {});
+    expect(store.viewData(store.offers()).events.get(pid)).toHaveLength(1);
+    store.closePosition(pid, at(3));
+    expect(store.offers().map((r) => r.id)).toEqual([id("b2")]);
+  });
+
+  it("keeps the parsed position while its stored JSON is unchanged, re-parses a new one", () => {
+    const store = new Store();
+    store.upsertLive(pos(), at(1));
+    const a = store.getPosition(pid)?.position;
+    expect(store.getPosition(pid)?.position).toBe(a);
+    store.upsertLive(position(pid, offerDatum({ rewardsTo: h("31", 28) }), ref("03")), at(4));
+    expect(store.getPosition(pid)?.position.datum.terms.rewardsTo).toBe(h("31", 28));
+  });
+
   it("joins a nested transaction to the outer one, and rolls both back on a throw", () => {
     const store = new Store();
     expect(() =>

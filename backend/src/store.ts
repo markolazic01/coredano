@@ -228,11 +228,11 @@ const num = (v: SQLInputValue | undefined) =>
   typeof v === "number" ? v : typeof v === "bigint" ? Number(v) : null;
 const big = (v: SQLInputValue | undefined) => BigInt(str(v) ?? "0");
 
-function toPositionRow(r: Row): PositionRow {
+function toPositionRow(r: Row, position: Position): PositionRow {
   return {
     id: str(r.id) ?? "",
     state: (str(r.state) ?? "offer") as PositionState,
-    position: fromJson(str(r.position_json) ?? "{}") as Position,
+    position,
     seq: num(r.seq) ?? 0,
     createdAt: num(r.created_at) ?? 0,
     updatedAt: num(r.updated_at) ?? 0,
@@ -243,6 +243,16 @@ function toPositionRow(r: Row): PositionRow {
 /** SQLite persistence for the indexer and the API. Every API response reads from here. */
 export class Store {
   private readonly db: DatabaseSync;
+  /**
+   * Parsed positions by id, kept while their stored JSON is unchanged: parsing is most of the
+   * cost of a list (QUALITY.md, Performance). Callers treat positions as read-only.
+   */
+  private readonly parsed = new Map<string, { json: string; position: Position }>();
+  /** Read results kept until the next write (SQLite's total_changes() moves on every write). */
+  private readCache: { version: number; entries: Map<string, unknown> } = {
+    version: -1,
+    entries: new Map(),
+  };
 
   constructor(path = ":memory:") {
     this.db = new DatabaseSync(path);
@@ -284,6 +294,7 @@ export class Store {
 
   /** Forgets everything read from the chain (a reset devnet or a fork deeper than KEPT_BLOCKS). */
   resetChainData(): void {
+    this.parsed.clear();
     this.transaction(() => {
       this.clearChainData();
     });
@@ -370,9 +381,20 @@ export class Store {
 
   // --- positions ---
 
+  private toRow(r: Row): PositionRow {
+    const id = str(r.id) ?? "";
+    const json = str(r.position_json) ?? "{}";
+    let cached = this.parsed.get(id);
+    if (cached?.json !== json) {
+      cached = { json, position: fromJson(json) as Position };
+      this.parsed.set(id, cached);
+    }
+    return toPositionRow(r, cached.position);
+  }
+
   getPosition(id: string): PositionRow | null {
     const row = this.db.prepare("SELECT * FROM positions WHERE id = ?").get(id);
-    return row ? toPositionRow(row) : null;
+    return row ? this.toRow(row) : null;
   }
 
   /** Positions whose state token still exists, in creation order. */
@@ -380,7 +402,7 @@ export class Store {
     return this.db
       .prepare("SELECT * FROM positions WHERE state != 'closed' ORDER BY seq")
       .all()
-      .map(toPositionRow);
+      .map((r) => this.toRow(r));
   }
 
   /** A page of positions, newest first; `before` is the `seq` cursor of the previous page. */
@@ -399,7 +421,7 @@ export class Store {
     return this.db
       .prepare(sql)
       .all(...args, q.limit)
-      .map(toPositionRow);
+      .map((r) => this.toRow(r));
   }
 
   /** Writes the live state of a position decoded from the chain, as of the transaction `at`. */
@@ -458,10 +480,28 @@ export class Store {
 
   /** Every Offer row (expired ones included; the caller filters by phase). */
   offers(): PositionRow[] {
-    return this.db
-      .prepare("SELECT * FROM positions WHERE state = 'offer' ORDER BY seq")
-      .all()
-      .map(toPositionRow);
+    return this.cached("offers", () =>
+      this.db
+        .prepare("SELECT * FROM positions WHERE state = 'offer' ORDER BY seq")
+        .all()
+        .map((r) => this.toRow(r)),
+    );
+  }
+
+  /**
+   * `read()` once per write: the offers book is read on every page view and changes only when
+   * the indexer writes. Results are shared, so callers treat them as read-only.
+   */
+  private cached<T>(key: string, read: () => T): T {
+    const version = num(this.db.prepare("SELECT total_changes() AS v").get()?.v) ?? 0;
+    // Bounded: many distinct reads between two writes start over rather than grow.
+    if (this.readCache.version !== version || this.readCache.entries.size >= 64) {
+      this.readCache = { version, entries: new Map() };
+    }
+    if (this.readCache.entries.has(key)) return this.readCache.entries.get(key) as T;
+    const value = read();
+    this.readCache.entries.set(key, value);
+    return value;
   }
 
   /** Open positions whose rewards anyone may withdraw (`rewards_to = Some(a)`): the keeper's. */
@@ -471,7 +511,7 @@ export class Store {
         "SELECT * FROM positions WHERE state != 'closed' AND rewards_to IS NOT NULL ORDER BY seq",
       )
       .all()
-      .map(toPositionRow);
+      .map((r) => this.toRow(r));
   }
 
   /**
@@ -517,6 +557,10 @@ export class Store {
 
   /** The view data of `rows`, in one query per table. */
   viewData(rows: PositionRow[]): ViewData {
+    return this.cached(`view:${rows.map((r) => r.id).join(",")}`, () => this.readViewData(rows));
+  }
+
+  private readViewData(rows: PositionRow[]): ViewData {
     const ids = JSON.stringify(rows.map((r) => r.id));
     const hashes = JSON.stringify(rows.map((r) => r.position.stake.scriptHash));
     const units = JSON.stringify(
