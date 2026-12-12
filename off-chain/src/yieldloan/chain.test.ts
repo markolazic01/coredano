@@ -2,7 +2,7 @@ import { applyParamsToScript, resolveScriptHash, slotAt, timeAt } from "@meshsdk
 import { describe, expect, it } from "vitest";
 
 import { chainFetcher, horizonOf, networkOf, PREPROD_HORIZON_MS } from "./chain.js";
-import blueprint from "../../settings/plutus.json" with { type: "json" };
+import blueprint from "../../../blueprint/plutus.json" with { type: "json" };
 import { fakeFetcher, testDeployment } from "./test/chain.js";
 import type { YieldLoanContext } from "./types.js";
 
@@ -91,10 +91,8 @@ function blockfrostShaped(txHash: string, code: string) {
 
 describe("chainFetcher over a Blockfrost-shaped indexer", () => {
   it("resolves a reference script through /scripts/{hash} and /scripts/{hash}/cbor", async () => {
-    const validator = blueprint.validators.find(
-      (v) => v.title === "always_succeeds.always_succeeds.spend",
-    );
-    if (validator === undefined) throw new Error("settings/plutus.json lacks always_succeeds");
+    const validator = blueprint.validators.find((v) => v.title === "yieldloan.yieldloan.spend");
+    if (validator === undefined) throw new Error("blueprint/plutus.json lacks yieldloan");
     const code = applyParamsToScript(validator.compiledCode, ["5e".repeat(28), ""]);
     const txHash = "ab".repeat(32);
     const { adapter, hash, paths } = blockfrostShaped(txHash, code);

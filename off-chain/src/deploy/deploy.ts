@@ -32,12 +32,7 @@ import {
   type ChainProvider,
   type Env,
 } from "./env.js";
-import {
-  settingsScript,
-  SETTINGS_TOKEN_NAME,
-  yieldloanScript,
-  type YieldLoanCode,
-} from "./scripts.js";
+import { settingsScript, SETTINGS_TOKEN_NAME, yieldloanScript } from "./scripts.js";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -173,7 +168,7 @@ export async function fundOnDevnet(
 }
 
 /**
- * The ranges the Settings validator admits (off-chain/settings/validators/settings.ak),
+ * The ranges the Settings validator admits (on-chain/validators/settings.ak),
  * checked before deploying so a bad value fails here and not on chain. Null when admissible.
  */
 export function settingsProblem(s: ProtocolSettings): string | null {
@@ -221,12 +216,8 @@ async function deploySettings(
   return { policyId: hash, tokenName: SETTINGS_TOKEN_NAME, utxo: { txHash, outputIndex } };
 }
 
-async function publishReferenceScript(
-  deployer: Deployer,
-  settingsPolicy: string,
-  code: YieldLoanCode,
-) {
-  const { script, hash } = yieldloanScript(settingsPolicy, code);
+async function publishReferenceScript(deployer: Deployer, settingsPolicy: string) {
+  const { script, hash } = yieldloanScript(settingsPolicy);
   const built = await deployer.builder.build(
     [
       output({
@@ -248,8 +239,6 @@ async function publishReferenceScript(
 }
 
 export interface DeployOptions {
-  /** Test only: deploy the always-succeeds stand-in instead of the blueprint's validator. */
-  code?: YieldLoanCode;
   env?: Env;
   /** Write deployments/<network>.json; true by default. */
   write?: boolean;
@@ -278,11 +267,7 @@ export async function deploy(network: Network, options: DeployOptions = {}): Pro
     },
     applyDelayMs,
   );
-  const yieldloan = await publishReferenceScript(
-    deployer,
-    settings.policyId,
-    options.code ?? "blueprint",
-  );
+  const yieldloan = await publishReferenceScript(deployer, settings.policyId);
   const deployment: Deployment = {
     network,
     deployedAt: new Date().toISOString(),

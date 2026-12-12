@@ -3,7 +3,12 @@
 import { readFileSync } from "node:fs";
 
 const MAX_SCRIPT_BYTES = 12 * 1024;
-const REQUIRED = ["yieldloan.yieldloan.spend", "yieldloan.yieldloan.mint"];
+const REQUIRED = [
+  "yieldloan.yieldloan.spend",
+  "yieldloan.yieldloan.mint",
+  "settings.settings.spend",
+  "settings.settings.mint",
+];
 
 const path = new URL("../blueprint/plutus.json", import.meta.url);
 const blueprint = JSON.parse(readFileSync(path, "utf8"));

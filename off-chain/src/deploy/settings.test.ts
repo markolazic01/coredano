@@ -42,7 +42,7 @@ const admissible: ProtocolSettings = {
   paused: false,
 };
 
-// Mirrors off-chain/settings/validators/settings.ak, is_protocol_settings.
+// Mirrors on-chain/validators/settings.ak, is_protocol_settings.
 describe("settingsProblem", () => {
   it.each(Object.entries(SETTINGS))("admits the %s values", (_network, s) => {
     const { minDurationMs, maxDurationMs, repayWindowMs, graceMs, maxValidityMs } = s;

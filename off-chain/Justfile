@@ -25,10 +25,6 @@ test: _install
 fmt: _install
     @npx prettier --write .
 
-# Rebuild the Settings and test-only scripts in settings/ (needs aiken).
-settings:
-    cd settings && aiken fmt --check && aiken build
-
 # Write DEPLOYER_MNEMONIC to off-chain/.env (gitignored) if it is not there.
 keygen: _install
     npx tsx src/deploy/cli.ts keygen
@@ -46,4 +42,4 @@ integration: _install
     npx vitest run --config vitest.integration.config.ts
 
 clean:
-    @rm -rf node_modules dist coverage settings/build
+    @rm -rf node_modules dist coverage

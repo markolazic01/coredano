@@ -1,6 +1,7 @@
 // An in-memory chain for builder tests: a fetcher over a fixed UTxO set, and a
-// deployment whose reference script is the test-only always-succeeds script,
-// so Mesh's local evaluator really runs it.
+// deployment whose reference script is the blueprint's yieldloan validator.
+// These tests give the builders no evaluator, so they check the shape of each
+// transaction; the devnet lifecycle test (test/lifecycle.test.ts) runs the rules.
 import {
   applyParamsToScript,
   customNetwork,
@@ -14,21 +15,19 @@ import {
   type UTxO,
 } from "@meshsdk/core";
 
-import blueprint from "../../../settings/plutus.json" with { type: "json" };
+import blueprint from "../../../../blueprint/plutus.json" with { type: "json" };
 import { PREPROD_HORIZON_MS } from "../chain.js";
 import { bech32Address } from "../data.js";
 import { encodeSettingsDatum, type ProtocolSettings } from "../datum.js";
 import type { Deployment, YieldLoanContext } from "../types.js";
 import { borrowerAddress, deployment, hash28, hash32, utxo } from "./fixtures.js";
 
-const alwaysSucceeds = blueprint.validators.find(
-  (v) => v.title === "always_succeeds.always_succeeds.spend",
-);
-if (alwaysSucceeds === undefined) throw new Error("settings/plutus.json lacks always_succeeds");
+const yieldloan = blueprint.validators.find((v) => v.title === "yieldloan.yieldloan.spend");
+if (yieldloan === undefined) throw new Error("blueprint/plutus.json lacks yieldloan");
 
 const settingsPolicy = hash28("5e");
 const settingsName = "";
-const code = applyParamsToScript(alwaysSucceeds.compiledCode, [settingsPolicy, settingsName]);
+const code = applyParamsToScript(yieldloan.compiledCode, [settingsPolicy, settingsName]);
 const scriptHash = resolveScriptHash(code, "V3");
 
 /** Midnight UTC, 1 Dec 2026; one-second slots. */

@@ -9,29 +9,8 @@ use cardano/transaction.{OutputReference, Transaction}
 use contracts_library/settings/reference.{reference_mint, reference_spend}
 use contracts_library/settings/types.{
   MintRedeemer, SettingsDatum, SpendRedeemer,
-}
-
-/// `ProtocolSettings` as `on-chain/lib/yieldloan/types.ak` defines it. This
-/// project does not depend on the YieldLoan one, so the shape is repeated.
-pub type Asset {
-  policy_id: PolicyId,
-  asset_name: AssetName,
-}
-
-pub type ProtocolSettings {
-  version: Int,
-  principal_asset: Asset,
-  min_principal: Int,
-  min_duration_ms: Int,
-  max_duration_ms: Int,
-  fee_fixed_ppm: Int,
-  fee_per_year_ppm: Int,
-  repay_window_ms: Int,
-  grace_ms: Int,
-  max_validity_ms: Int,
-  treasury_address: Address,
-  paused: Bool,
-}
+} as library
+use yieldloan/types.{Asset, ProtocolSettings}
 
 /// A value is admissible when it is a `ProtocolSettings` whose ranges give
 /// every loan an ordered life: it opens before its repay window (the shortest
@@ -92,7 +71,7 @@ validator settings(
   }
 }
 
-// The devnet and preprod values in off-chain/src/deploy/deploy.ts pass.
+// The devnet and preprod values in `off-chain/src/deploy/deploy.ts` pass.
 
 fn sample() -> ProtocolSettings {
   ProtocolSettings {
