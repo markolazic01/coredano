@@ -478,132 +478,109 @@ describe("renewable dates (spec 4.1 Due date; SM-N03)", () => {
 describe("statusOf: every state has words (spec 7: no blank states)", () => {
   const sideOf = (k: FixtureKey): Side =>
     k.startsWith("borrower") ? "borrower" : "lender";
+  const row = (s: ReturnType<typeof statusOf>, label: string) =>
+    s.rows.find((r) => r.label === label)?.value;
   it.each(FIXTURE_KEYS)("%s, for its holder and a passer-by", (key) => {
     const v = view(key);
     for (const side of [sideOf(key), null] as const) {
       const s = statusOf(v, side, key !== "borrower-defaulted", sctx);
       expect(s.pill.length).toBeGreaterThan(2);
-      expect(s.headline.length).toBeGreaterThan(5);
-      expect(s.detail.length).toBeGreaterThan(5);
+      expect(s.headline.length).toBeGreaterThan(3);
+      // Owner decision (12 Dec): a short line, a few rows, no sentences strung with dots.
+      expect(s.headline).not.toMatch(/[.;·]/);
+      expect(s.rows.length).toBeLessThanOrEqual(3);
+      expect(s.rows.length > 0 || s.tip !== null).toBe(true);
+      for (const r of s.rows) {
+        expect(r.label.split(" ").length).toBeLessThanOrEqual(3);
+        expect(r.value).not.toMatch(/ · /);
+      }
     }
   });
 
   it.each<[FixtureKey, Side, string, string, boolean]>([
-    [
-      "lender-waiting",
-      "lender",
-      "Waiting for a borrower",
-      "Offer live. Waiting for a borrower.",
-      false,
-    ],
+    ["lender-waiting", "lender", "Waiting for a borrower", "Offer live", false],
     [
       "lender-reposted",
       "lender",
       "Repaid and reposted",
-      "Repaid and reposted. Waiting for the next borrower.",
+      "Reposted for the next borrower",
       false,
     ],
     [
       "lender-expired",
       "lender",
       "Expired",
-      "Offer expired. Close it to take back 300 tUSDC.",
+      "Close to take back 300 tUSDC",
       true,
     ],
     [
       "lender-running",
       "lender",
       "Renewing",
-      "Renews on 31 Dec 2026; give notice by 17 Dec 2026.",
+      "No repayment until notice",
       false,
     ],
-    [
-      "lender-lent",
-      "lender",
-      "Lent",
-      "Lent 620 tUSDC against 3000 ADA.",
-      false,
-    ],
-    [
-      "borrower-lent",
-      "borrower",
-      "Borrowed",
-      "Repay 1200 tUSDC between 3 May 2027 and 13 May 2027.",
-      false,
-    ],
-    [
-      "borrower-soon",
-      "borrower",
-      "Due soon",
-      "Repay 450 tUSDC between 14 Dec 2026 and 24 Dec 2026.",
-      false,
-    ],
+    ["lender-lent", "lender", "Lent", "Lent 620 tUSDC", false],
+    ["borrower-lent", "borrower", "Borrowed", "Repay 1200 tUSDC", false],
+    ["borrower-soon", "borrower", "Due soon", "Repay 450 tUSDC", false],
     [
       "borrower-window",
       "borrower",
       "Repayment window open",
-      "Repay 620 tUSDC to get your 3000 ADA back.",
+      "Repay 620 tUSDC",
       true,
     ],
-    [
-      "borrower-grace",
-      "borrower",
-      "Past due",
-      "Past due. Repay 300 tUSDC before 13 Dec 2026 or the ADA goes to the lender.",
-      true,
-    ],
-    [
-      "lender-grace",
-      "lender",
-      "Past due",
-      "Past due. You can claim 1935 ADA from 13 Dec 2026.",
-      false,
-    ],
+    ["borrower-grace", "borrower", "Past due", "Repay 300 tUSDC now", true],
+    ["lender-grace", "lender", "Past due", "Past due", false],
     [
       "borrower-claimable",
       "borrower",
       "Not repaid",
-      "Repayment closed; the lender may claim.",
+      "The lender may claim",
       false,
     ],
-    [
-      "lender-claimable",
-      "lender",
-      "Not repaid",
-      "Not repaid. Claim 3000 ADA.",
-      true,
-    ],
-    [
-      "lender-proceeds",
-      "lender",
-      "Repaid",
-      "Repaid. 500 tUSDC is waiting for you: close to collect.",
-      true,
-    ],
-    [
-      "lender-collateral",
-      "lender",
-      "Defaulted",
-      "Defaulted. 2822 ADA is waiting for you: close to collect.",
-      true,
-    ],
-    [
-      "lender-paid-out",
-      "lender",
-      "Repaid",
-      "Repaid. 900 tUSDC went to the payout address.",
-      false,
-    ],
-    ["closed", "lender", "Closed", "Closed: the offer was cancelled.", false],
+    ["lender-claimable", "lender", "Not repaid", "Claim 3000 ADA", true],
+    ["lender-proceeds", "lender", "Repaid", "Close to collect", true],
+    ["lender-collateral", "lender", "Defaulted", "Close to collect", true],
+    ["lender-paid-out", "lender", "Repaid", "Paid out", false],
+    ["closed", "lender", "Closed", "Offer cancelled", false],
   ])("%s (%s): %s", (key, side, pill, headline, urgent) => {
     const s = statusOf(view(key), side, true, sctx);
     expect([s.pill, s.headline, s.urgent]).toEqual([pill, headline, urgent]);
   });
 
+  it("the facts carry the amounts and dates", () => {
+    const st = (k: FixtureKey, side: Side) =>
+      statusOf(view(k), side, true, sctx);
+    expect(row(st("borrower-lent", "borrower"), "Repay window")).toBe(
+      "3–13 May 2027",
+    );
+    expect(row(st("lender-lent", "lender"), "Locked")).toBe("3000 ADA");
+    expect(row(st("borrower-window", "borrower"), "You get back")).toBe(
+      "3000 ADA",
+    );
+    expect(row(st("borrower-grace", "borrower"), "Repay before")).toBe(
+      "13 Dec 2026",
+    );
+    expect(row(st("lender-grace", "lender"), "Claim from")).toBe("13 Dec 2026");
+    expect(row(st("lender-proceeds", "lender"), "Waiting for you")).toBe(
+      "500 tUSDC",
+    );
+    expect(row(st("lender-collateral", "lender"), "Waiting for you")).toBe(
+      "2822 ADA",
+    );
+    expect(row(st("lender-paid-out", "lender"), "Sent to payout")).toBe(
+      "900 tUSDC",
+    );
+    expect(st("borrower-grace", "borrower").tip).toMatch(
+      /the ADA goes to the lender/,
+    );
+  });
+
   it("an orphaned borrower token after a default says it no longer does anything", () => {
     const s = statusOf(view("borrower-defaulted"), "borrower", false, sctx);
-    expect(s.headline).toBe("Defaulted: the lender took the ADA.");
-    expect(s.detail).toMatch(
+    expect(s.headline).toBe("The lender took the ADA");
+    expect(s.tip).toMatch(
       /You kept the tUSDC; this token no longer does anything/,
     );
   });
@@ -614,24 +591,31 @@ describe("statusOf: every state has words (spec 7: no blank states)", () => {
       ...sctx,
       now: (v.renewal?.noticeBy ?? 0) + 1,
     });
-    expect(late.detail).toMatch(/^Notice given now makes it due on/);
-    expect(statusOf(v, "lender", true, sctx).detail).toMatch(
+    const tip = (s: ReturnType<typeof statusOf>) =>
+      s.rows.find((r) => r.label === "Notice by")?.tip;
+    expect(tip(late)).toMatch(/^Notice given now makes it due on/);
+    expect(tip(statusOf(v, "lender", true, sctx))).toMatch(
       /^Notice by then ends it on/,
     );
-    // Spec 4.1: the headline always names the next renewal and a notice date still ahead.
-    expect(late.headline).toMatch(/^Renews on .+; give notice by .+\.$/);
+    // Spec 4.1: the rows always name the next renewal and a notice date still ahead.
+    expect(row(statusOf(v, "lender", true, sctx), "Renews on")).toBe(
+      "31 Dec 2026",
+    );
+    expect(row(statusOf(v, "lender", true, sctx), "Notice by")).toBe(
+      "17 Dec 2026",
+    );
   });
 
   it("closed after repayment or default says so", () => {
     const c = view("closed");
     expect(
       statusOf({ ...c, outcome: "repaid" }, null, true, sctx).headline,
-    ).toBe("Closed after repayment.");
+    ).toBe("Closed after repayment");
     expect(
       statusOf({ ...c, outcome: "defaulted" }, null, true, sctx).headline,
-    ).toBe("Closed after a default.");
+    ).toBe("Closed after a default");
     expect(statusOf({ ...c, outcome: null }, null, true, sctx).headline).toBe(
-      "Closed.",
+      "Closed",
     );
   });
 });

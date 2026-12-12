@@ -87,9 +87,9 @@ const ANY_DONE = new RegExp(
 
 /** Error copy of INTERFACES.md section 3.5 the specs expect. */
 export const ERRORS = {
-  priceStale: /The price is being updated\. Try again in a minute\./,
-  gone: /This offer was taken by someone else\. Refresh/,
-  expired: /This offer expired\./,
+  priceStale: /(The price is being updated|Price updating)\. Try again in a minute\./,
+  gone: /Someone else took this offer\.|This offer was taken by someone else\. Refresh/,
+  expired: /(This o|O)ffer expired/,
   tooEarly: /Repayment opens on /,
   tooLate: /Repayment closed; the lender may claim\./,
   claimFrom: /You can claim on /,
@@ -100,22 +100,27 @@ export const ERRORS = {
 /** Phase and notice copy on cards and the position page (spec 7, INTERFACES.md 5). */
 export const COPY = {
   waiting: /Waiting for a borrower/,
-  renews: /Renews on .+; give notice by /,
+  renews: /^Renews on/,
   windowOpen: /Repayment window open/,
   defaulted: /Defaulted/,
   reposted: /Repaid and reposted/,
   noticeGiven: /Notice given/,
-  customPayouts: /keeps paying the old address/,
+  customPayouts: /[Kk]eeps? paying the old address/,
   permanent: /permanent/,
-  publishedPrice: /published by the protocol/,
+  publishedPrice: /[Pp]ublished by the protocol/,
+  /**
+   * The pre-sign rows, label then value (owner decision, 12 Dec: a few label / value rows,
+   * explanations in info tips), and the one warning line.
+   */
   summary: [
-    /You lock [\d,.]+ ADA/,
-    /you get [\d,.]+ tUSDC/,
-    /you repay [\d,.]+ tUSDC by /,
-    /no interest/,
-    /no liquidation/,
-    /miss the date and the ADA goes to the lender/,
+    ["You lock", /^[\d,.]+ ADA$/],
+    ["You get", /^[\d,.]+ tUSDC$/],
+    ["You repay", /^[\d,.]+ tUSDC$/],
+    ["Repay window", /\d/],
+    ["Interest", /^None$/],
+    ["Liquidation", /^None$/],
   ],
+  missWindow: /^Miss the window and the ADA goes to the lender\.$/,
 } as const;
 
 /** A page for one demo wallet in its own browser context (two sides = two contexts). */
@@ -283,6 +288,17 @@ const END_HINT: Record<LendForm["end"], RegExp> = {
 
 /** The Lend screen's summary next to the form: the risk line, the refusals and "Post offer". */
 export const offerPanel = (page: Page): Locator => page.getByRole("region", { name: "Your offer" });
+
+/** The value of a label / value row (frontend components/ui.tsx Facts: dt, then dd). */
+export const fact = (scope: Locator, label: string): Locator =>
+  scope
+    .locator("dt")
+    .filter({ hasText: new RegExp(`^${label}`) })
+    .locator("xpath=following-sibling::dd[1]");
+
+/** The info tip (i) after a label: a button "About <label>" whose description is the tip. */
+export const tip = (scope: Locator, label: string): Locator =>
+  scope.getByRole("button", { name: `About ${label}`, exact: true });
 
 /** Fills the Lend form (spec section 7, Lend) without posting; returns the form. */
 export async function fillLend(page: Page, f: LendForm): Promise<Locator> {

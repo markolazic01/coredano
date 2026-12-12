@@ -5,6 +5,8 @@ import { formatLeft } from "../lib/format";
 import { RISK_TEXT, riskLine } from "../lib/loan";
 import type { Notice, Tone } from "../lib/position";
 import { ErrorMessage } from "./ErrorMessage";
+import { InfoTooltip } from "./InfoTooltip";
+import { SegmentedControl } from "./SegmentedControl";
 
 /** Skeletons appear only after 150 ms, so fast loads never flash (UX_SPEC.md section 3). */
 export function Skeleton({
@@ -82,38 +84,15 @@ export function Pill({
   );
 }
 
-/** A segmented control: radios that look like one track (role="radiogroup"). */
-export function Segmented<T extends string | number>({
-  label,
-  options,
-  value,
-  onChange,
-  disabled = false,
-}: {
+/** A segmented control: radios on one track with a sliding thumb (components/SegmentedControl). */
+export function Segmented<T extends string | number>(props: {
   label: string;
   options: { value: T; label: string }[];
   value: T | null;
   onChange: (v: T) => void;
   disabled?: boolean;
 }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="segmented">
-      {options.map((o) => (
-        <button
-          key={String(o.value)}
-          type="button"
-          role="radio"
-          aria-checked={o.value === value}
-          disabled={disabled}
-          onClick={() => {
-            onChange(o.value);
-          }}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <SegmentedControl {...props} />;
 }
 
 /** A labelled on/off switch (role="switch"). */
@@ -237,5 +216,64 @@ export function Notices({ list }: { list: Notice[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The (i) tooltip (components/InfoTooltip), under its first name. */
+export const InfoTip = InfoTooltip;
+
+/** One fact: a 1-3 word label, a value with its unit, an optional explanation in a tip. */
+export interface Fact {
+  label: string;
+  value: ReactNode;
+  tip?: string | undefined;
+  /** a test id on the row, for tests that must find it without matching copy */
+  testId?: string | undefined;
+}
+
+/** Facts as label / value rows (owner decision, 12 Dec: a few rows, not sentences). */
+export function Facts({
+  rows,
+  className = "",
+  label,
+}: {
+  rows: Fact[];
+  className?: string;
+  label?: string;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <dl
+      className={`rows${className ? ` ${className}` : ""}`}
+      aria-label={label}
+    >
+      {rows.map((r) => (
+        <div key={r.label} data-testid={r.testId}>
+          <dt>
+            {r.label}
+            {r.tip && <InfoTip label={r.label}>{r.tip}</InfoTip>}
+          </dt>
+          <dd className="num">{r.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** One short warning line that protects money; the details in a tip. */
+export function WarnLine({
+  text,
+  tip,
+  tipLabel = "this warning",
+}: {
+  text: string;
+  tip?: string | null | undefined;
+  tipLabel?: string;
+}) {
+  return (
+    <p className="well well--warn warn-line">
+      <span>{text}</span>
+      {tip && <InfoTip label={tipLabel}>{tip}</InfoTip>}
+    </p>
   );
 }

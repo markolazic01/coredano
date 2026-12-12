@@ -8,6 +8,8 @@ import { useConfig } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
 import { FaucetButton } from "../components/WalletButton";
 import {
+  Facts,
+  InfoTip,
   Load,
   Pill,
   RiskBadge,
@@ -96,25 +98,31 @@ function StatLine({
   const stats = useApi((a) => a.stats(), "stats", { pollMs: 20_000 });
   const { now } = useDeps();
   const s = stats.state === "ready" ? stats.data : null;
+  const { decimals, ticker } = config.principal;
   return (
-    <p className="stat-line muted num">
-      {s && (
-        <>
-          {formatWhole(s.offeredPrincipal, config.principal.decimals)}{" "}
-          {config.principal.ticker} on offer · {s.activeLoans} active loan
-          {s.activeLoans === 1 ? "" : "s"} · {s.defaultedLoans} default
-          {s.defaultedLoans === 1 ? "" : "s"} ·{" "}
-        </>
-      )}
-      {price ? (
-        <span title="The price is published on-chain by the protocol and read only when an offer is taken.">
-          1 ADA = {price.adaPrice.toFixed(2)} {config.principal.ticker},
-          published by the protocol {formatLeft(now(), price.asOf)} ago
-        </span>
-      ) : (
-        "No published price yet"
-      )}
-    </p>
+    <Facts
+      className="stat-line"
+      label="Market"
+      rows={[
+        ...(s
+          ? [
+              {
+                label: "On offer",
+                value: `${formatWhole(s.offeredPrincipal, decimals)} ${ticker}`,
+              },
+              { label: "Active loans", value: String(s.activeLoans) },
+              { label: "Defaults", value: String(s.defaultedLoans) },
+            ]
+          : []),
+        price
+          ? {
+              label: "ADA price",
+              value: `${price.adaPrice.toFixed(2)} ${ticker}`,
+              tip: `Published on-chain by the protocol ${formatLeft(now(), price.asOf)} ago; read only when an offer is taken.`,
+            }
+          : { label: "ADA price", value: "Not published yet" },
+      ]}
+    />
   );
 }
 
@@ -205,11 +213,17 @@ function BorrowBody({ config }: { config: AppConfig }) {
       {fundsReady &&
         (fundsReady.spendableLovelace === 0n || !fundsReady.hasCollateral) && (
           <div className="card notice">
-            <p>
-              {fundsReady.spendableLovelace === 0n
-                ? "Your wallet has no ADA yet."
-                : "Your wallet needs a pure-ADA coin of 5 ADA or more as collateral (Eternl / Lace: Settings → Collateral)."}
-            </p>
+            {fundsReady.spendableLovelace === 0n ? (
+              <p>Your wallet has no ADA yet.</p>
+            ) : (
+              <p>
+                Your wallet needs a 5 ADA collateral coin.
+                <InfoTip label="collateral coin">
+                  A pure-ADA coin of 5 ADA or more. Eternl / Lace: Settings →
+                  Collateral.
+                </InfoTip>
+              </p>
+            )}
             <FaucetButton />
           </div>
         )}
@@ -261,7 +275,7 @@ function BorrowBody({ config }: { config: AppConfig }) {
             <>
               {p !== null && !p.fresh && (
                 <p className="card notice" role="status">
-                  The price is being updated. Try again in a minute.
+                  Price updating. Try again in a minute.
                 </p>
               )}
               {book.best ? (
@@ -434,7 +448,7 @@ function BestCard({
   const w = windowAtTake(now, o.terms.termMs, config.settings);
   const lock = o.quote
     ? `${formatWhole(o.quote.collateralLovelace, 6)} ADA`
-    : "ADA";
+    : "Set at signing";
   return (
     <section className="best rise" aria-label="Best for you">
       <div className="best-text">
@@ -442,16 +456,23 @@ function BestCard({
         <span className="display num best-title">
           {get} for {termWords(o.terms.termMs, config.dayMs)}
         </span>
-        <span className="num best-sub">
-          Lock {lock} ·{" "}
-          {o.terms.end.kind === "renewable"
-            ? `renews every ${termWords(o.terms.termMs, config.dayMs)} until notice`
-            : `repay ${get} by ${formatWhen(w.due, config.dayMs)}`}{" "}
-          · no interest · no liquidation
-        </span>
-        <span className="num best-sub">
-          Your ADA stays staked; its rewards go to the lender.
-        </span>
+        <Facts
+          className="best-rows"
+          rows={[
+            { label: "You lock", value: lock },
+            o.terms.end.kind === "renewable"
+              ? {
+                  label: "Renews every",
+                  value: termWords(o.terms.termMs, config.dayMs),
+                  tip: "Until either side gives notice.",
+                }
+              : {
+                  label: "Repay by",
+                  value: formatWhen(w.due, config.dayMs),
+                  tip: "No interest, no liquidation. Your ADA stays staked; its rewards go to the lender.",
+                },
+          ]}
+        />
       </div>
       <button
         type="button"

@@ -5,7 +5,15 @@ import { useTx } from "../app/tx";
 import { useApi } from "../app/useApi";
 import { useConfig, usePools, usePrice } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
-import { Load, RiskBadge, Segmented, Skeleton } from "../components/ui";
+import {
+  Facts,
+  InfoTip,
+  Load,
+  RiskBadge,
+  Segmented,
+  Skeleton,
+  type Fact,
+} from "../components/ui";
 import type { AppConfig, PriceView } from "../lib/api/schemas";
 import {
   formatAda,
@@ -29,6 +37,7 @@ import {
   riskLine,
 } from "../lib/loan";
 import { statusOf } from "../lib/position";
+import { lenderShareText } from "../lib/tx/summary";
 import {
   compressedDays,
   daysWords,
@@ -48,10 +57,6 @@ export default function Lend() {
     <>
       <div>
         <h1 className="display h-page">Lend tUSDC. Earn ADA staking yield.</h1>
-        <p className="lede">
-          Set it once. Borrowers lock ADA worth more than the loan; its staking
-          rewards are your yield.
-        </p>
       </div>
       <Load value={config} skeleton={<Skeleton lines={8} height={28} />}>
         {(c) => <LendBody config={c} />}
@@ -134,6 +139,8 @@ function LendBody({ config }: { config: AppConfig }) {
   const risk = riskFor(config.risk, ratio, days);
   const yieldPct = estYieldPct(config.stakingRateEstimatePct, ratio);
   const amt = `${formatWhole(principal, decimals)} ${ticker}`;
+  const protocolPct = settings.treasuryShareBps / 100;
+  const lenderSharePct = String(100 - protocolPct);
 
   const post = () => {
     if (check.kind === "no-wallet") {
@@ -232,7 +239,13 @@ function LendBody({ config }: { config: AppConfig }) {
             )}
           </div>
           <div className="field">
-            <span className="strong">3 · Collateral</span>
+            <span className="strong">
+              3 · Collateral
+              <InfoTip label="collateral">
+                The borrower locks ADA worth this much of the loan. Higher is
+                safer for you; lower fills faster.
+              </InfoTip>
+            </span>
             <Segmented
               label="Collateral"
               options={presets.ratioBps.map((r) => ({
@@ -242,10 +255,6 @@ function LendBody({ config }: { config: AppConfig }) {
               value={ratio}
               onChange={setRatio}
             />
-            <span className="small muted">
-              The borrower locks ADA worth this much of the loan. Higher is
-              safer for you; lower fills faster.
-            </span>
           </div>
           <div className="field end-choice">
             <span className="strong" id="end-label">
@@ -272,6 +281,14 @@ function LendBody({ config }: { config: AppConfig }) {
           </div>
           <details className="field advanced">
             <summary className="strong">Advanced</summary>
+            <p className="small muted">
+              Empty pays the lender token holder.
+              <InfoTip label="payout addresses">
+                Recommended: selling the token then moves the payouts too. A
+                custom address keeps getting paid until the lender side changes
+                it.
+              </InfoTip>
+            </p>
             <AddressField
               id="rewards-to"
               label="Send rewards to"
@@ -290,54 +307,41 @@ function LendBody({ config }: { config: AppConfig }) {
                 check.kind === "bad-address" && check.field === "proceedsTo"
               }
             />
-            <p className="small muted">
-              Leave empty to pay whoever holds the lender token (recommended):
-              selling the token then moves the payouts too. A custom address
-              keeps getting paid until the lender side changes it.
-            </p>
           </details>
         </form>
         <section className="card readout" aria-label="Your offer">
           <span className="eyebrow muted">YOU EARN</span>
-          <div className="apr-row">
-            <span className="display num apr">≈ {formatPct(yieldPct)}</span>
+          <div className="apr-row big-yield" data-testid="yield">
+            <span className="display num apr">~{formatPct(yieldPct)}</span>
             <span className="display apr-unit">/yr</span>
-            <span className="pill pill--reward">in ADA, while lent</span>
+            <InfoTip label="the yield">
+              {`In ADA, only while lent. ${lenderSharePct}% of staking rewards to you, ${String(protocolPct)}% to the protocol.`}
+            </InfoTip>
           </div>
-          <p className="risk-line" data-testid="risk-line">
-            <RiskBadge risk={risk} />{" "}
-            {risk
-              ? `${riskLine(risk)} · about ${formatPct(yieldPct)} a year in ADA while lent`
-              : `about ${formatPct(yieldPct)} a year in ADA while lent`}
-          </p>
-          <Quote
-            price={price.state === "ready" ? price.data : null}
-            principal={principal}
-            ratio={ratio}
-            config={config}
+          <Facts
+            label="Offer facts"
+            rows={[
+              {
+                label: "Risk",
+                value: <RiskBadge risk={risk} />,
+                tip: risk
+                  ? `${capitalize(riskLine(risk))}. Back-test since Apr 2018: ${formatPct(risk.defaultPct)} defaulted, worst fall ${formatPct(risk.worstFallPct)}.`
+                  : undefined,
+                testId: "risk-line",
+              },
+              lockRow(
+                price.state === "ready" ? price.data : null,
+                principal,
+                ratio,
+                config,
+              ),
+              { label: "Term", value: termWords(termMs, dayMs) },
+              {
+                label: "Your share",
+                value: lenderShareText(settings.treasuryShareBps),
+              },
+            ]}
           />
-          <div className="readout-lines num">
-            {risk && (
-              <div>
-                Back-test since 2018: {formatPct(risk.defaultPct)} of these
-                loans defaulted; the worst fall in a term was{" "}
-                {formatPct(risk.worstFallPct)}.
-              </div>
-            )}
-            <div>
-              {end === "payBack"
-                ? `Repaid ${termWords(termMs, dayMs)} after a borrower takes it.`
-                : end === "keepLending"
-                  ? until === null
-                    ? "Reposted after each repayment until your date."
-                    : `Reposted after each repayment until ${formatWhen(until, dayMs)}.`
-                  : `Renews every ${termWords(termMs, dayMs)} until either side gives notice.`}
-            </div>
-            <div>
-              Rewards: 90% to you, 10% to the protocol. No interest is paid in
-              cash.
-            </div>
-          </div>
           {message && (
             <p
               id="lend-msg"
@@ -449,33 +453,29 @@ function UntilInput({
   );
 }
 
-function Quote({
-  price,
-  principal,
-  ratio,
-  config,
-}: {
-  price: PriceView | null;
-  principal: bigint;
-  ratio: number;
-  config: AppConfig;
-}) {
+function lockRow(
+  price: PriceView | null,
+  principal: bigint,
+  ratio: number,
+  config: AppConfig,
+): Fact {
   if (price === null)
-    return (
-      <p className="muted">
-        No published price yet: the ADA a borrower locks is set when they take
-        the offer.
-      </p>
-    );
+    return {
+      label: "Borrower locks",
+      value: "Set when they borrow",
+      tip: "No published price yet: the ADA is set at the price of the day they borrow.",
+      testId: "lock",
+    };
   const lock = collateralFor(principal, ratio, MIN_COLLATERAL_LOVELACE, price);
-  return (
-    <p className="num">
-      A borrower would lock about <b>{formatAda(lock, 0)}</b> today (1 ADA ={" "}
-      {price.adaPrice.toFixed(2)} {config.principal.ticker}, published by the
-      protocol). The amount is set at the price of the day they borrow.
-    </p>
-  );
+  return {
+    label: "Borrower locks",
+    value: `~${formatAda(lock, 0)}`,
+    tip: `At 1 ADA = ${price.adaPrice.toFixed(2)} ${config.principal.ticker}, set when they borrow.`,
+    testId: "lock",
+  };
 }
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The lender's offers: waiting for a borrower, or expired. */
 function YourOffers({
@@ -499,11 +499,7 @@ function YourOffers({
             (i) => i.side === "lender" && i.position.state === "offer",
           );
           if (offers.length === 0)
-            return (
-              <p className="muted">
-                None yet. Your offers show here until someone borrows.
-              </p>
-            );
+            return <p className="muted">No offers yet.</p>;
           return (
             <ul className="offer-list">
               {offers.map(({ position: p }) => {
@@ -521,13 +517,18 @@ function YourOffers({
                     className="card offer-line"
                     data-position-id={p.id}
                   >
-                    <span className="num">
+                    <span className="num offer-line-facts">
                       <b>
                         {formatWhole(p.terms.principalAmount, decimals)}{" "}
                         {ticker}
                       </b>{" "}
-                      · {termWords(p.terms.termMs, config.dayMs)} ·{" "}
-                      {ratioText(p.terms.ratioBps)} · {s.pill}
+                      <span className="badge">
+                        {termWords(p.terms.termMs, config.dayMs)}
+                      </span>{" "}
+                      <span className="badge">
+                        {ratioText(p.terms.ratioBps)}
+                      </span>{" "}
+                      <span className="muted">{s.pill}</span>
                     </span>
                     <Link
                       className="btn btn-secondary"

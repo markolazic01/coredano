@@ -75,9 +75,7 @@ test.describe("no wallet", () => {
   });
   test("closed position", async ({ page }) => {
     await page.goto(`/positions/${fixtureId("closed")}`);
-    await expect(
-      page.getByText("Closed: the offer was cancelled.").first(),
-    ).toBeVisible();
+    await expect(page.getByText("Offer cancelled").first()).toBeVisible();
     await shot(page, "position-closed");
   });
   test("unknown position", async ({ page }) => {
@@ -118,13 +116,17 @@ test.describe("with the Mock wallet", () => {
     await page.goto("/");
     await page
       .getByRole("region", { name: "Best for you" })
-      .getByRole("button")
+      .getByRole("button", { name: /^Borrow/ })
       .click();
     const sheet = page.getByRole("dialog");
     await expect(
-      sheet.getByText(/no interest · no liquidation · miss the date/),
+      sheet.getByText("Miss the window and the ADA goes to the lender."),
     ).toBeVisible();
     await shot(page, "borrow-review", { fullPage: false });
+    // An info tip open, keyboard-reached: the explanation behind a row.
+    await sheet.getByRole("button", { name: "About Liquidation" }).focus();
+    await expect(sheet.getByRole("tooltip")).toBeVisible();
+    await shot(page, "borrow-review-tip", { fullPage: false });
     await sheet.getByRole("button", { name: /^Borrow / }).click();
     await expect(sheet.getByText(/Loan open\./)).toBeVisible({
       timeout: 20_000,
@@ -136,6 +138,9 @@ test.describe("with the Mock wallet", () => {
     await page.goto("/lend");
     await expect(page.getByTestId("risk-line")).toBeVisible();
     await shot(page, "lend");
+    await page.getByRole("button", { name: "About Risk" }).hover();
+    await expect(page.getByRole("tooltip")).toBeVisible();
+    await shot(page, "lend-risk-tip", { fullPage: false });
   });
 
   test("lend, keep lending and advanced", async ({ page }) => {
@@ -230,7 +235,7 @@ test.describe("with the Mock wallet", () => {
       .getByRole("dialog")
       .getByRole("button", { name: /^Repay/ })
       .click();
-    await expect(page.getByText("Check your wallet.").first()).toBeVisible();
+    await expect(page.getByText(/^Check your wallet:/).first()).toBeVisible();
     await shot(page, "repay-signing", { fullPage: false });
   });
 

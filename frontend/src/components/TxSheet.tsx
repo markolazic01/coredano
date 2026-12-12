@@ -18,7 +18,7 @@ import {
 import { describeTx, type TxAction, type TxSummary } from "../lib/tx/summary";
 import { ErrorMessage } from "./ErrorMessage";
 import { Sheet } from "./Sheet";
-import { Skeleton } from "./ui";
+import { Facts, Skeleton, WarnLine } from "./ui";
 
 export function explorerUrl(network: Network, txHash: string): string | null {
   return network === "devnet"
@@ -102,8 +102,8 @@ function SheetBody({
       return (
         <>
           <Stepper step={sheet.step} summary={summary} />
-          <p className="well muted">
-            If you decline in your wallet, nothing is sent.
+          <p className="muted small">
+            Decline in your wallet and nothing is sent.
           </p>
           <button type="button" className="btn btn-quiet" onClick={close}>
             Stop waiting
@@ -112,10 +112,7 @@ function SheetBody({
       );
     case "declined":
       return (
-        <Ending
-          tone="neutral"
-          text="You declined in your wallet. Nothing was sent."
-        >
+        <Ending tone="neutral" text="Declined. Nothing was sent.">
           <button type="button" className="btn btn-primary" onClick={sign}>
             Try again
           </button>
@@ -127,10 +124,10 @@ function SheetBody({
           tone="warn"
           text={
             sheet.action.kind === "take"
-              ? "This offer was taken by someone else. Refresh and pick another."
+              ? "Someone else took this offer."
               : sheet.action.kind === "create"
-                ? "Your wallet's coins changed meanwhile. Try again."
-                : "This position changed in another tab or wallet. Refresh to see it now."
+                ? "Your wallet changed. Try again."
+                : "This position changed. Refresh."
           }
         >
           <button type="button" className="btn btn-primary" onClick={close}>
@@ -281,10 +278,7 @@ function Tracking({
       return (
         <>
           <Stepper step="confirming" summary={summary} txHash={t.txHash} />
-          <Ending
-            tone="neutral"
-            text="Taking longer than usual. Safe to close. We'll let you know."
-          >
+          <Ending tone="neutral" text="Slower than usual. Safe to close.">
             <button type="button" className="btn btn-secondary" onClick={close}>
               Close
             </button>
@@ -297,7 +291,7 @@ function Tracking({
           <Stepper step="confirming" summary={summary} txHash={t.txHash} />
           <Ending
             tone="warn"
-            text="We couldn't confirm it was sent. We're checking the chain; signing again stays off until we know."
+            text="Not confirmed yet. Signing again is off until the chain answers."
           >
             <button type="button" className="btn btn-secondary" onClick={close}>
               Close
@@ -307,10 +301,7 @@ function Tracking({
       );
     case "dropped":
       return (
-        <Ending
-          tone="warn"
-          text="It didn't go through. Nothing changed. You can try again."
-        >
+        <Ending tone="warn" text="Didn't go through. Nothing changed.">
           <button type="button" className="btn btn-primary" onClick={retry}>
             Try again
           </button>
@@ -340,7 +331,7 @@ function Done({
         ✓
       </div>
       <h3 className="display">{t.doneText}</h3>
-      {summary.doneSub && <p className="muted">{summary.doneSub}</p>}
+      <Facts rows={t.doneRows ?? summary.doneRows} label="Result" />
       <TxHashLine txHash={t.txHash} />
       <div className="row-actions">
         {(action.kind === "take" || action.kind === "create") && t.name ? (
@@ -425,7 +416,7 @@ function Review({
     !book.data.offers.some((o) => o.id === offerId);
   if (gone) {
     return (
-      <Ending tone="warn" text="This offer was taken by someone else. Refresh.">
+      <Ending tone="warn" text="Someone else took this offer.">
         <button type="button" className="btn btn-primary" onClick={close}>
           Back to offers
         </button>
@@ -447,15 +438,15 @@ function Review({
   const blocked = !wallet
     ? null
     : issue === "wrong-network"
-      ? "Your wallet is on another network. Switch it, then try again."
+      ? "Wallet on another network. Switch it."
       : issue === "locked"
         ? "Unlock your wallet to continue."
         : issue === "account-changed"
-          ? "Your wallet switched account. Reconnect to use it."
+          ? "Wallet switched account. Reconnect."
           : busy
-            ? "A transaction for this is still confirming."
+            ? "Still confirming a transaction."
             : stale
-              ? "The price is being updated. Try again in a minute."
+              ? "Price updating. Try again in a minute."
               : null;
   return (
     <div className="review">
@@ -466,23 +457,16 @@ function Review({
           funds={funds}
         />
       )}
-      <ul className="sentences">
-        {summary.sentences.map((s) => (
-          <li key={s}>{s}</li>
-        ))}
-      </ul>
-      <details className="details">
-        <summary>Details</summary>
-        <dl className="rows">
-          {summary.lines.map((l) => (
-            <div key={l.label}>
-              <dt>{l.label}</dt>
-              <dd>{l.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
-      {summary.warning && <p className="well well--warn">{summary.warning}</p>}
+      <Facts rows={summary.rows} label="Summary" />
+      {summary.lines.length > 0 && (
+        <details className="details">
+          <summary>Details</summary>
+          <Facts rows={summary.lines} />
+        </details>
+      )}
+      {summary.warning && (
+        <WarnLine text={summary.warning} tip={summary.warningTip} />
+      )}
       {blocked && <p className="well well--warn">{blocked}</p>}
       {wallet ? (
         <button
@@ -495,9 +479,6 @@ function Review({
         </button>
       ) : (
         <>
-          <p className="muted">
-            Connect a wallet to continue. Nothing is signed until you confirm.
-          </p>
           <button
             type="button"
             className="btn btn-primary btn-lg"

@@ -116,7 +116,7 @@ export function lendMessage(
     case "bad-address":
       return `${c.field === "rewardsTo" ? "Send rewards to" : "Send repayments to"}: ${c.why}`;
     case "no-pool":
-      return "The stake pools are still loading. Try again in a moment.";
+      return "Still loading. Try again in a moment.";
     case "checking":
       return "Checking your wallet…";
     case "exceeds-balance":

@@ -9,6 +9,7 @@ import {
 import type { AppEnv } from "../lib/env";
 import { mockTxBuilders } from "../lib/tx/builders";
 import { mockAdapters } from "../lib/wallet/mock";
+import { loadAdaHistory } from "../lib/adaHistory";
 import type { AppDeps } from "./deps";
 
 export function mockDeps(env: AppEnv): AppDeps {
@@ -21,5 +22,6 @@ export function mockDeps(env: AppEnv): AppDeps {
     builders: mockTxBuilders(MOCK_NEW_POSITION_ID),
     now: () => Date.now() + offset,
     confirmPollMs: 2_000,
+    adaHistory: () => loadAdaHistory(),
   };
 }

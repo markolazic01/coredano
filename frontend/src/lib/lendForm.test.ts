@@ -171,7 +171,7 @@ describe("the sentence under Post", () => {
   it("names the earliest date with the time on a devnet", () => {
     expect(
       lendMessage({ kind: "bad-until", earliest: NOW }, "t", 6, 60_000),
-    ).toMatch(/11 Dec, 12:00:00 UTC/);
+    ).toMatch(/11 Dec, 12:00 UTC/);
   });
   it("quotes the principal only once it parses", () => {
     expect(quotedPrincipal({ kind: "checking", principal: 7n })).toBe(7n);

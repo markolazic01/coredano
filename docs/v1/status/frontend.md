@@ -115,3 +115,11 @@ EXIT 0
 - The root `just check` was not run here (it covers other streams); the frontend gate is green.
 
 - **Fix round (12 Dec, integration):** owner UI decisions applied (no pool picker, no voting, three compact end-of-term choices with one hint line, no Earn). The app's Take passes `drep: null`. Uses the additive backend route `GET /api/chain/tx-status/:hash` (QA-5). The builder adapter keeps `changePool` / `changeVote` / `drep` so the SDK surface is unchanged.
+
+## Redesign foundation (12 Dec, approved redesign)
+
+Done on `v1/integration`: tokens (light + dark, AA pairs tested), Inter Tight, `design.css` (shell + shared components), the app shell (inlined brand logo, sliding nav pill, pages slide in from their side, phone bottom tab bar), shared components in `src/components/` (Card, LabelValue(s), InfoTooltip, Button by importance, SegmentedControl, Status/Filter chips, RiskMeter, AmountInput, Sheet, CountUp, Ribbon, ConfirmMoment, Sparkline, PriceChart), the ADA history asset `public/data/ada-daily.json` with `deps.adaHistory` / `useAdaHistory`. Screens are not restyled yet. Frame map and per-agent file ownership: `docs/v1/design/README.md`.
+
+`just check` (frontend), tail: prettier, eslint, tsc clean; vitest 39 files, 697 tests; coverage lines 99.09%; npm audit 0; bundle-check "preprod bundle has no demo wallets".
+
+Interface requests: none (no API, SDK or backend change). The ADA history is a static frontend asset, context only; the current price stays the protocol price from the API.

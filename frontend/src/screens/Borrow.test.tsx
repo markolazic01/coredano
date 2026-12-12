@@ -45,14 +45,18 @@ describe("Borrow: the promise", () => {
 
   it("shows the published price and the market line", async () => {
     renderApp("/");
+    const market = await screen.findByLabelText("Market");
+    await waitFor(() => {
+      expect(market).toHaveTextContent("Active loans9");
+    });
+    expect(market).toHaveTextContent("Defaults2");
+    expect(market).toHaveTextContent("ADA price");
+    expect(market).toHaveTextContent("0.62 tUSDC");
     expect(
-      await screen.findByText(
-        /1 ADA = 0\.62 tUSDC, published by the protocol 2 min ago/,
-      ),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText(/9 active loans · 2 defaults/),
-    ).toBeInTheDocument();
+      within(market).getByRole("button", { name: "About ADA price" }),
+    ).toHaveAccessibleDescription(
+      /^Published on-chain by the protocol 2 min ago/,
+    );
   });
 });
 
@@ -75,9 +79,9 @@ describe("Borrow: the offer book (only waiting offers)", () => {
     renderApp("/");
     await rows();
     expect(screen.getAllByText(/Connect to check/)).toHaveLength(1);
-    expect(within(best()).getByRole("button")).toHaveTextContent(
-      "Connect wallet",
-    );
+    expect(
+      within(best()).getByRole("button", { name: /^(Borrow|Connect)/ }),
+    ).toHaveTextContent("Connect wallet");
     expect(
       screen.getByRole("switch", { name: "Only offers I can take" }),
     ).toBeDisabled();
@@ -88,10 +92,14 @@ describe("Borrow: the offer book (only waiting offers)", () => {
     await waitFor(() => {
       expect(best()).toHaveTextContent("500 tUSDC for 90 days");
     });
-    expect(best()).toHaveTextContent(
-      "Lock 2,419 ADA · repay 500 tUSDC by 11 Mar 2027 · no interest · no liquidation",
+    expect(best()).toHaveTextContent("You lock2,419 ADA");
+    expect(best()).toHaveTextContent("Repay by");
+    expect(best()).toHaveTextContent("11 Mar 2027");
+    expect(
+      within(best()).getByRole("button", { name: "About Repay by" }),
+    ).toHaveAccessibleDescription(
+      /No interest, no liquidation\. Your ADA stays staked/,
     );
-    expect(best()).toHaveTextContent("Your ADA stays staked");
     expect(best()).not.toHaveTextContent(/vote/i);
   });
 
@@ -193,10 +201,9 @@ describe("Borrow: the offer book (only waiting offers)", () => {
     );
     renderApp("/", { wallet: richWallet(4120) });
     expect(
-      await screen.findByText(
-        "The price is being updated. Try again in a minute.",
-        { selector: "p.notice" },
-      ),
+      await screen.findByText("Price updating. Try again in a minute.", {
+        selector: "p.notice",
+      }),
     ).toBeInTheDocument();
     await waitFor(async () => {
       expect((await rows())[0]).toHaveTextContent("Price updating");
@@ -250,24 +257,31 @@ describe("Borrow: UC2 take, end to end against the mocks", () => {
     const wallet = richWallet(4120);
     renderApp("/", { wallet });
     await waitFor(() => {
-      expect(within(best()).getByRole("button")).toHaveTextContent(
-        "Borrow 500 tUSDC",
-      );
+      expect(
+        within(best()).getByRole("button", { name: /^(Borrow|Connect)/ }),
+      ).toHaveTextContent("Borrow 500 tUSDC");
     });
-    await userEvent.click(within(best()).getByRole("button"));
+    await userEvent.click(
+      within(best()).getByRole("button", { name: /^(Borrow|Connect)/ }),
+    );
     const sheet = await screen.findByRole("dialog", {
       name: "Borrow 500 tUSDC",
     });
+    const facts = within(sheet).getByLabelText("Summary");
+    expect(facts).toHaveTextContent("You lock2,419 ADA");
+    expect(facts).toHaveTextContent("You get500 tUSDC");
+    expect(facts).toHaveTextContent("You repay500 tUSDC");
+    expect(facts).toHaveTextContent(/Repay window.*4–14 Mar 2027/);
+    expect(facts).toHaveTextContent(/Interest.*None/);
+    expect(facts).toHaveTextContent(/Liquidation.*None/);
     expect(sheet).toHaveTextContent(
-      "You lock 2,419 ADA · you get 500 tUSDC · you repay 500 tUSDC by about 11 Mar 2027 · no interest · no liquidation · miss the date and the ADA goes to the lender.",
+      "Miss the window and the ADA goes to the lender.",
     );
     expect(within(sheet).queryByText(/vote|DRep/i)).toBeNull();
     await userEvent.click(
       within(sheet).getByRole("button", { name: "Borrow 500 tUSDC" }),
     );
-    expect(
-      await within(sheet).findByText(/^Loan open\. Repay 500 tUSDC between/),
-    ).toBeInTheDocument();
+    expect(await within(sheet).findByText("Loan open.")).toBeInTheDocument();
     expect(
       within(sheet).getByRole("link", { name: "See loan" }),
     ).toBeInTheDocument();

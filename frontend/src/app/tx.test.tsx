@@ -105,9 +105,33 @@ describe("the sheet: review", () => {
       expect(dialog).toHaveTextContent("4,120 → 1,701");
     });
     expect(dialog).toHaveTextContent("0 → 500");
+    const facts = within(dialog).getByLabelText("Summary");
+    expect(
+      within(facts)
+        .getAllByRole("term")
+        .map((t) => t.firstChild?.textContent),
+    ).toEqual([
+      "You lock",
+      "You get",
+      "You repay",
+      "Repay window",
+      "Interest",
+      "Liquidation",
+    ]);
+    expect(facts).toHaveTextContent("You lock2,419 ADA");
+    expect(
+      within(facts).getByRole("button", { name: "About Repay window" }),
+    ).toHaveAccessibleDescription(/^No early repayment\./);
+    expect(
+      within(facts).getByRole("button", { name: "About Liquidation" }),
+    ).toHaveAccessibleDescription(/staking rewards go to the lender/);
     expect(dialog).toHaveTextContent(
-      "You lock 2,419 ADA · you get 500 tUSDC · you repay 500 tUSDC by about 11 Mar 2027 · no interest · no liquidation · miss the date and the ADA goes to the lender.",
+      "Miss the window and the ADA goes to the lender.",
     );
+    // Details stay collapsed.
+    expect(
+      within(dialog).getByText("Details").closest("details"),
+    ).not.toHaveAttribute("open");
     expect(within(dialog).getByRole("button", { name: TITLE })).toBeEnabled();
     expect(wallet.signTx).not.toHaveBeenCalled();
   });
@@ -146,9 +170,7 @@ describe("the sheet: review", () => {
     const { click } = open(ACCEPT);
     await click();
     expect(
-      await screen.findByText(
-        "The price is being updated. Try again in a minute.",
-      ),
+      await screen.findByText("Price updating. Try again in a minute."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: TITLE })).toBeDisabled();
   });
@@ -198,7 +220,7 @@ describe("the sheet: review", () => {
     const { click } = open(ACCEPT);
     await click();
     expect(
-      await screen.findByText("This offer was taken by someone else. Refresh."),
+      await screen.findByText("Someone else took this offer."),
     ).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: "Back to offers" }),
@@ -214,6 +236,21 @@ describe("the sheet: review", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toHaveFocus();
   });
+
+  it("Esc on an open info tip closes the tip only; the next Esc closes the sheet", async () => {
+    const { click } = open(ACCEPT);
+    await click();
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "About Liquidation" }),
+    );
+    expect(within(dialog).getByRole("tooltip")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("tooltip")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });
 
 describe("the stepper", () => {
@@ -226,9 +263,7 @@ describe("the stepper", () => {
     expect(
       await screen.findByText("Confirming. Usually 20–60 s."),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByText(/^Loan open\. Repay 500 tUSDC between/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Loan open.")).toBeInTheDocument();
     expect(wallet.signTx).toHaveBeenCalledOnce();
     expect(
       screen.getByRole("button", { name: "Add to calendar" }),
@@ -252,7 +287,7 @@ describe("the stepper", () => {
     await click();
     await userEvent.click(await screen.findByRole("button", { name: TITLE }));
     expect(
-      await screen.findByText("You declined in your wallet. Nothing was sent."),
+      await screen.findByText("Declined. Nothing was sent."),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Try again" }),
@@ -274,9 +309,7 @@ describe("the stepper", () => {
     await click();
     await userEvent.click(await screen.findByRole("button", { name: TITLE }));
     expect(
-      await screen.findByText(
-        "This offer was taken by someone else. Refresh and pick another.",
-      ),
+      await screen.findByText("Someone else took this offer."),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Try again" }),
@@ -310,14 +343,10 @@ describe("the stepper", () => {
     await screen.findByText("Confirming. Usually 20–60 s.");
     clock += 91_000;
     expect(
-      await screen.findByText(
-        "Taking longer than usual. Safe to close. We'll let you know.",
-      ),
+      await screen.findByText("Slower than usual. Safe to close."),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(
-      await screen.findByText(/taking longer than usual/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/slower than usual/)).toBeInTheDocument();
   });
 
   it("dropped: not on chain after its validity ends, safe to retry (TX-4)", async () => {
@@ -335,9 +364,7 @@ describe("the stepper", () => {
     // past the validity end (max 1 h without a builder bound) and the landing margin
     clock += 2 * 60 * 60_000;
     expect(
-      await screen.findByText(
-        "It didn't go through. Nothing changed. You can try again.",
-      ),
+      await screen.findByText("Didn't go through. Nothing changed."),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("button", { name: TITLE })).toBeEnabled();
@@ -366,9 +393,7 @@ describe("the stepper", () => {
     const { click } = open(ACCEPT, { wallet });
     await click();
     await userEvent.click(await screen.findByRole("button", { name: TITLE }));
-    expect(
-      await screen.findByText(/We couldn't confirm it was sent/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Not confirmed yet\./)).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /^(Borrow 496 tUSDC|Try again)$/ }),
     ).not.toBeInTheDocument();
@@ -390,7 +415,7 @@ describe("the stepper", () => {
     await userEvent.click(await screen.findByRole("button", { name: TITLE }));
     expect(
       await screen.findByText(
-        "Check your wallet. You'll see 2,419 ADA locked and 500 tUSDC coming to you.",
+        "Check your wallet: 2,419 ADA locked, 500 tUSDC to you.",
       ),
     ).toBeInTheDocument();
     // Only the running step trails "…"; finished and queued steps do not.
@@ -434,10 +459,10 @@ describe("toasts and reloads", () => {
     trackedStore.save(sessionStorage, [live()]);
     open(ACCEPT);
     expect(
-      await screen.findByText("Repay 620 tUSDC: sent. Usually 20–60 s."),
+      await screen.findByText("Repay 620 tUSDC: sent."),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText(/sent\. Usually/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/: sent\./)).not.toBeInTheDocument();
   });
 
   it("a resumed transaction that gets indexed turns into the done toast", async () => {

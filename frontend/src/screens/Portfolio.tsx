@@ -6,11 +6,14 @@ import { useNow } from "../app/useNow";
 import { useWallet } from "../app/wallet";
 import {
   Countdown,
+  Facts,
+  InfoTip,
   Load,
   Notices,
   Pill,
   Skeleton,
   pillTone,
+  WarnLine,
 } from "../components/ui";
 import type { AppConfig } from "../lib/api/schemas";
 import {
@@ -74,7 +77,7 @@ function PortfolioBody({
         if (items.length === 0) {
           return (
             <section className="card empty">
-              <p>No positions yet. Borrow against your ADA, or lend tUSDC.</p>
+              <p>No positions yet.</p>
               <div className="row-actions">
                 <Link className="btn btn-primary" to="/">
                   Browse offers
@@ -98,18 +101,32 @@ function PortfolioBody({
         const rewards = lenderRewards(items);
         return (
           <>
-            <p className="lede page-sub num">
-              {lent} lender token{lent === 1 ? "" : "s"} · {borrowed} borrower
-              token
-              {borrowed === 1 ? "" : "s"}
-              {rewards > 0n && ` · ${formatAda(rewards, 1)} rewards so far`}
-              {next !== null &&
-                ` · next repayment opens ${formatWhen(next, config.dayMs)}`}
-            </p>
+            <Facts
+              className="stat-line"
+              label="Totals"
+              rows={[
+                { label: "Lender tokens", value: String(lent) },
+                { label: "Borrower tokens", value: String(borrowed) },
+                ...(rewards > 0n
+                  ? [{ label: "Rewards so far", value: formatAda(rewards, 1) }]
+                  : []),
+                ...(next !== null
+                  ? [
+                      {
+                        label: "Next repayment",
+                        value: formatWhen(next, config.dayMs),
+                        tip: "When the next repay window of your loans opens.",
+                      },
+                    ]
+                  : []),
+              ]}
+            />
             {syncing && (
               <p className="muted small" role="status">
-                Catching up with the chain; a recent change may take a minute to
-                show.
+                Catching up with the chain.
+                <InfoTip label="syncing">
+                  A recent change may take a minute to show.
+                </InfoTip>
               </p>
             )}
             <Section
@@ -218,13 +235,14 @@ export function PositionCard({
       </div>
       <div className="display num card-sub">
         {formatWhole(v.terms.principalAmount, decimals)} {ticker}{" "}
-        <span className="muted">
-          · {termChip(v.terms.termMs, config.dayMs)} ·{" "}
-          {ratioText(v.terms.ratioBps)}
-        </span>
+        <span className="badge">{termChip(v.terms.termMs, config.dayMs)}</span>{" "}
+        <span className="badge">{ratioText(v.terms.ratioBps)}</span>
       </div>
-      <p className="card-headline">{status.headline}</p>
-      <p className="muted small">{status.detail}</p>
+      <p className="card-headline">
+        {status.headline}
+        {status.tip && <InfoTip label={status.headline}>{status.tip}</InfoTip>}
+      </p>
+      <Facts rows={status.rows} className="card-rows" />
       <div className="card-meta">
         {status.next && (
           <Countdown at={status.next.at} now={now} label={status.next.label} />
@@ -241,16 +259,11 @@ export function PositionCard({
         )}
       />
       {custom && (
-        <p className="well well--warn small">
-          Custom payouts:{" "}
-          {v.terms.rewardsTo !== null &&
-            `rewards to ${shortAddress(v.terms.rewardsTo)}`}
-          {v.terms.rewardsTo !== null && v.terms.proceedsTo !== null && "; "}
-          {v.terms.proceedsTo !== null &&
-            `repayments to ${shortAddress(v.terms.proceedsTo)}`}
-          . If you transfer this token, it keeps paying the old address until
-          the new holder changes it.
-        </p>
+        <WarnLine
+          text="Custom payouts stay after a transfer."
+          tipLabel="custom payouts"
+          tip={customPayoutsTip(v.terms.rewardsTo, v.terms.proceedsTo)}
+        />
       )}
       <div className="row-actions">
         <Link
@@ -266,4 +279,19 @@ export function PositionCard({
       </div>
     </article>
   );
+}
+
+/** Where custom payouts go; they keep paying the old address after a transfer (spec 5). */
+export function customPayoutsTip(
+  rewardsTo: string | null,
+  proceedsTo: string | null,
+): string {
+  const parts = [
+    ...(rewardsTo === null ? [] : [`Rewards to ${shortAddress(rewardsTo)}`]),
+    ...(proceedsTo === null
+      ? []
+      : [`repayments to ${shortAddress(proceedsTo)}`]),
+  ];
+  const list = parts.join("; ");
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)}. If you transfer this token, it keeps paying the old address until the new holder changes it.`;
 }

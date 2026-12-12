@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { CloseButton } from "./Button";
 
 interface Props {
   title: string;
@@ -6,16 +7,28 @@ interface Props {
   children: ReactNode;
   /** "drawer": right side (bottom under 640 px); "dialog": centred */
   variant?: "drawer" | "dialog";
+  /** "wide" (680 px) for a chart, e.g. the ADA price history */
+  size?: "md" | "wide";
+  /** one short line under the title ("Binance daily close, ADA/USDT") */
+  subtitle?: ReactNode;
 }
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, summary, [tabindex]:not([tabindex="-1"])';
 
 /**
- * A sheet over a 40% scrim: labelled, traps focus, Esc closes, and focus
- * returns to what opened it (UX_SPEC.md section 10).
+ * A porcelain sheet over a scrim: it slides in from the right (from the bottom on a phone),
+ * the same edge every time. Labelled, traps focus, Esc closes, and focus returns to what
+ * opened it (UX_SPEC.md section 10).
  */
-export function Sheet({ title, onClose, children, variant = "drawer" }: Props) {
+export function Sheet({
+  title,
+  onClose,
+  children,
+  variant = "drawer",
+  size = "md",
+  subtitle,
+}: Props) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -66,26 +79,25 @@ export function Sheet({ title, onClose, children, variant = "drawer" }: Props) {
       />
       <div
         ref={ref}
-        className={`sheet sheet--${variant}`}
+        className={`sheet sheet--${variant}${size === "wide" ? " sheet--wide" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
         tabIndex={-1}
       >
         <div className="sheet-head">
-          <h2 id={id} className="display">
-            {title}
-          </h2>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={`Close ${title}`}
+          <div>
+            <h2 id={id} className="display">
+              {title}
+            </h2>
+            {subtitle && <p className="sheet-sub">{subtitle}</p>}
+          </div>
+          <CloseButton
+            label={`Close ${title}`}
             onClick={() => {
               close.current();
             }}
-          >
-            ×
-          </button>
+          />
         </div>
         {children}
       </div>

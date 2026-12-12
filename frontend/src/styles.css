@@ -110,68 +110,6 @@ h2.display {
   white-space: nowrap;
 }
 
-/* App shell */
-.app-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  padding: 18px 40px;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 36px;
-  flex-wrap: wrap;
-}
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  color: var(--ink);
-}
-.brand:hover {
-  text-decoration: none;
-  color: var(--ink);
-}
-.wordmark {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 21px;
-  letter-spacing: -0.01em;
-}
-.nav {
-  display: flex;
-  gap: var(--sp-5);
-  align-items: center;
-}
-.nav a {
-  padding: var(--sp-2) 2px;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--muted);
-  border-bottom: 2px solid transparent;
-  transition:
-    border-color var(--dur-2) var(--ease-out),
-    color var(--dur-1);
-}
-.nav a.active {
-  color: var(--ink);
-  font-weight: 600;
-  border-bottom-color: var(--accent);
-}
-.nav a:hover {
-  text-decoration: none;
-  color: var(--ink);
-}
 .chip {
   font-size: 13px;
   font-weight: 500;
@@ -179,44 +117,6 @@ h2.display {
   padding: 6px 12px;
   border-radius: var(--r-pill);
 }
-.main {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: var(--sp-5) 40px 72px;
-}
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-  animation: rise var(--dur-3) var(--ease-out) both;
-}
-.banners {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 40px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-.banner {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  background: var(--surface-2);
-  border-radius: var(--r-control);
-  padding: var(--sp-3) var(--sp-4);
-  font-size: var(--fs-label);
-  display: flex;
-  gap: var(--sp-3);
-  align-items: center;
-  flex-wrap: wrap;
-}
-.banner--warn {
-  background: var(--warning-soft);
-  color: var(--warning);
-  font-weight: 600;
-}
-
 /* Buttons */
 button {
   font-family: inherit;
@@ -482,34 +382,6 @@ button:disabled {
 }
 
 /* Controls */
-.segmented {
-  display: flex;
-  gap: 4px;
-  background: var(--surface-2);
-  padding: 4px;
-  border-radius: var(--r-control);
-}
-.segmented button {
-  flex: 1;
-  min-height: var(--hit);
-  padding: 0 var(--sp-4);
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 15px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition:
-    background-color var(--dur-2) var(--ease-out),
-    color var(--dur-1),
-    box-shadow var(--dur-2);
-}
-.segmented button[aria-checked="true"] {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--sh-1);
-}
 .switch {
   display: inline-flex;
   align-items: center;
@@ -676,8 +548,7 @@ details > summary {
   flex-direction: column;
   gap: 6px;
 }
-.best .eyebrow,
-.best-sub {
+.best .eyebrow {
   color: var(--accent-soft);
 }
 .best-title {
@@ -866,15 +737,6 @@ details > summary {
 .apr-row .pill {
   margin-left: auto;
 }
-.readout-lines {
-  border-top: 1px solid var(--surface-2);
-  padding-top: var(--sp-4);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  font-size: 15px;
-  line-height: 1.45;
-}
 .offer-list {
   list-style: none;
   margin: 0;
@@ -1010,59 +872,6 @@ details > summary {
   list-style: none;
 }
 
-/* Sheets */
-.sheet-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: flex;
-  justify-content: flex-end;
-}
-.sheet-layer--dialog {
-  z-index: 50;
-  justify-content: center;
-  align-items: center;
-}
-.scrim {
-  position: absolute;
-  inset: 0;
-  background: var(--scrim);
-  animation: fade var(--dur-3) var(--ease-out) both;
-}
-.sheet {
-  position: relative;
-  background: var(--surface);
-  box-shadow: var(--sh-3);
-  padding: 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  overflow-y: auto;
-  outline: none;
-}
-.sheet--drawer {
-  width: min(480px, 100%);
-  height: 100%;
-  border-radius: var(--r-sheet) 0 0 var(--r-sheet);
-  animation: from-right var(--dur-3) var(--ease-out) both;
-}
-.sheet--dialog {
-  width: min(440px, calc(100% - 32px));
-  /* A long list (the demo wallets) scrolls inside the dialog instead of running off the screen. */
-  max-height: calc(100vh - 32px);
-  border-radius: var(--r-sheet);
-  animation: rise var(--dur-3) var(--ease-out) both;
-}
-.sheet-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--sp-3);
-}
-.sheet-head h2 {
-  font-size: 26px;
-  font-weight: 700;
-}
 .review,
 .ending,
 .done {
@@ -1079,16 +888,6 @@ details > summary {
   font-size: var(--fs-h2);
   font-weight: 700;
   margin-top: 4px;
-}
-.sentences {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  font-size: 15px;
-  line-height: 1.45;
 }
 /* Disclosures in a sheet or readout: hairline above, no box (one card level only). */
 .whatif,
@@ -1214,49 +1013,6 @@ details > summary {
 .faq dd {
   margin: 4px 0 0;
   color: var(--muted);
-}
-
-/* Toasts */
-.toasts {
-  position: fixed;
-  right: var(--sp-5);
-  bottom: var(--sp-5);
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  width: min(380px, calc(100% - 32px));
-}
-.toast {
-  position: relative;
-  background: var(--ink);
-  color: var(--bg);
-  border-radius: var(--r-control);
-  padding: var(--sp-3) 48px var(--sp-3) var(--sp-4);
-  box-shadow: var(--sh-2);
-  animation: toast-in var(--dur-3) var(--ease-out) both;
-}
-.toast p {
-  margin: 0;
-}
-.toast a {
-  color: var(--accent-soft);
-}
-.toast .icon-btn {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  background: transparent;
-  color: var(--bg);
-}
-.toast--dropped,
-.toast--unknown {
-  background: var(--warning-soft);
-  color: var(--warning);
-}
-.toast--dropped .icon-btn,
-.toast--unknown .icon-btn {
-  color: var(--warning);
 }
 
 /* Skeleton */
@@ -1668,47 +1424,8 @@ legend {
   .book-table .status-cell {
     text-align: right;
   }
-  .sheet-layer {
-    align-items: flex-end;
-  }
-  .sheet--drawer {
-    width: 100%;
-    height: auto;
-    max-height: 92vh;
-    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-    animation-name: from-bottom;
-  }
   .ask-have {
     margin-left: 0;
-  }
-  /* Header: mark and wallet on one line; tabs, network and help below. */
-  .app-header {
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    gap: var(--sp-3) var(--sp-2);
-    padding-top: var(--sp-3);
-    padding-bottom: var(--sp-2);
-  }
-  .header-left,
-  .header-right {
-    display: contents;
-  }
-  .brand {
-    grid-area: 1 / 1;
-  }
-  .header-right > :last-child {
-    grid-area: 1 / 2 / 2 / 4;
-    justify-self: end;
-  }
-  .nav {
-    grid-area: 2 / 1;
-    gap: var(--sp-4);
-  }
-  .header-right > .chip {
-    grid-area: 2 / 2;
-  }
-  .header-right > .icon-btn {
-    grid-area: 2 / 3;
   }
   /* Mobile shows ADA only; tUSDC is in the wallet menu and on Lend. */
   /* The pin and the countdown line say "today"; the label would collide. */
@@ -1764,4 +1481,83 @@ legend {
     max-width: none;
     width: 100%;
   }
+}
+
+.rows dt {
+  display: inline-flex;
+  align-items: center;
+}
+.warn-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-label);
+  padding: 10px 14px;
+}
+.big-yield {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* The end of a line: its tip opens leftward, inside the card. */
+.warn-line .tip-pop {
+  inset-inline-start: auto;
+  inset-inline-end: -4px;
+}
+/* Facts in a strip (market, portfolio totals): label over value, side by side. */
+.rows.stat-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-6);
+  margin: 0;
+}
+.rows.stat-line div {
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+}
+.rows.stat-line dd {
+  text-align: start;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* The best offer, on the accent: rows without hairlines. */
+.best-rows {
+  margin: var(--sp-1) 0 0;
+}
+.best-rows div {
+  justify-content: flex-start;
+  border: 0;
+  padding: 2px 0;
+}
+.best-rows dt {
+  color: var(--accent-soft);
+  min-inline-size: 8em;
+}
+.best-rows dd {
+  text-align: start;
+  font-weight: 600;
+}
+.best .tip-btn {
+  color: var(--accent-soft);
+}
+.best .tip-btn:hover,
+.best .tip-btn:focus-visible {
+  color: var(--on-accent);
+}
+.headline-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.card-rows {
+  margin: 0;
+}
+.offer-line-facts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
 }

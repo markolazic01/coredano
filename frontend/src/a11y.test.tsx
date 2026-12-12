@@ -58,9 +58,13 @@ describe("axe: no violations", () => {
     renderApp("/", { wallet: richWallet(4120) });
     const best = await screen.findByRole("region", { name: "Best for you" });
     await waitFor(() => {
-      expect(within(best).getByRole("button")).toHaveTextContent(/^Borrow/);
+      expect(
+        within(best).getByRole("button", { name: /^Borrow/ }),
+      ).toHaveTextContent(/^Borrow/);
     });
-    await userEvent.click(within(best).getByRole("button"));
+    await userEvent.click(
+      within(best).getByRole("button", { name: /^Borrow/ }),
+    );
     const sheet = await screen.findByRole("dialog");
     expect(
       (await within(sheet).findAllByText(/^You lock/)).length,
@@ -70,9 +74,14 @@ describe("axe: no violations", () => {
 
   it("Lend, with Keep lending and Advanced open", async () => {
     renderApp("/lend", { wallet: richWallet(100, 2000) });
-    await settle(/A borrower would lock about/);
+    await settle(/^~[\d,]+ ADA$/);
     await userEvent.click(screen.getByRole("radio", { name: "Keep lending" }));
     await userEvent.click(screen.getByText("Advanced"));
+    // An info tip open: the popover is part of the page axe checks.
+    await userEvent.click(
+      screen.getByRole("button", { name: "About the yield" }),
+    );
+    expect(screen.getByRole("tooltip")).toBeVisible();
     expect(await violations()).toEqual([]);
   });
 

@@ -30,11 +30,7 @@ describe("Portfolio", () => {
       ),
     );
     renderApp("/portfolio", { wallet: fakeWallet() });
-    expect(
-      await screen.findByText(
-        "No positions yet. Borrow against your ADA, or lend tUSDC.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No positions yet.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Browse offers" })).toHaveAttribute(
       "href",
       "/",
@@ -47,11 +43,12 @@ describe("Portfolio", () => {
 
   it("the summary line: tokens per side, rewards so far, the next repayment", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
-    expect(
-      await screen.findByText(
-        "10 lender tokens · 8 borrower tokens · 44.9 ADA rewards so far · next repayment opens 14 Dec 2026",
-      ),
-    ).toBeInTheDocument();
+    const totals = await screen.findByLabelText("Totals");
+    expect(totals).toHaveTextContent("Lender tokens10");
+    expect(totals).toHaveTextContent("Borrower tokens8");
+    expect(totals).toHaveTextContent("Rewards so far44.9 ADA");
+    expect(totals).toHaveTextContent("Next repayment");
+    expect(totals).toHaveTextContent("14 Dec 2026");
   });
 
   it("one card per token, in five sections", async () => {
@@ -87,9 +84,8 @@ describe("Portfolio", () => {
     const window = within(s).getByRole("article", {
       name: "borrower token, Repayment window open",
     });
-    expect(window).toHaveTextContent(
-      "Repay 620 tUSDC to get your 3,000 ADA back.",
-    );
+    expect(window).toHaveTextContent("Repay 620 tUSDC");
+    expect(window).toHaveTextContent("You get back3,000 ADA");
     expect(window).toHaveTextContent(/Due in \d+ d/);
     expect(
       within(window).getByRole("link", { name: /^Open and act/ }),
@@ -97,7 +93,7 @@ describe("Portfolio", () => {
     const claim = within(s).getByRole("article", {
       name: "lender token, Not repaid",
     });
-    expect(claim).toHaveTextContent("Not repaid. Claim 3,000 ADA.");
+    expect(claim).toHaveTextContent("Claim 3,000 ADA");
     expect(claim).toHaveTextContent("+3.4 ADA rewards so far");
   });
 
@@ -107,8 +103,11 @@ describe("Portfolio", () => {
       name: "lender token, Lent",
     });
     expect(lent).toHaveTextContent("+4.1 ADA rewards so far");
-    expect(lent).toHaveTextContent(
-      /Custom payouts: rewards to addr_test1.*keeps paying the old address until\s+the new holder changes it\./,
+    expect(lent).toHaveTextContent("Custom payouts stay after a transfer.");
+    expect(
+      within(lent).getByRole("button", { name: "About custom payouts" }),
+    ).toHaveAccessibleDescription(
+      /Rewards to addr_test1.*keeps paying the old address until the new holder changes it\./,
     );
   });
 
@@ -127,7 +126,7 @@ describe("Portfolio", () => {
       within(waiting).getByRole("article", {
         name: "lender token, Repaid and reposted",
       }),
-    ).toHaveTextContent("Repaid and reposted. Waiting for the next borrower.");
+    ).toHaveTextContent("Reposted for the next borrower");
   });
 
   it("settled: the orphaned borrower token after a default, and a paid-out position", async () => {
@@ -135,10 +134,9 @@ describe("Portfolio", () => {
     const done = await section("Settled");
     expect(
       within(done).getByRole("article", { name: "borrower token, Defaulted" }),
-    ).toHaveTextContent("Defaulted: the lender took the ADA.");
-    expect(done).toHaveTextContent(
-      "Repaid. 900 tUSDC went to the payout address.",
-    );
+    ).toHaveTextContent("The lender took the ADA");
+    expect(done).toHaveTextContent("Paid out");
+    expect(done).toHaveTextContent("Sent to payout900 tUSDC");
   });
 
   it("a pending transaction marks the card (TX-2)", async () => {
@@ -174,9 +172,7 @@ describe("Portfolio", () => {
     );
     renderApp("/portfolio", { wallet: fakeWallet() });
     expect(
-      await screen.findByText(
-        /Catching up with the chain; a recent change may take a minute to show\./,
-      ),
+      await screen.findByText(/Catching up with the chain\./),
     ).toBeInTheDocument();
   });
 

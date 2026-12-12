@@ -13,6 +13,7 @@ import {
   nav,
   offerPanel,
   ACTIONS,
+  tip,
 } from "./ui.js";
 
 const test = specTest("uc1");
@@ -45,16 +46,13 @@ test("UC1 SM-C01 SM-C02 SM-S01: Pay back offer goes live, in the book, with its 
   await fillLend(lender, { amount, termDays: 30, ratioPct: 300, end: "Pay back" });
   // Risk line from docs/v1/backtest/risk.json: 300% for 30 days is safe, covers a 66.7% fall.
   await expect(offerPanel(lender).getByText(/Safe/)).toBeVisible();
-  await expect(
-    lender
-      .getByRole("region", { name: "Your offer" })
-      .getByText(/covered unless ADA falls more than 66\.7%/),
-  ).toBeVisible();
-  await expect(
-    lender
-      .getByRole("region", { name: "Your offer" })
-      .getByText(/about [\d.]+% a year in ADA while lent/),
-  ).toBeVisible();
+  await expect(tip(offerPanel(lender), "Risk")).toHaveAccessibleDescription(
+    /covered unless ADA falls more than 66\.7%/i,
+  );
+  await expect(offerPanel(lender).getByTestId("yield")).toHaveText(/^~[\d.]+%\/yr/);
+  await expect(tip(offerPanel(lender), "the yield")).toHaveAccessibleDescription(
+    /^In ADA, only while lent\./,
+  );
   await offerPanel(lender).getByRole("button", { name: ACTIONS.post }).click();
   expect(await confirmSheet(lender, ACTIONS.post, DONE.post)).toMatch(DONE.post);
 

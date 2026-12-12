@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { usePrice } from "../app/useMarket";
 import { Sheet } from "./Sheet";
+import { Facts } from "./ui";
 
 /** The "?" sheet: the product in five lines (spec/v1.md section 1), a what-if slider, a short FAQ. */
 export function HowItWorks({ close }: { close: () => void }) {
@@ -11,26 +12,11 @@ export function HowItWorks({ close }: { close: () => void }) {
   return (
     <Sheet title="How it works" onClose={close}>
       <ol className="steps" aria-label="How a loan works">
-        <li>
-          <b>A lender posts an offer:</b> an amount, a collateral ratio, a term,
-          and what happens at the end.
-        </li>
-        <li>
-          <b>A borrower takes it:</b> locks ADA worth ratio × amount at the
-          published price and gets the tUSDC.
-        </li>
-        <li>
-          <b>While it runs,</b> the locked ADA earns staking rewards: 90% to the
-          lender side, 10% to the protocol.
-        </li>
-        <li>
-          <b>At the end,</b> the borrower repays the same amount and takes the
-          ADA back. After the grace period, the lender may take the ADA.
-        </li>
-        <li>
-          <b>Each side is a token.</b> Whoever holds it holds that side; send it
-          to sell your way out.
-        </li>
+        <li>A lender posts an offer.</li>
+        <li>A borrower locks ADA and gets tUSDC.</li>
+        <li>The locked ADA stays staked; its rewards go to the lender.</li>
+        <li>The borrower repays the same amount and gets the ADA back.</li>
+        <li>Each side is a token you can send.</li>
       </ol>
       <div className="whatif-row card-inset">
         <label htmlFor="hiw-drop">If ADA drops {drop}%</label>
@@ -45,15 +31,29 @@ export function HowItWorks({ close }: { close: () => void }) {
             setDrop(Number(e.target.value));
           }}
         />
-        <p aria-live="polite">
-          {worth >= 500
-            ? `A 500 tUSDC loan against ADA once worth $1,500: the ADA is now worth $${Math.round(worth).toLocaleString("en-US")}. Nothing is sold. You repay 500 and get it all back.`
-            : `The ADA is now worth $${Math.round(worth).toLocaleString("en-US")}, less than the 500 owed. Nothing is sold: you may repay, or keep the tUSDC and let the lender take the ADA.`}
-        </p>
+        <div aria-live="polite">
+          <Facts
+            label="A 500 tUSDC loan against $1,500 of ADA"
+            rows={[
+              {
+                label: "ADA now worth",
+                value: `$${Math.round(worth).toLocaleString("en-US")}`,
+              },
+              { label: "You owe", value: "500 tUSDC" },
+              {
+                label: "Sold",
+                value: "Nothing",
+                tip:
+                  worth >= 500
+                    ? "You repay 500 and get all the ADA back."
+                    : "You may repay, or keep the tUSDC and let the lender take the ADA.",
+              },
+            ]}
+          />
+        </div>
         {price.state === "ready" && (
           <p className="small muted">
-            Published price today: 1 ADA = {price.data.adaPrice.toFixed(2)}{" "}
-            tUSDC.
+            Today: 1 ADA = {price.data.adaPrice.toFixed(2)} tUSDC
           </p>
         )}
       </div>

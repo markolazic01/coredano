@@ -1,53 +1,82 @@
-/* YieldLoan design tokens. Light is primary; dark via [data-theme="dark"]
-   (or prefers-color-scheme when no data-theme set). Contrast = WCAG 2.x, computed. */
+/* YieldLoan design tokens: porcelain, ultramarine, vermilion (the approved redesign,
+   docs/v1/design/README.md; values from its yl.css and the Design kit tokens.css).
+   Light is the signature; dark follows the system, and data-theme="light|dark" on <html>
+   overrides it. Contrast = WCAG 2.x, computed (src/tokens.test.ts checks the text pairs). */
 /* Fonts are self-hosted through @fontsource (main.tsx): no third-party request. */
 
 :root {
-  /* Colour: light (Cloud Dancer base, phthalo accent, marigold spark) */
-  --bg: #f4f1ea; /* app background */
-  --surface: #fffdf8; /* cards, sheets */
-  --surface-2: #eae5d9; /* wells, segmented track, disabled fill */
-  --line: #ddd6c6; /* 1px hairlines (decorative, non-text) */
-  --ink: #17211c; /* text. ink/bg 14.65 AAA; ink/surface 16.26 AAA */
-  --muted: #5c6560; /* secondary text. /bg 5.34 AA; /surface 5.93 AA; /surface-2 4.79 AA */
-  --decor: #8c857a; /* decorative only (3.59 on surface) - never text */
+  color-scheme: light;
+  /* Surfaces */
+  --bg: #f3f6ff; /* mist-white work surface */
+  --bg-glow: #fbfcff; /* top-left light of the page gradient */
+  --bg-deep: #e9eefc; /* bottom-right of the page gradient */
+  --surface: #fcfdff; /* porcelain: cards, sheets */
+  --surface-2: #ebeffa; /* mist: recessed controls, tracks, wells */
+  --line: #d6def2; /* 1px hairlines (decorative, non-text) */
+  --control-line: #78839d; /* control boundaries: 3.7:1 on surface (non-text 3:1) */
 
-  --accent: #0f5c4a; /* phthalo: CTA, links, focus. /bg 7.03 AAA; /surface 7.80 AAA */
-  --accent-hover: #0a4a3b; /* on-accent text on hover 10.05 */
-  --on-accent: #fffdf8; /* text on accent button 7.80 AAA */
-  --accent-soft: #d7ebe2; /* fillable chip, selected row. accent text on it 6.37 AA */
+  /* Text */
+  --ink: #191b24; /* amounts, text. /surface 16.9 AAA */
+  --muted: #535e79; /* labels, explanations. /surface 6.4; /surface-2 5.6 AA */
+  --decor: #7381a5; /* decorative only - never text */
 
-  --spark: #f2b33d; /* marigold: rewards ONLY, fill only. ink on it 8.89 AAA. spark text on light 1.83 FAIL */
-  --spark-soft: #fbe3a6; /* reward chip bg. ink on it 13.09 AAA */
+  /* Ultramarine: primary, selected, reward figures */
+  --accent: #2048fa; /* /surface 6.1 AA; white on it 6.2 AA */
+  --accent-hover: #1238d8;
+  --on-accent: #ffffff;
+  --accent-soft: #e6ecff; /* selected fill; accent text on it 5.3 AA */
+  --accent-edge: #1435c4; /* the contact line under a solid accent button */
 
-  --success: #1e7a4c; /* /surface 5.24 AA */
-  --warning: #9a5b00; /* /surface 5.34 AA */
-  --warning-soft: #fbebd0; /* warning text on it 4.62 AA */
-  --danger: #b3261e; /* /surface 6.43 AA. action-required only */
-  --danger-soft: #f9deda; /* danger text on it 5.13 AA */
+  /* Vermilion: a small index dot or a point in time, and error states. Never small text on white. */
+  --vermilion: #ff491a;
+  --index: var(--vermilion);
+  --err: #c2330d; /* error text. /surface 5.5 AA */
 
-  /* Data series (marks; blue also OK as text 4.63 AA; coral marks only 3.5) */
-  --series-ada: #0f5c4a;
+  /* Rewards wear the accent (the old marigold spark is retired). */
+  --spark: var(--accent);
+  --spark-soft: var(--accent-soft);
+
+  /* Status: always with a word or icon */
+  --success: #126547; /* /success-soft 6.3 AA */
+  --success-soft: #e1f6ed;
+  --warning: #8d4007; /* /warning-soft 6.5 AA */
+  --warning-soft: #fff0dc;
+  --danger: #ac2916; /* /danger-soft 5.9 AA */
+  --danger-soft: #ffe9e5;
+
+  /* Data marks (dataviz skill: one series, 2px line, ~10% area; validated vs surface) */
+  --chart-line: #2048fa;
+  --chart-area: rgb(32 72 250 / 10%);
+  --ribbon-light: color-mix(
+    in srgb,
+    var(--accent) 35%,
+    #fff
+  ); /* the light loop */
+  --series-ada: var(--chart-line);
   --series-principal: #3d6fd8;
-  --series-reward: #f2b33d;
+  --series-reward: var(--accent);
   --series-extra: #d9653b;
 
-  --scrim: rgba(23, 33, 28, 0.4);
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  --scrim: rgb(16 24 55 / 38%);
+  --focus-ring: 0 0 0 3px var(--surface), 0 0 0 6px var(--accent);
 
-  /* Typography */
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-ui: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
-  --font-mono:
-    "JetBrains Mono", ui-monospace, monospace; /* hashes/addresses only */
-  --num: tabular-nums; /* font-variant-numeric for all amounts */
+  /* Typography: one family carries headings and data; mono only for hashes and addresses. */
+  --font-ui: "Inter Tight", "Helvetica Neue", helvetica, arial, sans-serif;
+  --font-display: var(--font-ui);
+  --font-mono: "JetBrains Mono", ui-monospace, menlo, monospace;
+  --num: lining-nums tabular-nums; /* font-variant-numeric for all amounts */
 
-  --fs-display: 44px;
-  --lh-display: 48px;
-  --ls-display: -0.02em;
-  --fw-display: 700;
-  --fs-h1: 30px;
-  --lh-h1: 36px;
+  --fs-fig: 56px; /* principal figure */
+  --lh-fig: 56px;
+  --ls-fig: -0.045em;
+  --fs-fig-sm: 40px;
+  --lh-fig-sm: 44px;
+  --fs-display: 34px;
+  --lh-display: 40px;
+  --ls-display: -0.03em;
+  --fw-display: 600;
+  --fs-h1: 34px;
+  --lh-h1: 40px;
   --fw-h1: 600;
   --fs-h2: 22px;
   --lh-h2: 28px;
@@ -58,10 +87,10 @@
   --fs-label: 14px;
   --lh-label: 20px;
   --fw-label: 500;
-  --fs-caption: 12px;
-  --lh-caption: 16px;
+  --fs-caption: 13px;
+  --lh-caption: 18px;
   --fw-caption: 500;
-  --ls-caption: 0.02em;
+  --ls-caption: 0.01em;
 
   /* Spacing (4pt grid) */
   --sp-1: 4px;
@@ -72,62 +101,138 @@
   --sp-6: 32px;
   --sp-7: 48px;
   --sp-8: 64px;
-  --card-pad: var(--sp-5);
-  --card-gap: var(--sp-4);
-  --content-max: 1120px;
+  --card-pad: 28px;
+  --card-gap: var(--sp-5);
+  --content-max: 1200px;
   --hit: 40px;
   --hit-touch: 44px;
 
   /* Radii */
-  --r-chip: 6px;
+  --r-chip: 8px;
   --r-control: 12px;
-  --r-card: 20px;
-  --r-sheet: 28px;
+  --r-tile: 16px;
+  --r-card: 22px;
+  --r-sheet: 26px;
   --r-pill: 999px;
 
-  /* Shadows (warm ink tint, never grey-black) */
-  --sh-1: 0 1px 2px rgba(23, 33, 28, 0.06);
-  --sh-2: 0 6px 20px -8px rgba(23, 33, 28, 0.18); /* hover, popover */
-  --sh-3: 0 24px 48px -16px rgba(23, 33, 28, 0.24); /* sheets */
+  /* Porcelain: a light rim, a contact shadow and a wide blue-grey penumbra, lit from upper left */
+  --sh-1:
+    inset 0 1px 0 #fff, 0 1px 2px rgb(34 54 110 / 7%),
+    0 6px 20px -9px rgb(31 56 123 / 14%);
+  --sh-2:
+    inset 0 1px 0 #fff, 0 2px 4px rgb(34 54 110 / 7%),
+    0 16px 36px -14px rgb(27 49 117 / 19%);
+  --sh-3:
+    inset 0 1px 0 #fff, 0 4px 10px rgb(25 40 87 / 9%),
+    0 32px 72px -20px rgb(26 47 109 / 24%);
+  --sh-accent:
+    inset 0 1px 0 rgb(255 255 255 / 28%), 0 1px 0 var(--accent-edge),
+    0 10px 24px -10px rgb(32 72 250 / 55%);
+  --sh-accent-hover:
+    inset 0 1px 0 rgb(255 255 255 / 28%), 0 1px 0 var(--accent-edge),
+    0 14px 30px -10px rgb(32 72 250 / 60%);
+  --sh-ink:
+    inset 0 1px 0 rgb(255 255 255 / 14%), 0 1px 0 #000,
+    0 10px 22px -12px rgb(25 27 36 / 60%);
 
-  /* Motion */
+  /* Motion: presses 120 ms, changes 200 ms, sheets and pages 300-320 ms */
   --dur-1: 120ms; /* press, hover, chip */
   --dur-2: 200ms; /* row, pill, tooltip */
-  --dur-3: 320ms; /* sheet, page, toast */
+  --dur-3: 300ms; /* sheet, page, toast */
+  --dur-nav: 320ms; /* the nav pill's spring */
+  --dur-shake: 150ms; /* an error line, at most 150 ms */
+  --dur-draw: 900ms; /* the ribbon draws in */
+  --dur-flow: 5.2s; /* the one slow light loop, only where rewards accrue */
   --dur-roll: 300ms;
   --dur-flash: 600ms;
   --dur-shimmer: 1400ms;
-  --stagger: 30ms; /* cap 8 items */
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); /* enter */
-  --ease-in: cubic-bezier(0.4, 0, 1, 1); /* exit, ~0.7x enter duration */
-  /* Spring (Motion): { type: "spring", stiffness: 420, damping: 32 } */
-  --press-scale: 0.97;
+  --stagger: 40ms; /* cap 9 items */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: var(--ease); /* enter */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1); /* exit */
+  --spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --press-scale: 0.985;
+  --press-scale-sm: 0.95;
   --dim-unfillable: 0.55;
 }
 
-[data-theme="dark"] {
-  --bg: #101512;
-  --surface: #18201b;
-  --surface-2: #222c26;
-  --line: #2e3932;
-  --ink: #eef0e9; /* /bg 16.06 AAA */
-  --muted: #a3ada6; /* /surface 7.20 AAA */
-  --decor: #6b756f;
-  --accent: #5fd3a8; /* /bg 9.99; /surface 9.01 */
-  --accent-hover: #7addb8;
-  --on-accent: #101512; /* on accent 9.99 AAA */
-  --accent-soft: #1d3a30;
-  --spark: #e8b04a; /* /bg 9.44 (dark only: may be text) */
-  --spark-soft: #3a2f17;
-  --success: #6fd49b; /* /surface 9.17 */
-  --warning: #f2c46b; /* /surface 10.21 */
-  --warning-soft: #3a2e14;
-  --danger: #f0a89f; /* /surface 8.57 */
-  --danger-soft: #3d1f1b;
-  --scrim: rgba(0, 0, 0, 0.55);
-  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --sh-2: 0 6px 20px -8px rgba(0, 0, 0, 0.5);
-  --sh-3: 0 24px 48px -16px rgba(0, 0, 0, 0.6);
+/* Dark: its own steps, not a flip (the design's dark frame). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101525;
+  --bg-glow: #161d33;
+  --bg-deep: #101525;
+  --surface: #1a2135;
+  --surface-2: #252f47;
+  --line: #374360;
+  --control-line: #8290b0;
+  --ink: #f5f7ff;
+  --muted: #bbc6e1;
+  --decor: #92a2c6;
+  --accent: #98b1ff;
+  --accent-hover: #b6c8ff;
+  --on-accent: #0e1731;
+  --accent-soft: #253767;
+  --accent-edge: #0b0f1c;
+  --vermilion: #ff7547;
+  --err: #ff8f6b;
+  --success: #81dfb7;
+  --success-soft: #123e35;
+  --warning: #ffd289;
+  --warning-soft: #4a331a;
+  --danger: #ffa799;
+  --danger-soft: #512525;
+  --chart-line: #7390ff;
+  --chart-area: rgb(115 144 255 / 12%);
+  --ribbon-light: #e6ecff;
+  --scrim: rgb(3 5 15 / 60%);
+  --sh-1: inset 0 1px 0 #ffffff12, 0 3px 14px #0003;
+  --sh-2: inset 0 1px 0 #ffffff16, 0 12px 30px #0004;
+  --sh-3: inset 0 1px 0 #ffffff18, 0 24px 60px #0006;
+  --sh-accent: inset 0 1px 0 rgb(255 255 255 / 30%), 0 10px 24px -12px #0008;
+  --sh-accent-hover:
+    inset 0 1px 0 rgb(255 255 255 / 30%), 0 14px 30px -12px #000a;
+  --sh-ink: inset 0 1px 0 rgb(0 0 0 / 10%), 0 10px 22px -12px #0008;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #101525;
+    --bg-glow: #161d33;
+    --bg-deep: #101525;
+    --surface: #1a2135;
+    --surface-2: #252f47;
+    --line: #374360;
+    --control-line: #8290b0;
+    --ink: #f5f7ff;
+    --muted: #bbc6e1;
+    --decor: #92a2c6;
+    --accent: #98b1ff;
+    --accent-hover: #b6c8ff;
+    --on-accent: #0e1731;
+    --accent-soft: #253767;
+    --accent-edge: #0b0f1c;
+    --vermilion: #ff7547;
+    --err: #ff8f6b;
+    --success: #81dfb7;
+    --success-soft: #123e35;
+    --warning: #ffd289;
+    --warning-soft: #4a331a;
+    --danger: #ffa799;
+    --danger-soft: #512525;
+    --chart-line: #7390ff;
+    --chart-area: rgb(115 144 255 / 12%);
+    --ribbon-light: #e6ecff;
+    --scrim: rgb(3 5 15 / 60%);
+    --sh-1: inset 0 1px 0 #ffffff12, 0 3px 14px #0003;
+    --sh-2: inset 0 1px 0 #ffffff16, 0 12px 30px #0004;
+    --sh-3: inset 0 1px 0 #ffffff18, 0 24px 60px #0006;
+    --sh-accent: inset 0 1px 0 rgb(255 255 255 / 30%), 0 10px 24px -12px #0008;
+    --sh-accent-hover:
+      inset 0 1px 0 rgb(255 255 255 / 30%), 0 14px 30px -12px #000a;
+    --sh-ink: inset 0 1px 0 rgb(0 0 0 / 10%), 0 10px 22px -12px #0008;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -135,11 +240,15 @@
     --dur-1: 0ms;
     --dur-2: 0ms;
     --dur-3: 0ms;
+    --dur-nav: 0ms;
+    --dur-shake: 0ms;
+    --dur-draw: 0ms;
     --dur-roll: 0ms;
     --dur-flash: 0ms;
     --dur-shimmer: 0ms;
     --stagger: 0ms;
     --press-scale: 1;
+    --press-scale-sm: 1;
     --dur-fade: 120ms; /* only opacity fades allowed */
   }
 }

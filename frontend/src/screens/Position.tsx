@@ -2,19 +2,22 @@ import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { useTx } from "../app/tx";
 import { useApi } from "../app/useApi";
-import { useConfig, usePools, usePrice } from "../app/useMarket";
+import { useConfig, usePrice } from "../app/useMarket";
 import { useNow } from "../app/useNow";
 import { useWallet } from "../app/wallet";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { CalendarButton } from "../components/TxSheet";
 import {
   Countdown,
+  Facts,
+  InfoTip,
   Load,
   Notices,
   Pill,
   RiskBadge,
   Skeleton,
   pillTone,
+  WarnLine,
 } from "../components/ui";
 import { ApiError } from "../lib/api/client";
 import type {
@@ -30,7 +33,6 @@ import {
   formatToken,
   formatWhen,
   formatWhole,
-  poolLabel,
   shortAddress,
 } from "../lib/format";
 import { addressProblem } from "../lib/lendForm";
@@ -71,10 +73,7 @@ export default function Position() {
     return (
       <section className="card empty">
         <h1 className="display">No such position yet.</h1>
-        <p className="muted">
-          If it was just created, it shows up here within a minute. Otherwise
-          check the link.
-        </p>
+        <p className="muted">Just created? It shows up within a minute.</p>
         <Link className="btn btn-secondary" to="/portfolio">
           Back to portfolio
         </Link>
@@ -119,8 +118,6 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
   const { wallet } = useWallet();
   const { viewer, items } = useViewer(p.id);
   const price = usePrice();
-  const pools = usePools();
-  const poolList = pools.state === "ready" ? pools.data.pools : [];
   const quotePrice =
     price.state === "ready" && price.data.fresh ? price.data : null;
   const { decimals, ticker } = config.principal;
@@ -156,8 +153,8 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
     null;
   const title =
     p.state === "offer"
-      ? `Offer · ${formatWhole(p.terms.principalAmount, decimals)} ${ticker}`
-      : `Loan · ${formatWhole(p.terms.principalAmount, decimals)} ${ticker}`;
+      ? `${formatWhole(p.terms.principalAmount, decimals)} ${ticker} offer`
+      : `${formatWhole(p.terms.principalAmount, decimals)} ${ticker} loan`;
 
   return (
     <>
@@ -187,10 +184,15 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
             <span className="tag-caps">You hold the borrower token</span>
           )}
         </div>
-        <p className="lede position-headline" role="status">
-          {status.headline}
-        </p>
-        <p className="muted">{status.detail}</p>
+        <div className="headline-row">
+          <p className="lede position-headline" role="status">
+            {status.headline}
+          </p>
+          {status.tip && (
+            <InfoTip label={status.headline}>{status.tip}</InfoTip>
+          )}
+        </div>
+        <Facts rows={status.rows} label="Status" />
         {status.next && (
           <Countdown at={status.next.at} now={now} label={status.next.label} />
         )}
@@ -221,27 +223,31 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
           config={config}
           unit={unitOf("lender")}
         >
-          <dl className="rows">
-            <Row
-              label="Rewards so far"
-              value={formatAda(p.stake.earnedLovelace)}
-            />
-            <Row
-              label="Ready to withdraw"
-              value={formatAda(p.stake.withdrawableLovelace)}
-            />
-            <Row
-              label="Withdrawn"
-              value={formatAda(p.stake.withdrawnLovelace)}
-            />
-            <Row label="Stake pool" value={poolLabel(poolList, p.stake.pool)} />
-            {p.estYieldPct !== null && (
-              <Row
-                label="Estimated yield"
-                value={`about ${formatPct(p.estYieldPct)} a year in ADA while lent`}
-              />
-            )}
-          </dl>
+          <Facts
+            rows={[
+              {
+                label: "Rewards so far",
+                value: formatAda(p.stake.earnedLovelace),
+              },
+              {
+                label: "Ready to withdraw",
+                value: formatAda(p.stake.withdrawableLovelace),
+              },
+              {
+                label: "Withdrawn",
+                value: formatAda(p.stake.withdrawnLovelace),
+              },
+              ...(p.estYieldPct === null
+                ? []
+                : [
+                    {
+                      label: "Est. yield",
+                      value: `~${formatPct(p.estYieldPct)} /yr`,
+                      tip: "In ADA, only while lent. An estimate, never a promise.",
+                    },
+                  ]),
+            ]}
+          />
         </SidePanel>
       )}
       {viewer.borrower && (
@@ -253,31 +259,35 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
           config={config}
           unit={unitOf("borrower")}
         >
-          <dl className="rows">
-            <Row
-              label="You repay"
-              value={formatToken(p.terms.principalAmount, decimals, ticker)}
-            />
-            <Row
-              label="You get back"
-              value={
-                p.collateralLovelace === null
-                  ? "—"
-                  : formatAda(p.collateralLovelace)
-              }
-            />
-            <Row
-              label="Interest"
-              value="none; the staking rewards go to the lender"
-            />
-          </dl>
+          <Facts
+            rows={[
+              {
+                label: "You repay",
+                value: formatToken(p.terms.principalAmount, decimals, ticker),
+              },
+              {
+                label: "You get back",
+                value:
+                  p.collateralLovelace === null
+                    ? "—"
+                    : formatAda(p.collateralLovelace),
+              },
+              {
+                label: "Interest",
+                value: "None",
+                tip: "The staking rewards of the locked ADA go to the lender.",
+              },
+            ]}
+          />
         </SidePanel>
       )}
       {viewer.oldBorrower && !viewer.borrower && (
         <section className="card notice" aria-label="Your old borrower token">
           <p>
-            You hold a borrower token of an earlier loan from this position.
-            That loan defaulted; the token no longer does anything.
+            Old borrower token: no longer does anything.
+            <InfoTip label="the old borrower token">
+              It is from an earlier loan of this position, which defaulted.
+            </InfoTip>
           </p>
         </section>
       )}
@@ -290,58 +300,59 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
           config={config}
           unit={null}
           price={quotePrice}
-        >
-          {acts.anyone.some((a) => a.id === "take") && (
-            <p className="muted">
-              Borrow from this offer on the Borrow page, or here: you'll see
-              exactly what you lock and repay before signing.
-            </p>
-          )}
-        </SidePanel>
+        ></SidePanel>
       )}
 
       <details className="card details" open={side === null}>
         <summary className="strong">Terms and history</summary>
-        <dl className="rows">
-          <Row
-            label="Amount"
-            value={formatToken(p.terms.principalAmount, decimals, ticker)}
-          />
-          <Row label="Collateral" value={ratioText(p.terms.ratioBps)} />
-          <Row
-            label="Least ADA locked"
-            value={formatAda(p.terms.minCollateralLovelace)}
-          />
-          <Row label="Term" value={termWords(p.terms.termMs, dayMs)} />
-          <Row
-            label="Rewards go to"
-            value={
-              p.terms.rewardsTo === null
-                ? "the lender token holder"
-                : shortAddress(p.terms.rewardsTo)
-            }
-          />
-          <Row
-            label="Repayments go to"
-            value={
-              p.terms.proceedsTo === null
-                ? "the lender token holder"
-                : shortAddress(p.terms.proceedsTo)
-            }
-          />
-          <Row label="Loan number" value={String(p.cycle + 1)} />
-          <Row label="Reserve" value={formatAda(p.reserveLovelace)} />
-          {p.risk && (
-            <Row
-              label="Back-test"
-              value={`${riskLine(p.risk)}; ${formatPct(p.risk.defaultPct)} defaulted`}
-            />
-          )}
-          <Row
-            label="Stake account"
-            value={shortAddress(p.stake.rewardAddress)}
-          />
-        </dl>
+        <Facts
+          label="Terms"
+          rows={[
+            {
+              label: "Amount",
+              value: formatToken(p.terms.principalAmount, decimals, ticker),
+            },
+            { label: "Collateral", value: ratioText(p.terms.ratioBps) },
+            {
+              label: "Least ADA locked",
+              value: formatAda(p.terms.minCollateralLovelace),
+            },
+            { label: "Term", value: termWords(p.terms.termMs, dayMs) },
+            {
+              label: "Rewards to",
+              value:
+                p.terms.rewardsTo === null
+                  ? "Lender token holder"
+                  : shortAddress(p.terms.rewardsTo),
+            },
+            {
+              label: "Repayments to",
+              value:
+                p.terms.proceedsTo === null
+                  ? "Lender token holder"
+                  : shortAddress(p.terms.proceedsTo),
+            },
+            { label: "Loan number", value: String(p.cycle + 1) },
+            {
+              label: "Reserve",
+              value: formatAda(p.reserveLovelace),
+              tip: "A little ADA kept at the position; it comes back on close.",
+            },
+            ...(p.risk
+              ? [
+                  {
+                    label: "Back-test",
+                    value: `${formatPct(p.risk.defaultPct)} defaulted`,
+                    tip: `Since Apr 2018: ${riskLine(p.risk)}.`,
+                  },
+                ]
+              : []),
+            {
+              label: "Stake account",
+              value: shortAddress(p.stake.rewardAddress),
+            },
+          ]}
+        />
         <h2 className="display small-head">History</h2>
         <ol className="events">
           {p.events
@@ -349,9 +360,9 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
             .map((e) => (
               <li key={e.txHash + e.type} className="num">
                 <span>{eventText(e)}</span>{" "}
-                <span className="muted small">
-                  {formatWhen(e.time, dayMs)} ·{" "}
-                  <span className="mono">{e.txHash.slice(0, 8)}…</span>
+                <span className="muted small">{formatWhen(e.time, dayMs)}</span>{" "}
+                <span className="muted small mono">
+                  {e.txHash.slice(0, 8)}…
                 </span>
               </li>
             ))}
@@ -380,15 +391,6 @@ export function eventText(e: EventView): string {
   return `${EVENT_TEXT[e.type]}${e.cycle > 0 ? ` (loan ${String(e.cycle + 1)})` : ""}`;
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
-}
-
 /** Opened → repay window → due → grace → claimable (spec 4.1); renewable: the period and the notice. */
 function LoanClock({
   p,
@@ -407,13 +409,26 @@ function LoanClock({
       <section className="card stack" aria-label="Renewal">
         <h2 className="display">
           Renews every {termWords(p.terms.termMs, dayMs)}
+          <InfoTip label="renewal">
+            No transaction is needed to renew. Without notice there is no due
+            date and no repayment.
+          </InfoTip>
         </h2>
-        <p>
-          {r
-            ? `Next renewal ${formatWhen(r.nextPeriodEnd, dayMs)}. Give notice by ${formatWhen(r.noticeBy, dayMs)} to end it then.`
-            : "No transaction is needed to renew."}{" "}
-          Without notice there is no due date and no repayment.
-        </p>
+        {r && (
+          <Facts
+            rows={[
+              {
+                label: "Next renewal",
+                value: formatWhen(r.nextPeriodEnd, dayMs),
+              },
+              {
+                label: "Notice by",
+                value: formatWhen(r.noticeBy, dayMs),
+                tip: "Notice by then ends it at the next renewal.",
+              },
+            ]}
+          />
+        )}
       </section>
     );
   }
@@ -450,10 +465,6 @@ function LoanClock({
           title={`Repay ${formatToken(p.terms.principalAmount, config.principal.decimals, config.principal.ticker)}`}
           now={now}
         />
-        <span className="muted small">
-          Repay window {formatWhen(repayFrom, dayMs)} –{" "}
-          {formatWhen(claimFrom, dayMs)} (grace included)
-        </span>
       </div>
     </section>
   );
@@ -510,9 +521,12 @@ function Gauge({
       </div>
       <p className="small muted">
         {formatAda(p.collateralLovelace, 0)} at 1 ADA ={" "}
-        {price.adaPrice.toFixed(2)} {ticker} (the protocol's published price,
-        for information only). The mark is 1×: below it the ADA is worth less
-        than the repayment. Nothing is ever sold; there is no liquidation.
+        {price.adaPrice.toFixed(2)} {ticker}
+        <InfoTip label="the gauge">
+          The protocol's published price, for information only. The mark is 1×:
+          below it the ADA is worth less than the repayment. Nothing is ever
+          sold; there is no liquidation.
+        </InfoTip>
       </p>
     </section>
   );
@@ -592,7 +606,7 @@ function SidePanel({
       {children}
       {busy && (
         <p className="pill pill--neutral shimmer" role="status">
-          A transaction for this position is confirming.
+          Confirming a transaction…
         </p>
       )}
       <div className="action-grid">
@@ -706,9 +720,7 @@ function PayoutsForm({
         />
         {pp && <span className="field-error">{pp}</span>}
       </label>
-      <p className="small muted">
-        Empty means: whoever holds the lender token.
-      </p>
+      <p className="small muted">Empty pays the lender token holder.</p>
       <button
         type="submit"
         className="btn btn-primary"
@@ -745,9 +757,8 @@ function TransferForm({
         if (to.trim() !== "" && problem === null) onReview(to.trim());
       }}
     >
-      <p>
-        Send your {side} token to another address: whoever holds it holds the{" "}
-        {side} side, at once.
+      <p className="small muted">
+        The new holder gets the {side} side at once.
       </p>
       <label className="stack-tight">
         <span className="strong small">To address</span>
@@ -763,14 +774,20 @@ function TransferForm({
         />
         {problem && <span className="field-error">{problem}</span>}
       </label>
-      <p className="well well--warn small">
-        Sending to a wrong address is permanent.
-        {custom &&
-          " This position has a custom payout address: it keeps paying the old address until the new holder changes it."}
-      </p>
+      <WarnLine text="Sending to a wrong address is permanent." />
+      {custom && (
+        <WarnLine
+          text="Custom payouts keep paying the old address."
+          tipLabel="custom payouts"
+          tip="This position has a custom payout address: it keeps paying the old address until the new holder changes it."
+        />
+      )}
       <p className="small muted">
-        Selling on a marketplace is on the roadmap. For now, send the token to
-        the buyer, or list it on any Cardano marketplace yourself.
+        Marketplace: on the roadmap.
+        <InfoTip label="selling">
+          For now, send the token to the buyer, or list it on any Cardano
+          marketplace yourself.
+        </InfoTip>
       </p>
       <button
         type="submit"

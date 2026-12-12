@@ -3,7 +3,7 @@
 // countdown that reaches the repay window enables Repay without a refetch.
 // Everything here is pure: screens render what these functions answer.
 import type { ActionId, EventView, Phase, PositionView } from "./api/schemas";
-import { formatWhen } from "./format";
+import { formatSpan, formatWhen } from "./format";
 
 /** INTERFACES.md 3.2: a built transaction leaves at least this long to submit. */
 export const SUBMIT_MARGIN_MS = 60_000;
@@ -283,18 +283,28 @@ export function noticeDue(
 }
 
 // ---------------------------------------------------------------------------
-// What a card says (spec 7: every state has a screen state, never blank)
+// What a card says (spec 7: every state has a screen state, never blank). Owner decision
+// (12 Dec): one short headline, then facts as label / value rows; explanations in a tip.
 
 export type Tone = "ok" | "warn" | "danger" | "neutral" | "reward" | "accent";
+
+/** One fact on a card: a 1-3 word label, a value with its unit, an optional tip. */
+export interface StatusRow {
+  label: string;
+  value: string;
+  tip?: string;
+}
 
 export interface Status {
   /** the short pill: "Waiting for a borrower" */
   pill: string;
   tone: Tone;
-  /** the card's main sentence */
+  /** the card's one short line: "Repay 620 tUSDC" */
   headline: string;
-  /** one supporting line */
-  detail: string;
+  /** the explanation behind the headline, for an info tip */
+  tip: string | null;
+  /** the facts, at most three */
+  rows: StatusRow[];
   /** the next date that matters, for the countdown */
   next: { label: string; at: number } | null;
   /** needs this holder to act now */
@@ -319,17 +329,23 @@ export function statusOf(
   c: StatusCtx,
 ): Status {
   const when = (t: number) => formatWhen(t, c.dayMs);
+  const span = (a: number, b: number) => formatSpan(a, b, c.dayMs);
   const phase = phaseAt(v, c.now);
   const principal = c.tok(v.terms.principalAmount);
   const collateral =
     v.collateralLovelace === null ? "the ADA" : c.ada(v.collateralLovelace);
+  const locked: StatusRow[] =
+    v.collateralLovelace === null
+      ? []
+      : [{ label: "Locked", value: c.ada(v.collateralLovelace) }];
   // An old borrower token: its loan was repaid (burned, so never listed) or defaulted.
   if (side === "borrower" && !current) {
     return {
       pill: "Defaulted",
       tone: "danger",
-      headline: "Defaulted: the lender took the ADA.",
-      detail: `This loan was not repaid in time. You kept the ${c.ticker}; this token no longer does anything.`,
+      headline: "The lender took the ADA",
+      tip: `Not repaid in time. You kept the ${c.ticker}; this token no longer does anything.`,
+      rows: [],
       next: null,
       urgent: false,
     };
@@ -341,14 +357,17 @@ export function statusOf(
         pill: reposted ? "Repaid and reposted" : "Waiting for a borrower",
         tone: "neutral",
         headline: reposted
-          ? "Repaid and reposted. Waiting for the next borrower."
+          ? "Reposted for the next borrower"
           : side === "lender"
-            ? "Offer live. Waiting for a borrower."
-            : `Offer: ${principal} for ${String(v.terms.ratioBps / 100)}% collateral.`,
-        detail:
-          v.expiresAt === null
-            ? "Open until you close it."
-            : `Open until ${when(v.expiresAt)}.`,
+            ? "Offer live"
+            : "Open offer",
+        tip: null,
+        rows: [
+          {
+            label: "Open until",
+            value: v.expiresAt === null ? "You close it" : when(v.expiresAt),
+          },
+        ],
         next:
           v.expiresAt === null ? null : { label: "Expires", at: v.expiresAt },
         urgent: false,
@@ -360,9 +379,10 @@ export function statusOf(
         tone: "warn",
         headline:
           side === "lender"
-            ? `Offer expired. Close it to take back ${principal}.`
-            : "This offer expired.",
-        detail: "Nobody can borrow from it any more.",
+            ? `Close to take back ${principal}`
+            : "Offer expired",
+        tip: "Nobody can borrow from it any more.",
+        rows: [],
         next: null,
         urgent: side === "lender",
       };
@@ -381,11 +401,19 @@ export function statusOf(
       return {
         pill: "Renewing",
         tone: "ok",
-        headline: `Renews on ${when(next)}; give notice by ${when(reachableBy)}.`,
-        detail:
-          noticeBy > c.now
-            ? `Notice by then ends it on ${when(next)}. No repayment until someone gives notice.`
-            : `Notice given now makes it due on ${when(dueIfNow)}. No repayment until someone gives notice.`,
+        headline: "No repayment until notice",
+        tip: "It renews each term with no transaction until either side gives notice.",
+        rows: [
+          { label: "Renews on", value: when(next) },
+          {
+            label: "Notice by",
+            value: when(reachableBy),
+            tip:
+              noticeBy > c.now
+                ? `Notice by then ends it on ${when(next)}.`
+                : `Notice given now makes it due on ${when(dueIfNow)}.`,
+          },
+        ],
         next: { label: "Renews", at: next },
         urgent: false,
       };
@@ -399,11 +427,19 @@ export function statusOf(
         tone: soon ? "warn" : "ok",
         headline:
           side === "borrower"
-            ? `Repay ${principal} between ${when(from)} and ${when(v.claimFrom ?? 0)}.`
+            ? `Repay ${principal}`
             : side === "lender"
-              ? `Lent ${principal} against ${collateral}.`
-              : `Loan of ${principal} against ${collateral}.`,
-        detail: `Repayment opens on ${when(from)}; due ${when(v.due ?? 0)}.`,
+              ? `Lent ${principal}`
+              : `Loan of ${principal}`,
+        tip: null,
+        rows: [
+          {
+            label: "Repay window",
+            value: span(from, v.claimFrom ?? 0),
+            tip: `Due ${when(v.due ?? 0)}; the window includes the grace period. No early repayment.`,
+          },
+          ...locked,
+        ],
         next: { label: "Repayment opens", at: from },
         urgent: false,
       };
@@ -414,9 +450,20 @@ export function statusOf(
         tone: "accent",
         headline:
           side === "borrower"
-            ? `Repay ${principal} to get your ${collateral} back.`
-            : "Repayment window open. Waiting for the borrower.",
-        detail: `Due ${when(v.due ?? 0)}; after the grace period, ${when(v.claimFrom ?? 0)}, the lender may claim.`,
+            ? `Repay ${principal}`
+            : "Waiting for the borrower",
+        tip: null,
+        rows: [
+          { label: "Due", value: when(v.due ?? 0) },
+          {
+            label: "Claim from",
+            value: when(v.claimFrom ?? 0),
+            tip: "After the grace period the lender may claim the ADA.",
+          },
+          ...(side === "borrower"
+            ? [{ label: "You get back", value: collateral }]
+            : locked),
+        ],
         next: { label: "Due", at: v.due ?? 0 },
         urgent: side === "borrower",
       };
@@ -424,11 +471,17 @@ export function statusOf(
       return {
         pill: "Past due",
         tone: "warn",
-        headline:
+        headline: side === "borrower" ? `Repay ${principal} now` : "Past due",
+        tip:
           side === "borrower"
-            ? `Past due. Repay ${principal} before ${when(v.claimFrom ?? 0)} or the ADA goes to the lender.`
-            : `Past due. You can claim ${collateral} from ${when(v.claimFrom ?? 0)}.`,
-        detail: "Still repayable during the grace period.",
+            ? "Still repayable during the grace period. Miss it and the ADA goes to the lender."
+            : "Still repayable by the borrower during the grace period.",
+        rows: [
+          side === "borrower"
+            ? { label: "Repay before", value: when(v.claimFrom ?? 0) }
+            : { label: "Claim from", value: when(v.claimFrom ?? 0) },
+          ...locked,
+        ],
         next: { label: "Grace ends", at: v.claimFrom ?? 0 },
         urgent: side === "borrower",
       };
@@ -438,16 +491,17 @@ export function statusOf(
         tone: "danger",
         headline:
           side === "borrower"
-            ? "Repayment closed; the lender may claim."
+            ? "The lender may claim"
             : side === "lender"
-              ? `Not repaid. Claim ${collateral}.`
-              : "Not repaid. The lender side may claim the ADA.",
-        detail:
+              ? `Claim ${collateral}`
+              : "Not repaid",
+        tip:
           side === "borrower"
             ? `You keep the ${c.ticker}; the ${collateral} go to the lender.`
             : v.terms.proceedsTo !== null
               ? "Anyone can send the claim: the ADA goes to the payout address."
-              : `The borrower didn't repay by ${when(v.claimFrom ?? 0)}.`,
+              : null,
+        rows: [{ label: "Not repaid by", value: when(v.claimFrom ?? 0) }],
         next: null,
         urgent: side === "lender",
       };
@@ -459,18 +513,22 @@ export function statusOf(
         tone: "neutral",
         headline:
           v.outcome === "cancelled"
-            ? "Closed: the offer was cancelled."
+            ? "Offer cancelled"
             : v.outcome === "defaulted"
-              ? "Closed after a default."
+              ? "Closed after a default"
               : v.outcome === "repaid"
-                ? "Closed after repayment."
-                : "Closed.",
-        detail: "Everything left was paid out and the tokens were burned.",
+                ? "Closed after repayment"
+                : "Closed",
+        tip: "Everything left was paid out and the tokens were burned.",
+        rows: [],
         next: null,
         urgent: false,
       };
   }
 }
+
+const CLOSE_TIP =
+  "Close also withdraws the last rewards and returns the stake deposit.";
 
 function endedStatus(
   v: PositionView,
@@ -488,36 +546,46 @@ function endedStatus(
     case "proceeds":
       return {
         ...base,
-        headline:
-          side === "lender"
-            ? `Repaid. ${principal} is waiting for you: close to collect.`
-            : `Repaid. ${principal} waits at the position for the lender side.`,
-        detail:
-          "Close also withdraws the last rewards and returns the stake deposit.",
+        headline: side === "lender" ? "Close to collect" : "Repaid",
+        tip: side === "lender" ? CLOSE_TIP : null,
+        rows: [
+          {
+            label: side === "lender" ? "Waiting for you" : "Waits for lender",
+            value: principal,
+          },
+        ],
         urgent: side === "lender",
       };
-    case "collateral":
+    case "collateral": {
+      const ada = c.ada(v.value.lovelace - v.reserveLovelace);
       return {
         ...base,
-        headline:
-          side === "lender"
-            ? `Defaulted. ${c.ada(v.value.lovelace - v.reserveLovelace)} is waiting for you: close to collect.`
-            : "Defaulted. The ADA waits at the position for the lender side.",
-        detail:
-          "Close also withdraws the last rewards and returns the stake deposit.",
+        headline: side === "lender" ? "Close to collect" : "Defaulted",
+        tip: side === "lender" ? CLOSE_TIP : null,
+        rows: [
+          {
+            label: side === "lender" ? "Waiting for you" : "Waits for lender",
+            value: ada,
+          },
+        ],
         urgent: side === "lender",
       };
+    }
     case "nothing":
     case null:
       return {
         ...base,
-        headline: defaulted
-          ? "Defaulted. The ADA went to the payout address."
-          : `Repaid. ${principal} went to the payout address.`,
-        detail:
+        headline: "Paid out",
+        tip:
           side === "lender"
             ? "Close to take back the reserve, the last rewards and the stake deposit."
             : "Only the reserve is left at the position.",
+        rows: [
+          {
+            label: "Sent to payout",
+            value: defaulted ? "The ADA" : principal,
+          },
+        ],
         urgent: false,
       };
   }

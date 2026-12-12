@@ -21,7 +21,10 @@ setupMockServer();
 const DAY = 86_400_000;
 const readout = () => screen.getByRole("region", { name: "Your offer" });
 const risk = () => screen.getByTestId("risk-line");
-const postButton = () => within(readout()).getByRole("button");
+const postButton = () =>
+  within(readout()).getByRole("button", {
+    name: /^(Post offer|Connect wallet)/,
+  });
 const msg = () => within(readout()).getByRole("status");
 /** Long addresses are pasted, not typed key by key: typing ~110 keys outgrows the 5 s test
  * timeout on a loaded machine with coverage on. */
@@ -33,7 +36,9 @@ const paste = async (field: HTMLElement, text: string) => {
 async function ready() {
   await screen.findByRole("form", { name: "New offer" });
   await waitFor(() => {
-    expect(readout()).toHaveTextContent(/A borrower would lock about/);
+    expect(screen.getByTestId("lock")).toHaveTextContent(
+      /Borrower locks.*~[\d,]+ ADA/,
+    );
   });
 }
 
@@ -41,29 +46,40 @@ describe("Lend: the readout", () => {
   it("estimates the yield as staking rate × ratio, and quotes the lock at the published price", async () => {
     renderApp("/lend");
     await ready();
-    expect(readout()).toHaveTextContent("≈ 6.3%/yr");
-    expect(readout()).toHaveTextContent(
-      "A borrower would lock about 2,419 ADA today (1 ADA = 0.62 tUSDC",
+    expect(screen.getByTestId("yield")).toHaveTextContent(/^~6\.3%\/yr/);
+    expect(
+      within(readout()).getByRole("button", { name: "About the yield" }),
+    ).toHaveAccessibleDescription(
+      "In ADA, only while lent. 90% of staking rewards to you, 10% to the protocol.",
     );
-    expect(readout()).toHaveTextContent(
-      "Rewards: 90% to you, 10% to the protocol.",
+    expect(screen.getByTestId("lock")).toHaveTextContent("~2,419 ADA");
+    expect(
+      within(screen.getByTestId("lock")).getByRole("button"),
+    ).toHaveAccessibleDescription(
+      "At 1 ADA = 0.62 tUSDC, set when they borrow.",
     );
+    expect(readout()).toHaveTextContent("Your share90% of rewards");
+    expect(readout()).toHaveTextContent("Term90 days");
   });
 
   it("the risk line follows the selectors (back-test table)", async () => {
     renderApp("/lend");
     await ready();
-    expect(risk()).toHaveTextContent(
-      /^Safe covered unless ADA falls more than 66\.7% in the term · about 6\.3% a year in ADA while lent$/,
+    const tip = () =>
+      within(risk()).getByRole("button", { name: "About Risk" });
+    expect(within(risk()).getByRole("definition")).toHaveTextContent(/^Safe$/);
+    expect(tip()).toHaveAccessibleDescription(
+      /^Covered unless ADA falls more than 66\.7% in the term\. Back-test since Apr 2018: [\d.]+% defaulted, worst fall [\d.]+%\.$/,
     );
     await userEvent.click(screen.getByRole("radio", { name: "250%" }));
     await userEvent.click(screen.getByRole("radio", { name: "180 days" }));
-    expect(risk()).toHaveTextContent(
-      /^Aggressive covered unless ADA falls more than 60% in the term · about 5\.3% a year/,
+    expect(within(risk()).getByRole("definition")).toHaveTextContent(
+      /^Aggressive$/,
     );
-    expect(readout()).toHaveTextContent(
-      /Back-test since 2018: [\d.]+% of these loans defaulted/,
+    expect(tip()).toHaveAccessibleDescription(
+      /^Covered unless ADA falls more than 60% in the term/,
     );
+    expect(screen.getByTestId("yield")).toHaveTextContent(/^~5\.3%\/yr/);
   });
 
   it("without a back-test row, says the yield alone", async () => {
@@ -74,9 +90,11 @@ describe("Lend: the readout", () => {
     );
     renderApp("/lend");
     await ready();
-    expect(risk()).toHaveTextContent(
-      /^Custom terms about 6\.3% a year in ADA while lent$/,
+    expect(within(risk()).getByRole("definition")).toHaveTextContent(
+      /^Custom terms$/,
     );
+    expect(within(risk()).queryByRole("button")).toBeNull();
+    expect(screen.getByTestId("yield")).toHaveTextContent(/^~6\.3%\/yr/);
   });
 });
 
@@ -100,9 +118,7 @@ describe("Lend: the end of the term (UC1, UC5, UC6)", () => {
       "The borrower repays and the loan ends.",
     );
     expect(screen.queryByLabelText("Keep lending until")).toBeNull();
-    expect(readout()).toHaveTextContent(
-      "Repaid 90 days after a borrower takes it.",
-    );
+
     await userEvent.click(
       within(group).getByRole("radio", { name: "Auto-renew" }),
     );
@@ -110,9 +126,6 @@ describe("Lend: the end of the term (UC1, UC5, UC6)", () => {
       "Renews each term until either side gives notice.",
     );
     expect(screen.queryByLabelText("Keep lending until")).toBeNull();
-    expect(readout()).toHaveTextContent(
-      "Renews every 90 days until either side gives notice.",
-    );
   });
 
   it("UC5: keep lending needs a date at least one term away", async () => {
@@ -131,9 +144,7 @@ describe("Lend: the end of the term (UC1, UC5, UC6)", () => {
     await waitFor(() => {
       expect(postButton()).toBeEnabled();
     });
-    expect(readout()).toHaveTextContent(
-      "Reposted after each repayment until 30 Jun 2027.",
-    );
+
     expect(screen.getByTestId("end-hint")).toHaveTextContent(
       "Repayments go back on offer until 30 Jun 2027.",
     );
@@ -154,7 +165,7 @@ describe("Lend: Advanced (SM-C03)", () => {
     expect(postButton()).toBeDisabled();
     // the quote keeps the typed amount while another field blocks posting
     expect(postButton()).toHaveTextContent("Post offer · 500 tUSDC");
-    expect(readout()).toHaveTextContent("about 2,419 ADA today");
+    expect(screen.getByTestId("lock")).toHaveTextContent("~2,419 ADA");
     await userEvent.clear(rewards);
     await paste(screen.getByLabelText("Send repayments to"), MOCK_LOAN_ADDRESS);
     expect(msg()).toHaveTextContent(/That is the YieldLoan contract/);
@@ -235,9 +246,10 @@ describe("Lend: the form states", () => {
     );
     renderApp("/lend");
     await screen.findByRole("form", { name: "New offer" });
+    expect(await screen.findByText("Set when they borrow")).toBeInTheDocument();
     expect(
-      await screen.findByText(/No published price yet/),
-    ).toBeInTheDocument();
+      within(screen.getByTestId("lock")).getByRole("button"),
+    ).toHaveAccessibleDescription(/^No published price yet/);
   });
 
   it("devnet: terms are in network days, with the footnote", async () => {
@@ -319,7 +331,7 @@ describe("Lend: UC1 post an offer", () => {
       expect(within(mine).getAllByRole("listitem")).toHaveLength(3);
     });
     expect(mine).toHaveTextContent(
-      "1,500 tUSDC · 90 days · 300% · Waiting for a borrower",
+      /1,500 tUSDC\s*90 days\s*300%\s*Waiting for a borrower/,
     );
     expect(mine).toHaveTextContent("Expired");
     expect(mine).toHaveTextContent("Repaid and reposted");

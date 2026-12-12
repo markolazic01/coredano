@@ -3,7 +3,7 @@
 // tracked on its own until the indexer shows it, the chain drops it, or its
 // validity runs out. Events carry their flow id, so a flow the user abandoned
 // can never move the sheet of the next one (TX-1, TX-3).
-import { TX_KINDS, type TxAction } from "./summary";
+import { TX_KINDS, type SummaryRow, type TxAction } from "./summary";
 
 export type FlowStep = "building" | "signing" | "submitting";
 
@@ -39,8 +39,10 @@ export interface Tracked {
   name: string | null;
   /** "Borrow 500 tUSDC" */
   title: string;
-  /** the success sentence, e.g. "Done! 500 tUSDC is in your wallet." */
+  /** the success line, e.g. "Loan open." */
   doneText: string;
+  /** the facts under it, with the chain's dates (QA-2); absent in older stored entries */
+  doneRows?: SummaryRow[];
   submittedAt: number;
   /** after this the transaction can no longer land (its validity upper bound, plus margin) */
   deadline: number;
@@ -232,6 +234,18 @@ export function serializeTracked(list: Tracked[]): string {
 const KINDS = new Set<string>(TX_KINDS);
 const STATUSES = new Set(["confirming", "slow", "unknown", "done", "dropped"]);
 
+const isRows = (v: unknown): v is SummaryRow[] =>
+  Array.isArray(v) &&
+  v.every(
+    (x: unknown) =>
+      typeof x === "object" &&
+      x !== null &&
+      typeof (x as SummaryRow).label === "string" &&
+      typeof (x as SummaryRow).value === "string" &&
+      ((x as SummaryRow).tip === undefined ||
+        typeof (x as SummaryRow).tip === "string"),
+  );
+
 /** Reads what `serializeTracked` wrote; anything malformed is skipped. */
 export function parseTracked(raw: string | null): Tracked[] {
   if (!raw) return [];
@@ -256,7 +270,11 @@ export function parseTracked(raw: string | null): Tracked[] {
       typeof r.deadline === "number" &&
       typeof r.status === "string" &&
       STATUSES.has(r.status);
-    return ok ? [{ ...(r as unknown as Tracked), dismissed: false }] : [];
+    if (!ok) return [];
+    const t = { ...(r as unknown as Tracked), dismissed: false };
+    // Rows are display only: a malformed list is dropped, the entry kept.
+    if (t.doneRows !== undefined && !isRows(t.doneRows)) delete t.doneRows;
+    return [t];
   });
 }
 

@@ -1,3 +1,4 @@
+import { loadAdaHistory } from "../lib/adaHistory";
 import { createApiClient } from "../lib/api/client";
 import type { AppEnv } from "../lib/env";
 import { sdkTxBuilders } from "../lib/tx/sdk";
@@ -41,5 +42,6 @@ export function defaultDeps(env: AppEnv): AppDeps {
     }),
     now: () => Date.now(),
     confirmPollMs: 2_000,
+    adaHistory: () => loadAdaHistory(),
   };
 }

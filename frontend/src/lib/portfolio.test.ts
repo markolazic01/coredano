@@ -124,9 +124,11 @@ describe("cards and totals", () => {
     const item = items.find(
       (i) => i.positionId === fixtureId("lender-lent") && i.side === "lender",
     );
-    expect(item && cardOf(item, c).status.headline).toBe(
-      "Lent 620 tUSDC against 3,000 ADA.",
-    );
+    expect(item && cardOf(item, c).status.headline).toBe("Lent 620 tUSDC");
+    expect(item && cardOf(item, c).status.rows).toContainEqual({
+      label: "Locked",
+      value: "3,000 ADA",
+    });
   });
   it("the next repayment across live borrower loans, none when there is none", () => {
     const next = nextRepayment(items, MOCK_NOW);

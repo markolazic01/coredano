@@ -1,4 +1,5 @@
 import { createContext, use, type ReactNode } from "react";
+import type { AdaHistory } from "../lib/adaHistory";
 import type { ApiClient } from "../lib/api/client";
 import type { AppEnv } from "../lib/env";
 import type { TxBuilders } from "../lib/tx/builders";
@@ -13,6 +14,8 @@ export interface AppDeps {
   now: () => number;
   /** how often to ask the backend whether a submitted transaction is indexed */
   confirmPollMs: number;
+  /** the ADA close history (context only; the protocol price comes from the API) */
+  adaHistory: () => Promise<AdaHistory>;
 }
 
 const DepsContext = createContext<AppDeps | null>(null);
