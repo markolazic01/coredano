@@ -1,125 +1,159 @@
-import fc from "fast-check";
+// Portfolio (spec/v1.md 7): one card per token held, both sides, grouped by
+// what the holder should do.
 import { describe, expect, it } from "vitest";
-import { loansFixture, offersFixture } from "./api/mocks/fixtures";
-import { loanViewSchema, offerViewSchema, type LoanView } from "./api/schemas";
+import { portfolioItems } from "../test/views";
+import { MOCK_ADDRESS, MOCK_BORROWER, MOCK_NOW } from "./api/mocks/fixtures";
+import { fixtureId, type FixtureKey } from "./api/mocks/ids";
+import type { PortfolioItem } from "./api/schemas";
 import {
-  HISTORY_LIMIT,
-  loanPhase,
-  nextWindow,
+  cardOf,
+  lenderRewards,
+  nextRepayment,
   portfolioSections,
-  REPAY_MARGIN_MS,
-  timelinePos,
 } from "./portfolio";
 
-const base = loanViewSchema.parse(loansFixture.asBorrower[0]);
-const loan = (o: Partial<LoanView> = {}): LoanView => ({ ...base, ...o });
-const R = base.repayFrom;
-const D = base.defaultFrom;
+const DAY = 86_400_000;
+const c = { now: MOCK_NOW, dayMs: DAY, ticker: "tUSDC", decimals: 6 };
+const items = portfolioItems();
+const keyOf = new Map<string, FixtureKey>();
+for (const k of [
+  "lender-waiting",
+  "lender-expired",
+  "lender-reposted",
+  "lender-running",
+  "lender-lent",
+  "lender-grace",
+  "lender-claimable",
+  "lender-proceeds",
+  "lender-collateral",
+  "lender-paid-out",
+  "borrower-window",
+  "borrower-soon",
+  "borrower-lent",
+  "borrower-grace",
+  "borrower-claimable",
+  "borrower-running",
+  "borrower-noticed",
+  "borrower-defaulted",
+] as const)
+  keyOf.set(fixtureId(k), k);
+const keys = (cards: { item: PortfolioItem }[]) =>
+  cards
+    .map((x) => `${x.item.side}:${keyOf.get(x.item.positionId) ?? "?"}`)
+    .sort();
 
-describe("loan phase from the clock (LOAN-1)", () => {
-  it.each([
-    [R - 1, "before-window"],
-    [R, "window-open"],
-    [D - REPAY_MARGIN_MS - 1, "window-open"],
-    [D - REPAY_MARGIN_MS, "closing"],
-    [D - 1, "closing"],
-    [D, "claimable"],
-  ] as const)("at %s it is %s", (now, phase) => {
-    expect(loanPhase(loan({ status: "active" }), now)).toBe(phase);
+describe("one card per token held", () => {
+  it("the Mock wallet holds 10 lender and 8 borrower tokens; closed positions have none", () => {
+    expect(items.filter((i) => i.side === "lender")).toHaveLength(10);
+    expect(items.filter((i) => i.side === "borrower")).toHaveLength(8);
+    expect(items.some((i) => i.position.state === "closed")).toBe(false);
   });
-
-  it("a backend 'repaid' or 'defaulted' is final whatever the clock", () => {
-    expect(loanPhase(loan({ status: "repaid" }), D + 1)).toBe("repaid");
-    expect(loanPhase(loan({ status: "defaulted" }), 0)).toBe("defaulted");
-  });
-
-  it("phases only move forward as time passes (property)", () => {
-    const order = ["before-window", "window-open", "closing", "claimable"];
-    fc.assert(
-      fc.property(
-        fc.integer({ min: R - 1e9, max: D + 1e9 }),
-        fc.integer({ min: 0, max: 1e9 }),
-        (t, dt) => {
-          const a = order.indexOf(loanPhase(loan(), t));
-          const b = order.indexOf(loanPhase(loan(), t + dt));
-          expect(b).toBeGreaterThanOrEqual(a);
-        },
-      ),
+  it("an orphaned borrower token after a default is not current", () => {
+    const orphan = items.find(
+      (i) => i.positionId === fixtureId("borrower-defaulted"),
     );
+    expect(orphan).toMatchObject({ side: "borrower", current: false });
+  });
+  it("another wallet sees only its own tokens", () => {
+    const theirs = portfolioItems([MOCK_BORROWER]);
+    expect(theirs.every((i) => i.heldBy === MOCK_BORROWER)).toBe(true);
+    expect(portfolioItems(["addr_test1nobody"])).toEqual([]);
   });
 });
 
-describe("portfolio sections", () => {
-  const mine = offerViewSchema.parse(offersFixture[4]);
-  it("puts an open window and a claimable loan in Needs action", () => {
-    const s = portfolioSections(
-      {
-        asBorrower: [loan({ name: "b1" }), loan({ name: "b2" })],
-        asLender: [
-          loan({ name: "l1" }),
-          loan({ name: "l2", status: "repaid" }),
-        ],
-        offers: [mine],
-      },
-      R + 1,
-    );
-    expect(s.needsAction.map((c) => c.kind)).toEqual(["borrow", "borrow"]);
-    expect(s.lending.map((c) => c.kind)).toEqual(["lend", "offer"]);
-    expect(s.history.map((c) => c.kind)).toEqual(["lend"]);
+describe("sections (spec 7, Portfolio)", () => {
+  const s = portfolioSections(items, c);
+  it("needs action: what the holder must do now", () => {
+    expect(keys(s.needsAction)).toEqual([
+      "borrower:borrower-grace",
+      "borrower:borrower-window",
+      "lender:lender-claimable",
+      "lender:lender-collateral",
+      "lender:lender-expired",
+      "lender:lender-proceeds",
+    ]);
   });
-
-  it("an expired own offer needs action (withdraw); a claimable lend too", () => {
-    const s = portfolioSections(
-      {
-        asBorrower: [],
-        asLender: [loan({ name: "l" })],
-        offers: [{ ...mine, expiresAt: 1 }],
-      },
-      D + 1,
-    );
-    expect(s.needsAction.map((c) => c.kind)).toEqual(["lend", "offer"]);
+  it("borrowing, lending, waiting offers and settled", () => {
+    expect(keys(s.borrowing)).toEqual([
+      "borrower:borrower-claimable",
+      "borrower:borrower-lent",
+      "borrower:borrower-noticed",
+      "borrower:borrower-running",
+      "borrower:borrower-soon",
+    ]);
+    expect(keys(s.lending)).toEqual([
+      "lender:lender-grace",
+      "lender:lender-lent",
+      "lender:lender-running",
+    ]);
+    expect(keys(s.waiting)).toEqual([
+      "lender:lender-reposted",
+      "lender:lender-waiting",
+    ]);
+    expect(keys(s.done)).toEqual([
+      "borrower:borrower-defaulted",
+      "lender:lender-paid-out",
+    ]);
   });
+  it("every card lands in exactly one section", () => {
+    const all = [
+      s.needsAction,
+      s.borrowing,
+      s.lending,
+      s.waiting,
+      s.done,
+    ].flat();
+    expect(all).toHaveLength(items.length);
+  });
+  it("sorted by the next date that matters", () => {
+    const at = s.borrowing.map(
+      (x) => x.status.next?.at ?? Number.MAX_SAFE_INTEGER,
+    );
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+  it("a borrower card moves to needs action when its window opens (clock, not refetch)", () => {
+    const soon = items.find((i) => i.positionId === fixtureId("borrower-soon"));
+    const opens = soon?.position.repayFrom ?? 0;
+    const later = portfolioSections(items, { ...c, now: opens });
+    expect(keys(later.needsAction)).toContain("borrower:borrower-soon");
+  });
+});
 
-  it("keeps only the last 20 in history", () => {
-    const many = Array.from({ length: 25 }, (_, i) =>
-      loan({ name: String(i), status: "repaid", defaultFrom: i }),
+describe("cards and totals", () => {
+  it("cardOf formats with the token and ADA", () => {
+    const item = items.find(
+      (i) => i.positionId === fixtureId("lender-lent") && i.side === "lender",
     );
-    const s = portfolioSections(
-      { asBorrower: many, asLender: [], offers: [] },
-      0,
-    );
-    expect(s.history).toHaveLength(HISTORY_LIMIT);
-    expect(s.history[0]?.kind === "borrow" && s.history[0].loan.name).toBe(
-      "24",
+    expect(item && cardOf(item, c).status.headline).toBe(
+      "Lent 620 tUSDC against 3,000 ADA.",
     );
   });
-
-  it("the next window is the earliest one not yet open", () => {
+  it("the next repayment across live borrower loans, none when there is none", () => {
+    const next = nextRepayment(items, MOCK_NOW);
+    const soon = items.find((i) => i.positionId === fixtureId("borrower-soon"));
+    expect(next).toBe(soon?.position.repayFrom);
     expect(
-      nextWindow([loan({ repayFrom: 50 }), loan({ repayFrom: 20 })], 10),
-    ).toBe(20);
-    expect(nextWindow([loan({ repayFrom: 5 })], 10)).toBeNull();
+      nextRepayment(
+        items.filter((i) => i.side === "lender"),
+        MOCK_NOW,
+      ),
+    ).toBeNull();
   });
-
-  it("timeline positions stay within the bar", () => {
-    fc.assert(
-      fc.property(fc.integer({ min: -1e12, max: 4e12 }), (now) => {
-        const t = timelinePos(loan(), now);
-        expect(t.today).toBeGreaterThanOrEqual(0);
-        expect(t.today).toBeLessThanOrEqual(1);
-        expect(t.window).toBeGreaterThanOrEqual(0);
-        expect(t.window).toBeLessThanOrEqual(1);
-      }),
+  it("rewards so far count each lender position once", () => {
+    const lender = items.filter((i) => i.side === "lender");
+    const total = lender.reduce(
+      (t, i) => t + i.position.stake.earnedLovelace,
+      0n,
     );
-    expect(timelinePos(loan({ openedAt: null }), R).today).toBeGreaterThan(0);
+    expect(lenderRewards(items)).toBe(total);
+    expect(lenderRewards([...lender, ...lender])).toBe(total);
+    expect(lenderRewards(items.filter((i) => i.side === "borrower"))).toBe(0n);
   });
-
-  it("the timeline starts at the opening date, or a term before the window without one", () => {
-    const l = loan();
-    expect(timelinePos(l, R).start).toBe(l.openedAt);
-    const bare = loan({ openedAt: null });
-    expect(timelinePos(bare, R).start).toBe(
-      bare.repayFrom - (bare.defaultFrom - bare.repayFrom),
-    );
+  it("uses the Mock wallet address", () => {
+    expect(
+      items
+        .filter((i) => i.side === "lender")
+        .every((i) => i.heldBy === MOCK_ADDRESS),
+    ).toBe(true);
   });
 });

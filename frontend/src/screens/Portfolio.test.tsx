@@ -1,58 +1,17 @@
+// Portfolio (spec/v1.md 7): one card per token held, both sides, with state,
+// next date and rewards so far; offers waiting for a borrower.
 import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import {
-  loansFixture,
-  MOCK_ADDRESS,
-  offersFixture,
-} from "../lib/api/mocks/fixtures";
+import { fixtureId } from "../lib/api/mocks/ids";
 import { trackedStore } from "../lib/tx/machine";
 import { server, setupMockServer, TEST_API } from "../test/msw";
 import { fakeWallet, NOW, renderApp } from "../test/render";
 
 setupMockServer();
 
-const DAY = 86_400_000;
-const iso = (ms: number) => new Date(ms).toISOString();
-const borrowLoan = (
-  repayFrom: number,
-  defaultFrom: number,
-  status = "active",
-  name = "b".repeat(64),
-) => ({
-  ...loansFixture.asBorrower[0],
-  name,
-  openedAt: iso(NOW - 10 * DAY),
-  repayFrom: iso(repayFrom),
-  defaultFrom: iso(defaultFrom),
-  status,
-});
-const lendLoan = (
-  defaultFrom: number,
-  status = "active",
-  name = "c".repeat(64),
-) => ({
-  ...loansFixture.asLender[0],
-  name,
-  lender: { ...loansFixture.asLender[0]?.lender, address: MOCK_ADDRESS },
-  openedAt: iso(NOW - 40 * DAY),
-  repayFrom: iso(defaultFrom - 10 * DAY),
-  defaultFrom: iso(defaultFrom),
-  status,
-});
-const serve = (
-  asBorrower: unknown[],
-  asLender: unknown[],
-  offers: unknown[] = [],
-) => {
-  server.use(
-    http.get(`${TEST_API}/api/loans`, () =>
-      HttpResponse.json({ asBorrower, asLender }),
-    ),
-    http.get(`${TEST_API}/api/offers`, () => HttpResponse.json({ offers })),
-  );
-};
+const section = (name: string) => screen.findByRole("region", { name });
+const cards = (region: HTMLElement) => within(region).getAllByRole("article");
 
 describe("Portfolio", () => {
   it("without a wallet: asks to connect", async () => {
@@ -64,109 +23,114 @@ describe("Portfolio", () => {
     ).toBeInTheDocument();
   });
 
-  it("empty: no loans yet, browse offers", async () => {
-    serve([], []);
+  it("empty: invites to borrow or lend", async () => {
+    server.use(
+      http.get(`${TEST_API}/api/portfolio`, () =>
+        HttpResponse.json({ items: [], syncing: false }),
+      ),
+    );
     renderApp("/portfolio", { wallet: fakeWallet() });
-    expect(await screen.findByText("No loans yet.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "No positions yet. Borrow against your ADA, or lend tUSDC.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Browse offers" })).toHaveAttribute(
       "href",
       "/",
     );
-  });
-
-  it("before the window: countdown, disabled 'Repay opens {date}', calendar, health in words", async () => {
-    serve([borrowLoan(NOW + 12 * DAY, NOW + 22 * DAY)], []);
-    renderApp("/portfolio", { wallet: fakeWallet() });
-    const section = await screen.findByRole("region", { name: "Borrowing" });
-    expect(
-      within(section).getByRole("button", { name: "Repay opens 23 Dec" }),
-    ).toBeDisabled();
-    expect(
-      within(section).getByRole("button", { name: "Add to calendar" }),
-    ).toBeEnabled();
-    expect(section).toHaveTextContent("Repay window opens in 12 days");
-    expect(section).toHaveTextContent(
-      /Comfortable: ADA worth \d\.\d× the debt/,
-    );
-    expect(
-      within(section).getByRole("img", { name: /Loan timeline/ }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/next repay window opens 23 Dec/),
-    ).toBeInTheDocument();
-  });
-
-  it("window open: in Needs action with Repay", async () => {
-    serve([borrowLoan(NOW - DAY, NOW + 3 * DAY)], []);
-    renderApp("/portfolio", { wallet: fakeWallet() });
-    const section = await screen.findByRole("region", { name: "Needs action" });
-    expect(section).toHaveTextContent("Window open · 3 d left");
-    await userEvent.click(
-      within(section).getByRole("button", { name: /^Repay [\d,.]+ tUSDC$/ }),
-    );
-    expect(await screen.findByRole("dialog")).toHaveTextContent(
-      /Pay back [\d,.]+ tUSDC, get your 2,500 ADA back\./,
+    expect(screen.getByRole("link", { name: "Post an offer" })).toHaveAttribute(
+      "href",
+      "/lend",
     );
   });
 
-  it("the window closes on the clock even if the backend still says repay-window (LOAN-1)", async () => {
-    serve([borrowLoan(NOW - 10 * DAY, NOW - 1, "repay-window")], []);
+  it("the summary line: tokens per side, rewards so far, the next repayment", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
     expect(
-      await screen.findByText("Window closed. The lender can claim your ADA."),
+      await screen.findByText(
+        "10 lender tokens · 8 borrower tokens · 44.9 ADA rewards so far · next repayment opens 14 Dec 2026",
+      ),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /^Repay/ }),
-    ).not.toBeInTheDocument();
   });
 
-  it("lender: a defaulted loan needs a Claim; an active one shows rewards so far", async () => {
-    serve(
-      [],
-      [
-        lendLoan(NOW - 1, "claimable"),
-        lendLoan(NOW + 30 * DAY, "active", "d".repeat(64)),
-      ],
+  it("one card per token, in five sections", async () => {
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    expect(cards(await section("Needs action"))).toHaveLength(6);
+    expect(cards(await section("Borrowing"))).toHaveLength(5);
+    expect(cards(await section("Lending"))).toHaveLength(3);
+    expect(cards(await section("Offers waiting for a borrower"))).toHaveLength(
+      2,
     );
-    renderApp("/portfolio", { wallet: fakeWallet() });
-    const action = await screen.findByRole("region", { name: "Needs action" });
-    expect(
-      within(action).getByRole("button", { name: "Claim 2,500 ADA" }),
-    ).toBeInTheDocument();
-    const lending = screen.getByRole("region", { name: "Lending" });
-    expect(lending).toHaveTextContent(/\+[\d.]+ ADA rewards so far/);
+    expect(cards(await section("Settled"))).toHaveLength(2);
   });
 
-  it("history is collapsed and keeps the closed loans", async () => {
-    serve([borrowLoan(NOW - 30 * DAY, NOW - 20 * DAY, "repaid")], []);
+  it("needs action: the borrower's open window and the lender's claim", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
-    const history = await screen.findByText("History · 1");
-    expect(history.closest("details")).not.toHaveAttribute("open");
-    expect(
-      screen.getByText(/Repaid [\d,]+ tUSDC · got 2,500 ADA back/),
-    ).toBeInTheDocument();
-  });
-
-  it("an open offer cancels inline", async () => {
-    serve([], [], [offersFixture[4]]);
-    renderApp("/portfolio", { wallet: fakeWallet() });
-    const lending = await screen.findByRole("region", { name: "Lending" });
-    expect(lending).toHaveTextContent("Open offer");
-    await userEvent.click(
-      within(lending).getByRole("button", { name: "Cancel" }),
+    const s = await section("Needs action");
+    const window = within(s).getByRole("article", {
+      name: "borrower token, Repayment window open",
+    });
+    expect(window).toHaveTextContent(
+      "Repay 620 tUSDC to get your 3,000 ADA back.",
     );
+    expect(window).toHaveTextContent(/Due in \d+ d/);
     expect(
-      within(lending).getByRole("button", { name: "Yes, withdraw" }),
-    ).toBeInTheDocument();
+      within(window).getByRole("link", { name: /^Open and act/ }),
+    ).toHaveAttribute("href", `/positions/${fixtureId("borrower-window")}`);
+    const claim = within(s).getByRole("article", {
+      name: "lender token, Not repaid",
+    });
+    expect(claim).toHaveTextContent("Not repaid. Claim 3,000 ADA.");
+    expect(claim).toHaveTextContent("+3.4 ADA rewards so far");
   });
 
-  it("a pending transaction locks the card's action (TX-2)", async () => {
-    const loan = borrowLoan(NOW - DAY, NOW + 3 * DAY);
+  it("lender cards show rewards so far and a custom payout warning", async () => {
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    const lent = within(await section("Lending")).getByRole("article", {
+      name: "lender token, Lent",
+    });
+    expect(lent).toHaveTextContent("+4.1 ADA rewards so far");
+    expect(lent).toHaveTextContent(
+      /Custom payouts: rewards to addr_test1.*They stay if you transfer this token\./,
+    );
+  });
+
+  it("notices: due soon, notice given, reposted, offer still waiting", async () => {
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    const borrowing = await section("Borrowing");
+    expect(
+      within(borrowing).getByRole("article", {
+        name: "borrower token, Due soon",
+      }),
+    ).toBeInTheDocument();
+    expect(borrowing).toHaveTextContent("Notice given");
+    const waiting = await section("Offers waiting for a borrower");
+    expect(waiting).toHaveTextContent("Offer still waiting");
+    expect(
+      within(waiting).getByRole("article", {
+        name: "lender token, Repaid and reposted",
+      }),
+    ).toHaveTextContent("Repaid and reposted. Waiting for the next borrower.");
+  });
+
+  it("settled: the orphaned borrower token after a default, and a paid-out position", async () => {
+    renderApp("/portfolio", { wallet: fakeWallet() });
+    const done = await section("Settled");
+    expect(
+      within(done).getByRole("article", { name: "borrower token, Defaulted" }),
+    ).toHaveTextContent("Defaulted: the lender took the ADA.");
+    expect(done).toHaveTextContent(
+      "Repaid. 900 tUSDC went to the payout address.",
+    );
+  });
+
+  it("a pending transaction marks the card (TX-2)", async () => {
     trackedStore.save(sessionStorage, [
       {
         txHash: "e".repeat(64),
         kind: "repay",
-        name: loan.name,
+        name: fixtureId("borrower-window"),
         title: "Repay",
         doneText: "Repaid.",
         submittedAt: NOW,
@@ -175,29 +139,43 @@ describe("Portfolio", () => {
         dismissed: false,
       },
     ]);
-    serve([loan], []);
     renderApp("/portfolio", { wallet: fakeWallet() });
-    const section = await screen.findByRole("region", { name: "Needs action" });
+    const s = await section("Needs action");
     await waitFor(() => {
-      expect(within(section).getByText("Pending")).toBeInTheDocument();
+      expect(within(s).getByText("Pending")).toBeInTheDocument();
     });
+  });
+
+  it("syncing: says a recent change may take a minute", async () => {
+    const { portfolioOf, wire, MOCK_ADDRESS } =
+      await import("../lib/api/mocks/fixtures");
+    server.use(
+      http.get(`${TEST_API}/api/portfolio`, () =>
+        HttpResponse.json(
+          wire({ items: portfolioOf([MOCK_ADDRESS]) as never, syncing: true }),
+        ),
+      ),
+    );
+    renderApp("/portfolio", { wallet: fakeWallet() });
     expect(
-      within(section).queryByRole("button", { name: /^Repay/ }),
-    ).not.toBeInTheDocument();
+      await screen.findByText(
+        /Catching up with the chain; a recent change may take a minute to show\./,
+      ),
+    ).toBeInTheDocument();
   });
 
   it("error: plain cause and Retry", async () => {
     server.use(
-      http.get(`${TEST_API}/api/loans`, () =>
+      http.get(`${TEST_API}/api/portfolio`, () =>
         HttpResponse.json(
-          { error: { code: "x", message: "Loans are down." } },
+          { error: { code: "x", message: "Portfolio is down." } },
           { status: 500 },
         ),
       ),
     );
     renderApp("/portfolio", { wallet: fakeWallet() });
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Loans are down.",
+      "Portfolio is down.",
     );
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
