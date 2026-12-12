@@ -2,19 +2,12 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { z } from "zod";
-import { stakeAddress } from "../src/cardano/address.js";
 import type { Fetch } from "../src/chain/blockfrost.js";
 import { createLogger } from "../src/logger.js";
 import { PriceService } from "../src/market/price.js";
-import {
-  latestApyPct,
-  refreshLenderRewards,
-  refreshStakingYield,
-  stakingYieldPoints,
-} from "../src/market/staking.js";
+import { latestApyPct, refreshStakingYield, stakingYieldPoints } from "../src/market/staking.js";
 import { Store } from "../src/store.js";
-import { FakeChain, LENDER, h, offer } from "./fakes.js";
+import { FakeChain, h } from "./fakes.js";
 import { getJson, makeApp } from "./helpers.js";
 import { errorSchema } from "./contract.js";
 
@@ -190,47 +183,10 @@ describe("staking yield", () => {
   });
 });
 
-describe("rewards per stake credential", () => {
-  const stakeHash = h("12", 28);
-  let store: Store;
-
-  beforeEach(async () => {
-    const chain = new FakeChain();
-    chain.rewards.set(stakeAddress({ type: "key", hash: stakeHash }), [
-      { epoch: 8, lovelace: 1_200_000n },
-      { epoch: 9, lovelace: 2_000_000n },
-    ]);
-    store = new Store();
-    store.upsertLive(offer(h("01", 32), { txHash: h("01", 32), outputIndex: 0 }));
-    await refreshLenderRewards(chain, store);
-  });
-
-  const expected = {
-    totalLovelace: "3200000",
-    perEpoch: [
-      { epoch: 8, lovelace: "1200000" },
-      { epoch: 9, lovelace: "2000000" },
-    ],
-  };
-
-  it.each([
-    ["a reward address", stakeAddress({ type: "key", hash: stakeHash })],
-    ["a base address", LENDER],
-    ["a credential hash", stakeHash],
-  ])("answers for %s", async (_label, stake) => {
-    const { status, body } = await getJson(makeApp({ store }).app, `/api/rewards?stake=${stake}`);
-    expect(status).toBe(200);
-    expect(body).toEqual(expected);
-  });
-
-  it("returns zero for a credential it does not track", async () => {
-    const { body } = await getJson(makeApp({ store }).app, `/api/rewards?stake=${h("77", 28)}`);
-    expect(body).toEqual({ totalLovelace: "0", perEpoch: [] });
-  });
-
-  it.each(["", "?stake=", "?stake=addr_test1nope", "?stake=abc"])("rejects %s", async (q) => {
-    const { status, body } = await getJson(makeApp({ store }).app, `/api/rewards${q}`);
-    expect(status).toBe(400);
-    z.object({ error: z.object({ code: z.literal("bad_request") }) }).parse(body);
+describe("stage 1 rewards route (removed in v1)", () => {
+  it("answers 404: per-position rewards are GET /api/positions/:id/stake", async () => {
+    const { status, body } = await getJson(makeApp().app, `/api/rewards?stake=${h("12", 28)}`);
+    expect(status).toBe(404);
+    errorSchema.parse(body);
   });
 });
