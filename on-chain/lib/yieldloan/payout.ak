@@ -1,23 +1,25 @@
-//// Payouts to the lender and the borrower. See `spec/yieldloan.md`, Payout
-//// tag.
+//// Tagged payouts: repayment to `proceeds_to` (SM-R05), claimed collateral to
+//// `proceeds_to` (SM-D03) and the open fee to the treasury (SM-T08). See
+//// `spec/v1.md` section 2, Tagged output.
+////
+//// The inline datum of a payout is the bare position id. A transaction spends
+//// at most one position (SM-G01), and an output carries one datum, so one
+//// output can never be counted for two positions (NP-13).
 
 use aiken/collection/list
 use cardano/address.{Address}
-use cardano/assets.{AssetName, Assets}
+use cardano/assets.{Assets}
 use cardano/transaction.{Datum, InlineDatum, Output}
-use yieldloan/types.{Asset}
+use yieldloan/types.{Asset, PositionId}
 
-/// The inline datum of every lender payout: the bare position name. It ties
-/// the payout to one position, so one output cannot settle two obligations.
-pub fn tag(name: AssetName) -> Datum {
-  InlineDatum(name)
+/// The inline datum of every payout of position `id`.
+pub fn tag(id: PositionId) -> Datum {
+  InlineDatum(id)
 }
 
-/// The value holds ADA and `asset` and nothing else.
-///
-/// Anyone may trigger Repay and Claim default, so a payout must not be a way
-/// to push foreign tokens onto its receiver: an output stuffed with them is
-/// costly to move and can break a script lender that expects a known value.
+/// The value holds ADA and `asset` and nothing else. Anyone may trigger some
+/// payouts, so a payout must not be a way to push foreign tokens onto its
+/// receiver.
 fn holds_only(value: Assets, asset: Asset) -> Bool {
   list.all(
     assets.flatten(value),
@@ -28,46 +30,42 @@ fn holds_only(value: Assets, asset: Asset) -> Bool {
   )
 }
 
-/// Some output pays `address` at least `principal` units of `asset` and at
-/// least `lovelace`, tagged with the position `name`, and holds no other
-/// token.
-pub fn pays_lender(
+/// Some output pays `to` at least `amount` of `asset`, holds only `asset` and
+/// ADA, and is tagged with `id`.
+pub fn pays_asset(
   outputs: List<Output>,
-  address: Address,
-  name: AssetName,
+  to: Address,
+  id: PositionId,
   asset: Asset,
-  principal: Int,
-  lovelace: Int,
+  amount: Int,
 ) -> Bool {
   list.any(
     outputs,
     fn(o) {
       and {
-        o.address == address,
-        o.datum == tag(name),
-        assets.quantity_of(o.value, asset.policy_id, asset.asset_name) >= principal,
-        assets.lovelace_of(o.value) >= lovelace,
+        o.address == to,
+        o.datum == tag(id),
+        assets.quantity_of(o.value, asset.policy_id, asset.asset_name) >= amount,
         holds_only(o.value, asset),
       }
     },
   )
 }
 
-/// Some output pays `address` at least `lovelace` and nothing but ADA, and is
-/// not tagged with the position `name`, so it is never the lender's payout
-/// even when both parties share an address.
-pub fn pays_borrower(
+/// Some output pays `to` at least `lovelace`, holds only ADA, and is tagged
+/// with `id`.
+pub fn pays_lovelace(
   outputs: List<Output>,
-  address: Address,
-  name: AssetName,
+  to: Address,
+  id: PositionId,
   lovelace: Int,
 ) -> Bool {
   list.any(
     outputs,
     fn(o) {
       and {
-        o.address == address,
-        o.datum != tag(name),
+        o.address == to,
+        o.datum == tag(id),
         assets.lovelace_of(o.value) >= lovelace,
         assets.without_lovelace(o.value) == assets.zero,
       }
