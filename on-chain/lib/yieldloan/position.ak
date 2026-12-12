@@ -1,119 +1,168 @@
-//// The position NFT and the position UTxO that holds it. See
-//// `spec/yieldloan.md`, Assets.
+//// The position UTxO a spend handler validates, and the checks every action
+//// shares: one position per transaction, the exact mint, token presence, the
+//// continuing output. See `spec/v1.md` 4.1 and `docs/v1/INTERFACES.md` 1.5.
 
-use aiken/cbor
 use aiken/collection/dict
 use aiken/collection/list
-use aiken/crypto
-use cardano/address.{Script}
-use cardano/assets.{AssetName, Assets, Lovelace, PolicyId}
-use cardano/transaction.{Input, Output, OutputReference}
+use aiken/primitive/bytearray
+use cardano/address.{Address, Script}
+use cardano/assets.{AssetName, Assets, PolicyId}
+use cardano/transaction.{InlineDatum, Input, Output, OutputReference}
+use yieldloan/guard.{require}
+use yieldloan/ids
+use yieldloan/types.{Asset, PositionDatum, PositionId, state_prefix}
 
-/// The position UTxO a spend handler is validating.
+/// The position being spent.
 pub type Position {
-  /// The YieldLoan script hash, which is also the NFT's policy id.
+  /// The loan script hash, which is also the tokens' policy id.
   policy: PolicyId,
-  /// The position NFT's asset name.
-  name: AssetName,
-  /// Lovelace in the position UTxO.
-  lovelace: Lovelace,
+  /// The position id, read from the state token's name.
+  id: PositionId,
+  /// The spent UTxO.
+  output: Output,
 }
 
-/// Asset name of the position NFT minted with `seed`.
-///
-/// It is `blake2b_256` of the CBOR-serialised output reference, which is the
-/// same value as the datum hash of that output reference. The minting
-/// transaction must spend `seed`, and a UTxO can be spent only once, so no two
-/// positions can share a name.
-pub fn position_name(seed: OutputReference) -> AssetName {
-  seed
-    |> cbor.serialise
-    |> crypto.blake2b_256
-}
-
-/// The position at `own_ref`. Fails unless it sits at a script and holds
-/// exactly one token of that script's policy, which is what makes it
-/// authentic: the mint handler only ever puts a fresh NFT at the script.
+/// The position at `own_ref`. Fails unless the input sits at a script, holds
+/// exactly one token of that script's policy and that token is a state token
+/// (SM-G02: value sent to the script without one is unspendable), carries an
+/// inline datum (SM-G04), and is the only input at the loan payment credential
+/// (SM-G01).
 pub fn spent(own_ref: OutputReference, inputs: List<Input>) -> Position {
-  expect Some(input) = transaction.find_input(inputs, own_ref)
-  expect Script(policy) = input.output.address.payment_credential
-  when dict.to_pairs(assets.tokens(input.output.value, policy)) is {
-    [Pair(name, 1)] ->
-      Position {
-        policy,
-        name,
-        lovelace: assets.lovelace_of(input.output.value),
-      }
-    _ -> fail @"position: the input does not hold exactly one position NFT"
+  let input = when transaction.find_input(inputs, own_ref) is {
+    Some(input) -> input
+    None -> fail @"position: own input not found"
   }
+  expect Script(policy) = input.output.address.payment_credential
+  let id = when dict.to_pairs(assets.tokens(input.output.value, policy)) is {
+    [Pair(name, 1)] ->
+      if bytearray.length(name) == 29 && bytearray.take(name, 1) == state_prefix {
+        bytearray.drop(name, 1)
+      } else {
+        fail @"position: the token is not a state token"
+      }
+    _ -> fail @"position: the input does not hold exactly one state token"
+  }
+  expect and {
+      require(
+        when input.output.datum is {
+          InlineDatum(_) -> True
+          _ -> False
+        },
+        @"position: the datum is inline",
+      ),
+      require(
+        list.count(
+          inputs,
+          fn(i) { i.output.address.payment_credential == Script(policy) },
+        ) == 1,
+        @"position: a transaction spends one position",
+      ),
+    }
+  Position { policy, id, output: input.output }
 }
 
-/// Outputs whose payment credential is the YieldLoan script, whatever their
-/// stake credential.
-pub fn outputs_at_script(
-  outputs: List<Output>,
-  policy: PolicyId,
-) -> List<Output> {
-  list.filter(outputs, fn(o) { o.address.payment_credential == Script(policy) })
-}
-
-/// Spec Invariant 8: a transaction spends at most one position, so one
-/// payout can never be counted for two positions.
-pub fn is_only_script_input(inputs: List<Input>, policy: PolicyId) -> Bool {
-  list.count(
+/// `ByPosition` mints and burns pass only when the transaction spends a
+/// position UTxO (SM-G03); that position's spend handler checks the exact
+/// mint.
+pub fn is_spent(inputs: List<Input>, policy: PolicyId) -> Bool {
+  list.any(
     inputs,
-    fn(i) { i.output.address.payment_credential == Script(policy) },
-  ) == 1
+    fn(i) {
+      i.output.address.payment_credential == Script(policy) && list.any(
+        dict.keys(assets.tokens(i.output.value, policy)),
+        fn(name) { bytearray.take(name, 1) == state_prefix },
+      )
+    },
+  )
 }
 
-/// The transaction burns this position's NFT and mints or burns nothing else
-/// under the policy.
-pub fn burns_only(mint: Assets, position: Position) -> Bool {
-  dict.to_pairs(assets.tokens(mint, position.policy)) == [
-    Pair(position.name, -1),
-  ]
+/// The tokens minted (positive) and burned (negative) under the policy are
+/// exactly `expected`.
+pub fn mints_exactly(
+  mint: Assets,
+  policy: PolicyId,
+  expected: List<Pair<AssetName, Int>>,
+) -> Bool {
+  dict.to_pairs(assets.tokens(mint, policy)) == expected
 }
 
-/// The transaction mints or burns nothing under the policy.
+/// Nothing is minted or burned under the policy.
 pub fn mints_nothing(mint: Assets, policy: PolicyId) -> Bool {
   dict.is_empty(assets.tokens(mint, policy))
 }
 
-/// `BurnPosition`: something is burned under the policy and nothing minted.
-/// The spend rules decide when a position may close.
-pub fn only_burns(mint: Assets, policy: PolicyId) -> Bool {
-  let tokens = dict.to_pairs(assets.tokens(mint, policy))
-  tokens != [] && list.all(tokens, fn(token) { token.2nd < 0 })
+/// A spent input holds the token `name` of the policy (spec 2, Holder check;
+/// a token minted in the same transaction is checked by the mint rules
+/// instead).
+pub fn holds(inputs: List<Input>, policy: PolicyId, name: AssetName) -> Bool {
+  list.any(
+    inputs,
+    fn(i) { assets.quantity_of(i.output.value, policy, name) >= 1 },
+  )
 }
 
-// Test vectors shared with the off-chain code. The expected values were
-// computed outside Aiken from the bytes shown, so a TypeScript implementation
-// can be checked against the same numbers.
-//
-// seed.transaction_id = 000102...1f (32 bytes)
-// serialised          = d8799f 5820 <transaction_id> <index> ff
-
-const vector_tx_id =
-  #"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
-
-test position_name_vector_index_0() {
-  let seed = OutputReference { transaction_id: vector_tx_id, output_index: 0 }
-  position_name(seed) == #"43ad75d45f7db29680da9255037d1efc023caed83a69a1d6f7b3a330b9383f9e"
+/// The lender side is present: a spent input holds the lender token.
+pub fn lender_present(inputs: List<Input>, p: Position) -> Bool {
+  holds(inputs, p.policy, ids.lender_name(p.id))
 }
 
-test position_name_vector_index_1() {
-  let seed = OutputReference { transaction_id: vector_tx_id, output_index: 1 }
-  position_name(seed) == #"9bed81064eb4c2cc5f970689e92b53bfc6ea7072a98b04095dd1792e7befa5d6"
+/// The only output at the loan payment credential, whatever its stake part.
+/// Every continuing action has exactly one, so no value can be left at the
+/// script beside the position (NP-11).
+pub fn single_output(outputs: List<Output>, policy: PolicyId) -> Output {
+  when
+    list.filter(
+      outputs,
+      fn(o) { o.address.payment_credential == Script(policy) },
+    )
+  is {
+    [o] -> o
+    _ -> fail @"position: exactly one output at the loan script"
+  }
 }
 
-// Index 24 is the first one that takes two CBOR bytes (0x18 0x18).
-test position_name_vector_index_24() {
-  let seed = OutputReference { transaction_id: vector_tx_id, output_index: 24 }
-  position_name(seed) == #"fc9ea1787d6e27c1479c1e065670c92a89b7d48cdbd5f3e64c0908ce077bcbdd"
+/// No output at the loan payment credential (Close).
+pub fn no_output(outputs: List<Output>, policy: PolicyId) -> Bool {
+  !list.any(outputs, fn(o) { o.address.payment_credential == Script(policy) })
 }
 
-test position_name_differs_per_seed() {
-  let a = OutputReference { transaction_id: vector_tx_id, output_index: 0 }
-  let b = OutputReference { transaction_id: vector_tx_id, output_index: 1 }
-  position_name(a) != position_name(b)
+/// The state token of position `id`, plus `amount` of `asset` (none when 0).
+pub fn tokens(
+  policy: PolicyId,
+  id: PositionId,
+  asset: Asset,
+  amount: Int,
+) -> Assets {
+  assets.from_asset(policy, ids.state_name(id), 1)
+    |> assets.add(asset.policy_id, asset.asset_name, amount)
+}
+
+/// A position output: at `address`, with `datum` inline, exactly `tokens` and
+/// `lovelace`, and no reference script (NP-11, NP-12).
+pub fn is_output(
+  o: Output,
+  address: Address,
+  datum: PositionDatum,
+  tokens: Assets,
+  lovelace: Int,
+) -> Bool {
+  and {
+    require(o.address == address, @"output: address"),
+    require(o.datum == InlineDatum(datum), @"output: datum"),
+    require(
+      assets.without_lovelace(o.value) == tokens,
+      @"output: tokens are exactly the state token and the principal",
+    ),
+    require(assets.lovelace_of(o.value) == lovelace, @"output: lovelace"),
+    require(o.reference_script == None, @"output: no reference script"),
+  }
+}
+
+/// The datum's terms.
+pub fn terms_of(datum: PositionDatum) -> types.LoanTerms {
+  when datum is {
+    types.Offer { terms, .. } -> terms
+    types.Active { terms, .. } -> terms
+    types.Ended { terms, .. } -> terms
+  }
 }
