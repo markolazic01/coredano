@@ -4,16 +4,13 @@ import { parseAddress } from "./cardano/address.js";
 import type { ChainUtxo } from "./chain/types.js";
 import type { Deployment } from "./deployment.js";
 import type { Network, Position, PriceRecord, ProtocolSettings } from "./domain.js";
+import type { FaucetSender, OpenFaucet } from "./faucet/service.js";
 import type { Logger } from "./logger.js";
 
 /** INTERFACES.md 3.3: null for anything that is not an authentic position. */
 export type DecodePosition = (utxo: ChainUtxo, deployment: Deployment) => Position | null;
 export type DecodeSettings = (utxo: ChainUtxo, deployment: Deployment) => ProtocolSettings | null;
-export type Faucet = (
-  deployment: Deployment,
-  address: string,
-  amounts: { usdc: bigint; lovelace?: bigint },
-) => Promise<string>;
+export type { OpenFaucet };
 
 /** INTERFACES.md 3.4: what every builder takes from the caller's wallet. */
 export interface WalletInput {
@@ -46,7 +43,8 @@ export interface SdkBuilders {
 export interface Sdk {
   decodePosition: DecodePosition | null;
   decodeSettings: DecodeSettings | null;
-  faucet: Faucet | null;
+  /** Null without the SDK or FAUCET_MNEMONIC: the faucet then reports itself disabled. */
+  openFaucet: OpenFaucet | null;
   /** Opens a mnemonic wallet and the builders on the configured chain; null without the SDK. */
   connect:
     | ((deployment: Deployment) => {
@@ -65,18 +63,18 @@ async function importIfPresent(path: string): Promise<Record<string, unknown> | 
 }
 
 /**
- * The faucet signs with the deployer mnemonic; without one every call would fail, so the faucet
- * is reported unavailable (503) instead (FAU-1). An SDK without `loadEnv` can't be asked: assume
- * the key is there and let a failing call say so.
+ * The faucet signs with its own key (FAUCET_MNEMONIC), never the deployer's; without one every
+ * call would fail, so the faucet is reported disabled instead (FAU-1). An SDK without `loadEnv`
+ * can't be asked: assume the key is there and let a failing call say so.
  */
-function hasDeployerKey(loadEnv: unknown, logger: Logger): boolean {
+function hasFaucetKey(loadEnv: unknown, logger: Logger): boolean {
   if (!isFunction(loadEnv)) return true;
   try {
-    const env = (loadEnv as () => { deployerMnemonic?: unknown })();
-    const words = env.deployerMnemonic;
+    const env = (loadEnv as () => { faucetMnemonic?: unknown })();
+    const words = env.faucetMnemonic;
     return Array.isArray(words) && words.length > 0;
   } catch (err) {
-    logger.warn({ err: (err as Error).message }, "could not read the deployer key");
+    logger.warn({ err: (err as Error).message }, "could not read the faucet key");
     return false;
   }
 }
@@ -164,7 +162,12 @@ export function connectWith(node: Record<string, unknown>, env: ChainEnv): Sdk["
  * A missing export disables its feature instead of crashing (AGENTS.md rule 4).
  */
 export async function loadSdk(distDir: string, logger: Logger, env?: ChainEnv): Promise<Sdk> {
-  const sdk: Sdk = { decodePosition: null, decodeSettings: null, faucet: null, connect: null };
+  const sdk: Sdk = {
+    decodePosition: null,
+    decodeSettings: null,
+    openFaucet: null,
+    connect: null,
+  };
   try {
     const main = await importIfPresent(`${distDir}/index.js`);
     const node = await importIfPresent(`${distDir}/node.js`);
@@ -173,8 +176,10 @@ export async function loadSdk(distDir: string, logger: Logger, env?: ChainEnv): 
     if (isFunction(main?.decodeSettings))
       sdk.decodeSettings = main.decodeSettings as DecodeSettings;
     if (node !== null) {
-      if (isFunction(node.faucet) && hasDeployerKey(node.loadEnv, logger)) {
-        sdk.faucet = node.faucet as Faucet;
+      const open = node.openFaucet;
+      if (isFunction(open) && hasFaucetKey(node.loadEnv, logger)) {
+        sdk.openFaucet = (deployment) =>
+          (open as (d: Deployment) => Promise<FaucetSender>)(deployment);
       }
       // Builders are in the main entry (INTERFACES.md 3.4), provider and wallet in the node one.
       if (env !== undefined) sdk.connect = connectWith({ ...(main ?? {}), ...node }, env);
@@ -183,6 +188,6 @@ export async function loadSdk(distDir: string, logger: Logger, env?: ChainEnv): 
     logger.warn({ err: (err as Error).message }, "SDK failed to load");
   }
   if (!sdk.decodePosition) logger.warn("SDK decodePosition unavailable: the indexer is idle");
-  if (!sdk.faucet) logger.warn("SDK faucet unavailable: POST /api/faucet answers 503");
+  if (!sdk.openFaucet) logger.warn("faucet off: needs the built SDK and FAUCET_MNEMONIC");
   return sdk;
 }

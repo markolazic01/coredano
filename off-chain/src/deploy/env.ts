@@ -26,6 +26,11 @@ export interface Env {
   deployerMnemonic: string[];
   /** Admin member key that signs price propose / apply; falls back to the deployer. */
   priceSignerMnemonic: string[];
+  /**
+   * The test-funds faucet wallet (FAUCET_MNEMONIC): holds tUSDC (pre-funded by the deployer) and
+   * tADA, and only sends. Never the deployer's or the price signer's key.
+   */
+  faucetMnemonic: string[];
   /** A fixed ADA price in USD (devnet / offline), or null to fetch quotes. */
   priceFixedUsd: number | null;
   priceSources: string[];
@@ -74,6 +79,7 @@ export function loadEnv(
     deployerMnemonic,
     // Never the deployer's key (external review 2): the price key can only publish prices.
     priceSignerMnemonic: signer,
+    faucetMnemonic: words("FAUCET_MNEMONIC"),
     priceFixedUsd: get("PRICE_FIXED_USD") !== "" && fixed > 0 ? fixed : null,
     priceSources: sources
       .split(",")

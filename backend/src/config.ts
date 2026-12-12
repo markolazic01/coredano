@@ -76,6 +76,15 @@ const envSchema = z.object({
     z.coerce.bigint().nonnegative().default(2_000_000n),
   ),
   KEEPER_MNEMONIC: z.preprocess(blankToUndefined, z.string().min(1).optional()),
+  // Test funds (README, Test funds). The faucet key only sends; never the deployer's.
+  FAUCET_MNEMONIC: z.preprocess(blankToUndefined, z.string().min(1).optional()),
+  FAUCET_USDC_AMOUNT: z.preprocess(blankToUndefined, z.coerce.bigint().nonnegative().default(500n)),
+  FAUCET_ADA_AMOUNT: z.preprocess(blankToUndefined, z.coerce.bigint().nonnegative().optional()),
+  FAUCET_COOLDOWN_SECONDS: z.preprocess(
+    blankToUndefined,
+    z.coerce.number().int().min(1).optional(),
+  ),
+  FAUCET_CLAIMS_PER_IP: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).default(1)),
   STAKING_RATE_ESTIMATE_PCT: z.preprocess(
     blankToUndefined,
     z.coerce.number().min(0).max(100).default(2.1),
@@ -109,6 +118,25 @@ export interface KeeperConfig {
   mnemonic: string | null;
 }
 
+export interface FaucetConfig {
+  /** Whole tUSDC per claim (0: no tUSDC). */
+  usdcWhole: bigint;
+  /** Lovelace per tADA claim (0: tADA only through the external testnet faucet). */
+  adaLovelace: bigint;
+  /** One claim per asset per address in this window; `claimsPerIp` per IP. */
+  cooldownMs: number;
+  claimsPerIp: number;
+  /** Whether FAUCET_MNEMONIC is set (the key itself is read by the SDK, never kept here). */
+  keyed: boolean;
+}
+
+/** Devnet: 1,000 tADA and a minute between claims; preview / preprod: 50 tADA and 6 hours. */
+export const FAUCET_DEFAULTS: Record<Network, { adaWhole: bigint; cooldownSeconds: number }> = {
+  devnet: { adaWhole: 1000n, cooldownSeconds: 60 },
+  preview: { adaWhole: 50n, cooldownSeconds: 6 * 3600 },
+  preprod: { adaWhole: 50n, cooldownSeconds: 6 * 3600 },
+};
+
 export interface Config {
   network: Network;
   indexerUrl: string | undefined;
@@ -128,6 +156,7 @@ export interface Config {
   defaultPool: string | null;
   priceUpdater: PriceUpdaterConfig;
   keeper: KeeperConfig;
+  faucet: FaucetConfig;
 }
 
 /** Parses the environment. Throws with the offending keys, never their values. */
@@ -174,6 +203,13 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       intervalMs: e.KEEPER_INTERVAL_MS,
       minLovelace: e.KEEPER_MIN_LOVELACE,
       mnemonic: e.KEEPER_MNEMONIC ?? null,
+    },
+    faucet: {
+      usdcWhole: e.FAUCET_USDC_AMOUNT,
+      adaLovelace: (e.FAUCET_ADA_AMOUNT ?? FAUCET_DEFAULTS[network].adaWhole) * 1_000_000n,
+      cooldownMs: (e.FAUCET_COOLDOWN_SECONDS ?? FAUCET_DEFAULTS[network].cooldownSeconds) * 1000,
+      claimsPerIp: e.FAUCET_CLAIMS_PER_IP,
+      keyed: e.FAUCET_MNEMONIC !== undefined,
     },
   };
 }

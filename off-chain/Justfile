@@ -25,7 +25,7 @@ test: _install
 fmt: _install
     @npx prettier --write .
 
-# Write DEPLOYER_MNEMONIC to off-chain/.env (gitignored) if it is not there.
+# Write DEPLOYER_MNEMONIC, PRICE_SIGNER_MNEMONIC and FAUCET_MNEMONIC to off-chain/.env (gitignored) when missing.
 keygen: _install
     npx tsx src/deploy/cli.ts keygen
 
@@ -36,6 +36,14 @@ deploy network="devnet": _install
 # Send tUSDC (base units) and optional lovelace from the deployer.
 faucet address usdc lovelace="0": _install
     npx tsx src/deploy/cli.ts faucet {{address}} {{usdc}} {{lovelace}}
+
+# The test-funds faucet wallet (FAUCET_MNEMONIC) the backend sends from.
+faucet-address: _install
+    @npx tsx src/deploy/cli.ts faucet-address
+
+# The deployer mints tUSDC (whole units) to the faucet wallet, with optional tADA (whole).
+fund-faucet usdc="1000000" ada="0": _install
+    npx tsx src/deploy/cli.ts fund-faucet {{usdc}} {{ada}}
 
 # Devnet lifecycle tests; needs a running devnet (`just -f ../devnet/Justfile dev`).
 integration: _install

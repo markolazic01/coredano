@@ -3,6 +3,8 @@ import { createApp, type AppDeps } from "../src/app.js";
 import { createLogger } from "../src/logger.js";
 import { PriceService } from "../src/market/price.js";
 import { loadRiskTable } from "../src/risk.js";
+import { FaucetLedger } from "../src/faucet/ledger.js";
+import { FaucetService, type FaucetSender, type FaucetServiceDeps } from "../src/faucet/service.js";
 import { Store } from "../src/store.js";
 import { deployment } from "./fakes.js";
 
@@ -11,6 +13,37 @@ export const NOW = Date.UTC(2026, 11, 12);
 export const RISK = loadRiskTable(
   resolve(import.meta.dirname, "..", "..", "docs", "v1", "backtest", "risk.json"),
 );
+
+/** A faucet wallet that "sends" at once; `send` records or fails as a test needs. */
+export function fakeSender(
+  send: FaucetSender["send"] = () => Promise.resolve("f".repeat(64)),
+  balance = { lovelace: 10n ** 13n, usdc: 10n ** 13n },
+): FaucetSender {
+  return { address: "addr_test1faucet", balance: () => Promise.resolve(balance), send };
+}
+
+/** The faucet service on the devnet defaults (500 tUSDC, 1,000 tADA, one claim a minute). */
+export function makeFaucet(
+  overrides: Partial<FaucetServiceDeps> & { sender?: FaucetSender } = {},
+): FaucetService {
+  const { sender = fakeSender(), ...rest } = overrides;
+  return new FaucetService({
+    network: "devnet",
+    config: {
+      usdcWhole: 500n,
+      adaLovelace: 1_000_000_000n,
+      cooldownMs: 60_000,
+      claimsPerIp: 1,
+      keyed: true,
+    },
+    ledger: new FaucetLedger(),
+    deployment: () => deployment,
+    open: () => Promise.resolve(sender),
+    now: () => NOW,
+    logger: createLogger("silent"),
+    ...rest,
+  });
+}
 
 export function makeApp(overrides: Partial<AppDeps> = {}) {
   const store = overrides.store ?? new Store();
@@ -41,7 +74,7 @@ export function makeApp(overrides: Partial<AppDeps> = {}) {
       cacheDir: "/nonexistent/yieldloan-test",
       logger: createLogger("silent"),
     }),
-    faucet: () => Promise.resolve("f".repeat(64)),
+    faucet: makeFaucet({ network: overrides.network ?? "devnet" }),
     submitTx: () => Promise.resolve("e".repeat(64)),
     chainForward: null,
     clientIp: (c) => c.req.header("x-test-ip") ?? "127.0.0.1",

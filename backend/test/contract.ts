@@ -244,3 +244,21 @@ export const healthSchema = z.strictObject({
     lastError: z.string().nullable(),
   }),
 });
+
+const faucetAsset = z.strictObject({
+  amount,
+  available: z.boolean(),
+  nextClaimAt: ms.nullable(),
+});
+export const faucetStatusSchema = z.strictObject({
+  network: z.string(),
+  enabled: z.boolean(),
+  cooldownSeconds: z.number().int().positive(),
+  usdc: faucetAsset.extend({ ticker: z.string(), decimals: z.number().int() }),
+  ada: faucetAsset.extend({ externalUrl: z.url().nullable() }),
+});
+export const faucetClaimSchema = z.strictObject({
+  asset: z.enum(["usdc", "ada"]),
+  txHash: hex.length(64),
+  amount,
+});

@@ -16,6 +16,7 @@ const preprod = (keys: Partial<Env>): Env => ({
   yaciAdminUrl: "",
   deployerMnemonic: [],
   priceSignerMnemonic: [],
+  faucetMnemonic: [],
   priceFixedUsd: null,
   priceSources: [],
   adminMembers: [],
@@ -91,11 +92,14 @@ describe("loadEnv", () => {
       {
         DEPLOYER_MNEMONIC: "a",
         PRICE_SIGNER_MNEMONIC: "x y",
+        FAUCET_MNEMONIC: " f g ",
         PRICE_FIXED_USD: "-1",
       },
       {},
     );
     expect(other.priceSignerMnemonic).toEqual(["x", "y"]);
+    expect(env.faucetMnemonic).toEqual([]);
+    expect(other.faucetMnemonic).toEqual(["f", "g"]);
     expect(other.priceFixedUsd).toBeNull();
     expect(other.priceSources).toEqual(["coingecko", "binance", "kraken"]);
   });

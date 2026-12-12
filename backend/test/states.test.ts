@@ -1,7 +1,7 @@
 // Explicit states added by the dangling-state fixes: store bookkeeping, the deployment source,
-// error classification for the faucet and the submit relay, jobs' retry schedule, the SDK's
-// deployer-key check and the chain reader's stake scan.
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+// error classification for the submit relay, jobs' retry schedule and the chain reader's stake
+// scan (the faucet's are in faucet.test.ts).
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import fc from "fast-check";
@@ -13,8 +13,7 @@ import { deploymentSource } from "../src/deployment.js";
 import { RETRY_MS, every, nextDelay } from "../src/jobs.js";
 import { createLogger } from "../src/logger.js";
 import { refreshStakingYield } from "../src/market/staking.js";
-import { faucetError, submitError } from "../src/routes/relay.js";
-import { loadSdk } from "../src/sdk.js";
+import { submitError } from "../src/routes/relay.js";
 import { SCHEMA_VERSION, Store } from "../src/store.js";
 import {
   FakeChain,
@@ -25,7 +24,6 @@ import {
   offerDatum,
   position,
 } from "./fakes.js";
-import { makeApp } from "./helpers.js";
 
 const logger = createLogger("silent");
 const ref = (byte: string) => ({ txHash: h(byte, 32), outputIndex: 0 });
@@ -150,34 +148,6 @@ describe("deploymentSource (IDX-7)", () => {
   });
 });
 
-describe("faucet errors (FAU-1)", () => {
-  it.each([
-    [new Error("no mnemonic: run keygen"), 503, "faucet_unavailable"],
-    [new Error("UTxO Balance Insufficient"), 503, "faucet_empty"],
-    [new Error("the deployer has no UTxOs"), 503, "faucet_empty"],
-    [new Error(`transaction ${h("ab", 32)} was not confirmed`), 504, "faucet_timeout"],
-    [new ChainError(500, "boom"), 503, "chain_unavailable"],
-    [new TypeError("fetch failed"), 503, "chain_unavailable"],
-    [new DOMException("timed out", "TimeoutError"), 503, "chain_unavailable"],
-    [new Error("script evaluation failed"), 502, "faucet_failed"],
-  ])("maps %s to %i %s", (err, status, code) => {
-    expect(faucetError(err)).toMatchObject({ status, code });
-  });
-
-  it("answers 503 faucet_empty and refunds the quota", async () => {
-    const { app } = makeApp({ faucet: () => Promise.reject(new Error("Insufficient funds")) });
-    const body = JSON.stringify({
-      address: "addr_test1vz2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzerspjrlsz",
-    });
-    const init = { method: "POST", body, headers: { "content-type": "application/json" } };
-    for (let i = 0; i < 3; i++) {
-      const res = await app.request("/api/faucet", init);
-      expect(res.status).toBe(503);
-      expect(((await res.json()) as { error: { code: string } }).error.code).toBe("faucet_empty");
-    }
-  });
-});
-
 describe("submit errors (SUB-1)", () => {
   it.each([
     [new ChainError(400, '{"error":"BadInputsUTxO"}'), 400, "submit_rejected"],
@@ -234,29 +204,6 @@ describe("jobs retry schedule (JOB-1)", () => {
     expect(await refreshStakingYield(chain, store)).toBe("empty");
     chain.epochs = [{ epoch: 1, rewards: 1n, activeStake: 10n }];
     expect(await refreshStakingYield(chain, store)).toBe("ok");
-  });
-});
-
-describe("loadSdk deployer key (FAU-1)", () => {
-  const sdkDir = (loadEnv: string) => {
-    const dir = mkdtempSync(join(tmpdir(), "yl-sdk-"));
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "index.js"), "export function decodePosition() { return null; }\n");
-    writeFileSync(
-      join(dir, "node.js"),
-      `export async function faucet() { return ""; }\nexport function loadEnv() { ${loadEnv} }\n`,
-    );
-    return dir;
-  };
-
-  it("disables the faucet without a mnemonic, so it answers 503 faucet_unavailable", async () => {
-    expect((await loadSdk(sdkDir("return { deployerMnemonic: [] };"), logger)).faucet).toBeNull();
-    expect((await loadSdk(sdkDir("throw new Error('bad env');"), logger)).faucet).toBeNull();
-  });
-
-  it("keeps it with a mnemonic", async () => {
-    const sdk = await loadSdk(sdkDir("return { deployerMnemonic: ['abandon'] };"), logger);
-    expect(typeof sdk.faucet).toBe("function");
   });
 });
 

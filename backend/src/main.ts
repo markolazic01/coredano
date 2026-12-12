@@ -9,6 +9,8 @@ import { deploymentSource, loadDeployment } from "./deployment.js";
 import { HolderSync } from "./holders.js";
 import { Indexer } from "./indexer.js";
 import { IndexerStatus } from "./indexer-status.js";
+import { FaucetLedger } from "./faucet/ledger.js";
+import { FaucetService } from "./faucet/service.js";
 import { every } from "./jobs.js";
 import { Keeper } from "./keeper.js";
 import { createLogger } from "./logger.js";
@@ -155,6 +157,28 @@ if (kc.enabled) {
   }
 }
 
+// Test funds: the faucet wallet's own key (FAUCET_MNEMONIC), never the deployer's.
+const faucet = new FaucetService({
+  network: config.network,
+  config: config.faucet,
+  ledger: new FaucetLedger(join(dataDir, `faucet-${config.network}.sqlite`)),
+  deployment,
+  open: sdk.openFaucet,
+  now: () => Date.now(),
+  logger,
+});
+if (faucet.enabled) {
+  every("faucet-balance", 60_000, () => faucet.refreshBalance(), logger);
+  void faucet.address().then(
+    (address) => {
+      logger.info({ address }, "faucet wallet");
+    },
+    (err: unknown) => {
+      logger.warn({ err: (err as Error).message }, "faucet wallet did not open");
+    },
+  );
+}
+
 const app = createApp({
   network: config.network,
   frontendOrigin: config.frontendOrigin,
@@ -170,7 +194,7 @@ const app = createApp({
   stakingRateEstimatePct: config.stakingRateEstimatePct,
   defaultPool: config.defaultPool,
   price,
-  faucet: sdk.faucet,
+  faucet,
   submitTx: chain ? (cbor) => chain.submitTx(cbor) : null,
   chainForward: config.indexerUrl
     ? indexerForward(config.indexerUrl, config.blockfrostProjectId)

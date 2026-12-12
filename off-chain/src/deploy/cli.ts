@@ -7,6 +7,7 @@ import type { Deployment, Network } from "../yieldloan/types.js";
 import { confirmed, deploy, deploymentPath, describeError, TUSDC } from "./deploy.js";
 import { createProvider, loadEnv, walletFrom, type Env } from "./env.js";
 import { faucet } from "./faucet.js";
+import { assertTestNetwork, faucetAddress } from "./faucet-wallet.js";
 import { keygen } from "./keygen.js";
 import { fetchAdaUsd, updatePriceOnce } from "./price.js";
 
@@ -30,6 +31,10 @@ async function adaUsd(env: Env): Promise<number> {
   return usd;
 }
 
+/** What `deploy` and `fund-faucet` give the faucet wallet, in whole tUSDC. */
+const FAUCET_PREFUND_USDC = "1000000";
+const wholeUsdc = (whole: string): bigint => BigInt(whole) * 10n ** BigInt(TUSDC.decimals);
+
 const readDeployment = (network: Network): Deployment =>
   JSON.parse(readFileSync(deploymentPath(network), "utf8")) as Deployment;
 
@@ -42,7 +47,7 @@ async function main([command = "", ...args]: string[]): Promise<void> {
         print(
           written.length > 0
             ? `wrote ${written.join(" and ")} to off-chain/.env`
-            : "DEPLOYER_MNEMONIC and PRICE_SIGNER_MNEMONIC already set",
+            : "DEPLOYER_MNEMONIC, PRICE_SIGNER_MNEMONIC and FAUCET_MNEMONIC already set",
         );
       }
       return;
@@ -59,6 +64,29 @@ async function main([command = "", ...args]: string[]): Promise<void> {
         ...(admin === undefined ? {} : { admin }),
       });
       print(`deployed to ${deploymentPath(network)}: loan ${deployment.loan.scriptHash}`);
+      // The test-funds faucet starts with tUSDC: it never mints (README, Test funds).
+      if (env.faucetMnemonic.length > 0) {
+        const to = await faucetAddress(env);
+        await faucet(deployment, to, { usdc: wholeUsdc(FAUCET_PREFUND_USDC) });
+        print(`faucet ${to} funded with ${FAUCET_PREFUND_USDC} tUSDC`);
+      }
+      return;
+    }
+    case "faucet-address":
+      print(await faucetAddress(env));
+      return;
+    case "fund-faucet": {
+      // The deployer mints tUSDC (whole units) and sends optional tADA to the faucet wallet.
+      assertTestNetwork(env.network);
+      const [usdc = FAUCET_PREFUND_USDC, ada = "0"] = args;
+      const to = await faucetAddress(env);
+      const lovelace = BigInt(ada) * 1_000_000n;
+      print(
+        await faucet(readDeployment(env.network), to, {
+          usdc: wholeUsdc(usdc),
+          ...(lovelace > 0n ? { lovelace } : {}),
+        }),
+      );
       return;
     }
     case "faucet": {
@@ -94,7 +122,7 @@ async function main([command = "", ...args]: string[]): Promise<void> {
     }
     default:
       throw new Error(
-        "usage: cli.ts keygen | deploy [devnet|preview|preprod] | faucet <address> <usdc> [lovelace] | price",
+        "usage: cli.ts keygen | deploy [devnet|preview|preprod] | faucet <address> <usdc> [lovelace] | faucet-address | fund-faucet [usdc] [ada] | price",
       );
   }
 }

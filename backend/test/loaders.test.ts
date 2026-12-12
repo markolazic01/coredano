@@ -70,18 +70,18 @@ describe("loadDeployment", () => {
 });
 
 describe("loadSdk", () => {
-  it("picks up decodePosition and faucet from the built SDK", async () => {
+  it("picks up decodePosition and openFaucet from the built SDK", async () => {
     const sdk = await loadSdk(join(fixtures, "sdk-dist"), logger);
     expect(typeof sdk.decodePosition).toBe("function");
     expect(typeof sdk.decodeSettings).toBe("function");
-    expect(typeof sdk.faucet).toBe("function");
+    expect(typeof sdk.openFaucet).toBe("function");
   });
 
   it("degrades to nulls when the SDK is not built", async () => {
     expect(await loadSdk(join(fixtures, "missing"), logger)).toEqual({
       decodePosition: null,
       decodeSettings: null,
-      faucet: null,
+      openFaucet: null,
       connect: null,
     });
   });
@@ -92,7 +92,7 @@ describe("loadSdk", () => {
     expect(await loadSdk(dir, logger)).toEqual({
       decodePosition: null,
       decodeSettings: null,
-      faucet: null,
+      openFaucet: null,
       connect: null,
     });
   });

@@ -92,8 +92,19 @@ export interface Deployer {
 }
 
 export async function connectDeployer(env: Env = loadEnv()): Promise<Deployer> {
-  const provider = createProvider(env);
-  const wallet = await walletFrom(env.deployerMnemonic, provider);
+  return connectWallet(env, env.deployerMnemonic);
+}
+
+/**
+ * A mnemonic wallet with a builder on the configured chain (the deployer, the faucet). Pass the
+ * `provider` of another wallet to share it: a submit through it then clears both UTxO caches.
+ */
+export async function connectWallet(
+  env: Env,
+  words: string[],
+  provider: ChainProvider = createProvider(env),
+): Promise<Deployer> {
+  const wallet = await walletFrom(words, provider);
   const address = await wallet.getChangeAddress();
   const network = await networkFor(env.network, provider);
   const builder = new TxBuilder({ network, provider });

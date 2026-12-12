@@ -13,13 +13,13 @@ export function newMnemonic(): string {
 import { SECRETS_FILE } from "./env.js";
 
 /**
- * Writes the missing keys: the deployer's (the protocol admin) and the price signer's (the price
- * record's own admin, external review 2). Returns the keys written; one already there is never
- * overwritten.
+ * Writes the missing keys: the deployer's (the protocol admin), the price signer's (the price
+ * record's own admin, external review 2) and the test-funds faucet's (a plain wallet that only
+ * sends tUSDC and tADA). Returns the keys written; one already there is never overwritten.
  */
 export function keygen(file = SECRETS_FILE): string[] {
   const written: string[] = [];
-  for (const key of ["DEPLOYER_MNEMONIC", "PRICE_SIGNER_MNEMONIC"]) {
+  for (const key of ["DEPLOYER_MNEMONIC", "PRICE_SIGNER_MNEMONIC", "FAUCET_MNEMONIC"]) {
     const current = existsSync(file) ? readFileSync(file, "utf8") : "";
     if (new RegExp(`^${key}=\\S`, "m").test(current)) continue;
     const separator = current === "" || current.endsWith("\n") ? "" : "\n";
