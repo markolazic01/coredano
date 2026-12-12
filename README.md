@@ -1,142 +1,240 @@
 # YieldLoan
 
-Peer to peer loans on Cardano where the lender is paid by the staking rewards of the borrower's collateral.
+**Borrow a stablecoin against your ADA. The lender's interest is your ADA's staking rewards.**
 
-Built by team Coredano for the Cardano DevX Hackathon (10 to 13 December 2026).
+1. A lender posts an offer: an amount of stablecoin, a collateral ratio, a term, and what happens at the end.
+2. A borrower takes it: locks ADA worth `ratio × amount` at the published price and gets the stablecoin.
+3. While the loan runs, the locked ADA earns staking rewards: 90% to the lender side, 10% to the protocol.
+4. At the end the borrower repays the same amount and takes the ADA back, or after a grace period the lender takes the ADA.
+5. Each side of a loan is a token in a wallet. Whoever holds the token holds that side, and can sell it.
 
-## Overview
+No interest in cash. No liquidation. The borrower's ADA keeps the borrower's vote.
 
-A borrower locks ADA and receives a loan in a native token, for example a stablecoin. While the loan is open, the locked ADA sits at an address made of two parts: the YieldLoan script as the payment part and the lender's stake key as the staking part. The collateral keeps earning staking rewards, and the ledger pays them to the lender. That is the interest.
+Built by team Coredano for the Cardano DevX Hackathon (10 to 13 December 2026). The source of truth is [`spec/v1.md`](spec/v1.md); shapes are in [`docs/v1/INTERFACES.md`](docs/v1/INTERFACES.md), every rule with its tests in [`docs/v1/STATE_MACHINES.md`](docs/v1/STATE_MACHINES.md).
 
-- **No oracle.** The validator never needs a price.
-- **No liquidation.** Terms are fixed when the loan opens. The borrower repays in time and gets the collateral back, or the lender claims the collateral after the deadline.
-- **Peer to peer at the core.** Every offer and every loan is its own UTxO with its own position NFT.
-- **Key or script stake credential.** The lender names the stake credential the collateral must carry. It can be a key or a script, so the rewards can go to a wallet or to a contract.
-- **Optional premium.** A lender can ask for a repayment above the principal when staking rewards alone are not enough.
+Contents: [How it works](#how-it-works) · [Flows](#the-flows-one-by-one) · [On-chain or app](#what-the-chain-enforces-and-what-the-app-adds) · [Libraries](#libraries-used-and-rejected) · [Deployments](#deployments) · [Limitations](#honest-limitations) · [Run it](#run-it-locally) · [Testing](#how-it-is-tested) · [Layout](#repository-layout)
 
-The protocol earns a fee on the principal when a loan opens.
+## How it works
 
-### Loan lifecycle
+Every offer is one UTxO at the loan script (a **position**) carrying a **state token**. The lender holds the **lender token**; whoever takes the offer gets a **borrower token**. While a loan is active, the collateral sits at an address whose staking part is a **stake script made for that position**, so the rewards are split by rules, not by trust.
 
-| Step | Who | What happens |
-| --- | --- | --- |
-| Create offer | Lender | Locks the principal at the script with the loan terms and mints a position NFT |
-| Cancel offer | Lender | Takes the principal back and burns the NFT |
-| Accept offer | Borrower | Locks the ADA collateral under the lender's stake key, receives the principal and pays the protocol fee |
-| Repay | Borrower | Pays the lender inside the repayment window and gets the collateral back |
-| Claim default | Lender | Takes the collateral if the loan was not repaid by the end of the grace period |
+```mermaid
+flowchart LR
+  L([Lender side<br/>holds the lender token])
+  B([Borrower side<br/>holds the borrower token])
+  P[(Position UTxO<br/>loan script + state token)]
+  S{{Stake script<br/>of this position}}
+  T[(Treasury)]
+  Pr[(Price record<br/>published by the protocol)]
+  L -- "Create: stablecoin in" --> P
+  B -- "Take: ADA in, stablecoin out" --> P
+  Pr -. "read once, at Take" .-> P
+  P -- "collateral staked to" --> S
+  S -- "90% of rewards" --> L
+  S -- "10% of rewards" --> T
+  L -- "picks the stake pool" --> S
+  B -- "picks the DRep (vote)" --> S
+  B -- "Repay: stablecoin in, ADA back" --> P
+  P -- "Default: ADA to the lender side" --> L
+```
 
-## Status
+One position moves through these states (spec 4.1). Every arrow is a transaction; the chain refuses anything else.
 
-- [x] YieldLoan validator: create offer, cancel, accept, repay and claim default, with unit and property tests
-- [x] Settings validator built on the ContractsLibrary Settings contract, with a check on every value it admits
-- [x] Off-chain SDK: datum codecs and a transaction builder for each action
-- [x] Backend: position indexer and API
-- [x] Frontend: borrow, lend and portfolio
-- [x] Devnet demo and end-to-end test (`just demo`, `just e2e`, see [`DEMO.md`](DEMO.md))
-- [ ] Preprod deployment
+```mermaid
+stateDiagram-v2
+  [*] --> Offer: Create (lender; mint state + lender token, register the stake script)
+  Offer --> Active: Take (borrower; price fresh; mint borrower token for this cycle)
+  Offer --> [*]: Close (lender cancels; burn tokens, deregister)
+  Active --> Active: GiveNotice (Renewable only) / SetPayouts (lender)
+  Active --> Offer: Repay, "Keep lending" before its date (cycle + 1)
+  Active --> Ended: Repay / ClaimDefault after due + grace
+  Ended --> [*]: Close (lender takes what is left)
+```
 
-Not built: the reward router and the pooled lender. Their drafts are in [`spec/reward-router.md`](spec/reward-router.md) and [`spec/ylpool.md`](spec/ylpool.md) as a roadmap.
-
-## Preprod deployment
-
-Not deployed yet. The script addresses and policy IDs go here once the validators are on preprod.
-
-| Item | Value |
-| --- | --- |
-| YieldLoan script hash (also the position NFT policy ID) | TBD |
-| YieldLoan script address | TBD |
-| Settings policy ID | TBD |
-| Settings script address | TBD |
-| Treasury address | TBD |
-
-Each loan sits at the YieldLoan payment credential combined with its lender's stake key, so every lender has a different loan address with the same script hash.
-
-## Built with
-
-- [cardano-init](https://github.com/input-output-hk/cardano-init) for the project scaffold
-- [ContractsLibrary](https://github.com/input-output-hk/contracts-library) v0.2.0:
-  - **Settings** keeps the protocol parameters (fee, duration bounds, repayment window, pause switch) in one NFT guarded UTxO. [`on-chain/validators/settings.ak`](on-chain/validators/settings.ak) wraps the library's mint and spend rules with our own check on the values, and the YieldLoan validator reads the UTxO as a reference input.
-  - **Authorization helper** lets a lender who cancels an offer be a key or a script.
-- [Aiken](https://aiken-lang.org) v1.1.24 for the validators (Plutus V3)
-- [MeshJS](https://meshjs.dev) 2.0.1 for transaction building
-- [Yaci DevKit](https://devkit.yaci.xyz) for the local devnet
-
-## Team
-
-Coredano
-
-- Marko Lazic ([@markolazic01](https://github.com/markolazic01))
-- Cristian Conache ([@conache](https://github.com/conache))
-
-## Repository layout
+Time inside a loan. Repayment is only possible in the window; the lender can claim from the end of grace. The two never overlap and leave no gap.
 
 ```
-coredano/
-├── Justfile        # Task orchestration
-├── on-chain/       # Aiken validators (yieldloan, settings) and their tests
-├── off-chain/      # SDK: codecs and MeshJS transaction builders, deploy scripts (TypeScript)
-├── backend/        # Position indexer and API
-├── frontend/       # Web app (Vite, React)
-├── demo/           # Devnet demo and its end-to-end test
-├── devnet/         # Yaci DevKit local devnet and integration test
-├── blueprint/      # CIP-57 Plutus blueprint, written by the on-chain build
-├── deployments/    # One file per network with the deployed addresses
-├── spec/           # Protocol specification in plain Markdown
-├── docs/           # Build plan and interface notes
-├── AGENTS.md       # Scaffold guidance for coding agents (CLAUDE.md imports it)
-└── README.md
+ opened ────────────── term ────────────── due ──── grace ────►
+                        [ repay window      )[ grace     )
+                        ▲ borrower repays here           ▲ lender may claim from here
+ Renewable: renews every term with no transaction; after a notice it behaves like the above.
 ```
+
+| | Mainnet-like (preview, preprod) | Devnet demo |
+|---|---|---|
+| Term presets | 30, 90, 180 days | 30, 90, 180 minutes (1 day = 1 minute) |
+| Repay window, grace, notice | 7 days, 3 days, 14 days | 1 min, 1 min, 2 min |
+| Epoch (rewards cadence) | 1 or 5 days | 60 s; first rewards about 4 min after Take |
+
+### At the end of the term
+
+| Option (Lend screen) | On-chain `end` | What happens |
+|---|---|---|
+| Pay me back | `PayBack` | Repaid in the window, or the lender claims the ADA after grace. |
+| Keep lending until [date] | `KeepLending { until }` | Repaid before the date: the same position is an offer again (cycle + 1), priced at the next borrower's moment. After the date: as Pay me back. |
+| Renew with the same borrower | `Renewable` | No deadline and no repayment until either side gives notice; then due is the first period end at least the notice period away. |
+
+## The flows, one by one
+
+Each flow is an end-to-end test on the devnet (`demo/e2e/ucN-*.spec.ts`) and a model-based test in the SDK. `L` = lender side, `B` = borrower side, `K` = anyone.
+
+| # | Flow | Who | What the chain checks | e2e |
+|---|---|---|---|---|
+| UC1 | Post an offer | L | terms inside Settings; one state and one lender token, named from the spent seed; the stake script registered and delegated in the same transaction | [uc1](demo/e2e/uc1-offer.spec.ts) |
+| UC2 | Take an offer | B | before expiry; price fresh and in bounds; collateral = max(floor, ceil(principal × ratio / price)); borrower token for this cycle; collateral staked to this position's script; optional vote | [uc2](demo/e2e/uc2-take.spec.ts) |
+| UC3 | During the loan | L, B, K | withdraw: the whole balance, ≥ 10% to the treasury, the rest to the lender side (or to `rewards_to`, by anyone); pool: lender token; vote: current borrower token; payouts: lender token, nothing else changes | [uc3](demo/e2e/uc3-during.spec.ts) |
+| UC4 | Repay ("Pay me back") | B | inside the window; burns this cycle's borrower token; principal back to the position or tagged to `proceeds_to`; vote reset to abstain | [uc4](demo/e2e/uc4-repay.spec.ts) |
+| UC5 | Repay ("Keep lending") | B | before the date: a new offer, cycle + 1, expiring at the date, holding the principal | [uc5](demo/e2e/uc5-keep-lending.spec.ts) |
+| UC6 | Renewable | L or B | notice once; due = first period end ≥ notice + notice period; no repayment or claim before | [uc6](demo/e2e/uc6-renewable.spec.ts) |
+| UC7 | Default | L (or K with `proceeds_to`) | at or after due + grace; collateral kept at the position or tagged to `proceeds_to`; nothing burned | [uc7](demo/e2e/uc7-default.spec.ts) |
+| UC8 | Close | L | from Offer or Ended only; burns state and lender token; withdraws the rest of the rewards (10% to the treasury) and deregisters the stake script | [uc8](demo/e2e/uc8-close.spec.ts) |
+| UC9 | Sell or transfer a side | token holder | none needed: rights follow the token at once; the old holder has none | [uc9](demo/e2e/uc9-transfer.spec.ts) |
+| UC10 | Protocol operations | admin (M-of-N) | price propose and apply; Settings changes; pause blocks only Create and Take | SDK devnet tests |
+
+Edge cases with their own tests (stale price, two borrowers racing, last slot of the window, first slot after grace, notice 1 ms too late, Keep lending ending inside the window, tiny rewards, double withdrawals, transfer mid-loan, an old borrower token on a later cycle, pause in every state): [`docs/v1/STATE_MACHINES.md`](docs/v1/STATE_MACHINES.md) section 6.
+
+A full loan, transaction by transaction:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor L as Lender side
+  actor B as Borrower side
+  participant P as Position (loan script)
+  participant S as Stake script (this position)
+  participant T as Treasury
+  L->>P: Create: stablecoin in, mint state + lender token
+  L->>S: register + delegate to a pool (same tx)
+  B->>P: Take: ADA in, stablecoin out, mint borrower token
+  B->>S: vote delegation (optional, same tx)
+  Note over S: rewards from about the 4th epoch
+  L->>S: Withdraw rewards
+  S->>T: 10% (tagged)
+  B->>P: Repay in the window: stablecoin in, ADA out, burn borrower token
+  B->>S: vote back to abstain (same tx)
+  L->>P: Close: burn tokens, take the stablecoin
+  L->>S: last withdrawal + deregister (deposit back)
+```
+
+## What the chain enforces and what the app adds
+
+| Rule | On-chain | App only |
+|---|---|---|
+| Who may do what (lender, borrower, anyone) | ✓ by token presence; one position per transaction | |
+| Offer terms inside Settings (amount, ratio, term) | ✓ at Create | presets 250/300/400% and 30/90/180 days |
+| Collateral amount at Take, from the price record | ✓ exact formula, price fresh (≤ 15 min devnet, 1 h testnets) and inside bounds | the quote shown before signing |
+| Price value | only freshness and bounds | published by a backend job (median of public sources), signed by the admin |
+| Repay window, grace, notice of a running loan | ✓ copied into the loan at Take, so Settings cannot move them | countdowns, "repayment opens on" |
+| Stake pool, vote, withdrawals, deregistration | ✓ stake script: pool and deregistration = lender, vote = borrower, withdrawal = lender (or anyone with `rewards_to`), 10% to the treasury | default vote: abstain |
+| Payouts to `rewards_to` / `proceeds_to` | ✓ tagged with the position id, so one output never pays two positions | warning that they survive a transfer |
+| Treasury share | ✓ at least ceil(10%) | pays at least 1 ADA (min-ADA); the lender side covers the gap |
+| Risk label, "covered unless ADA falls X%", yield estimate | | ✓ from the back-test in [`docs/v1/backtest/`](docs/v1/backtest/) |
+| Offer expiry margin, validity ranges | `upper ≤ expires_at`, range ≤ max validity | SDK refuses an expiry under a minute away |
+| Pause | ✓ blocks only Create and Take | banner |
+| Marketplace for positions | | not built: Transfer only (roadmap) |
+
+## Libraries used and rejected
+
+| Library, module | Used for | Why |
+|---|---|---|
+| [ContractsLibrary](https://github.com/input-output-hk/contracts-library-aiken) v0.2.0 `settings/*` | Protocol Settings and the price record (`validators/settings.ak`, `validators/price.ak`) | One NFT-guarded UTxO with a propose-then-apply delay, read as a reference input. Two instances, one per datum type. |
+| ContractsLibrary `smart_wallet/checks.members_signed` | The M-of-N admin (`validators/admin.ak`) | Exactly the threshold check we need. |
+| ContractsLibrary `withdraw_zero` (zero-withdrawal credential) | The admin credential used by Settings and the price record | One script authorises propose/apply without holding funds. |
+| ContractsLibrary `authorization` | **Rejected** for v1 | Stage 1 let a lender be a key or a script. In v1 every right follows a token, so there is nothing to authorise by credential. |
+| ContractsLibrary `vesting/linear` | **Rejected** | A loan is repaid all at once inside a window; nothing vests. |
+| ContractsLibrary `dao/*` | **Rejected** | Protocol changes go through the M-of-N admin and the Settings delay; a token-vote DAO is out of scope. |
+| ContractsLibrary `event_triggered/*` (CIP-113) | **Rejected** | Position tokens must be plain NFTs any wallet or marketplace can hold and move. |
+| ContractsLibrary `upgradeability/*` | **Rejected** | Positions hold users' funds; an upgrade path would be a trust assumption. v1 redeploys instead. |
+| ContractsLibrary `smart_wallet` withdrawal scripts | **Rejected** | Spending limits for a wallet; our admin only needs signatures. |
+| Pyth price feeds | **Not yet** (spec 9) | Mainnet path. The price reader is one function, so it can be swapped. |
+| [Aiken](https://aiken-lang.org) v1.1.24, stdlib v4, fuzz v3 | Validators (Plutus V3), unit and property tests | |
+| [MeshJS](https://meshjs.dev) 2.0.1 | Transaction building, wallets | Two workarounds, proven on the devnet: the combined pool + vote certificate is pushed by hand; a DRep key witness is added with `signTxWitnesses`. |
+| [Yaci DevKit](https://devkit.yaci.xyz) | Local devnet with 60 s epochs | |
+| Hono, SQLite (`node:sqlite`), React, Vite, Playwright, axe | Backend, frontend, end-to-end and accessibility tests | |
+
+## Deployments
+
+Generated from `deployments/<network>.json` by `demo/src/deployments.ts`; `just -f demo/Justfile check` fails when this table is out of date. Devnet deployments are throwaway and not listed.
+
+<!-- deployments:start (generated by demo/src/deployments.ts; do not edit) -->
+| Item | preview | preprod |
+|---|---|---|
+| Loan script hash = position token policy id | not deployed yet | not deployed yet |
+| Loan script address (offers) | not deployed yet | not deployed yet |
+| Loan reference script | not deployed yet | not deployed yet |
+| Settings NFT policy id | not deployed yet | not deployed yet |
+| Price record NFT policy id | not deployed yet | not deployed yet |
+| Admin script hash (M-of-N) | not deployed yet | not deployed yet |
+| Principal token | not deployed yet | not deployed yet |
+| Treasury | not deployed yet | not deployed yet |
+| Deployed | not deployed yet | not deployed yet |
+<!-- deployments:end -->
+
+Offers sit at the loan script's address. An active or ended loan sits at the same script with its own position's stake script as the staking part, so each loan has its own address under one script hash.
+
+## Honest limitations
+
+- **The price is published by the protocol.** An M-of-N admin (1-of-1 on the devnet) signs it. The chain only checks that it is fresh and inside the Settings bounds (0.01 to 100 USD per ADA). It is read once, when an offer is taken, and never again: no liquidation can be triggered by it.
+- **No liquidation means real risk for lenders.** If ADA falls further than the collateral ratio covers, a borrower can walk away and the lender keeps ADA worth less than the loan. The risk labels come from a back-test of every start day since April 2018 ([`docs/v1/backtest/`](docs/v1/backtest/)); they describe the past, not a promise.
+- **Rewards are slow at first.** The collateral earns from about the 4th epoch after it lands: about 20 days on mainnet, so a 30-day loan earns for only about its last 10 days. Longer terms and Keep lending suit lenders better.
+- **After a default the old vote stays** until the lender side closes the position: nobody holds a current borrower token (spec 12.8).
+- **Custom payout addresses survive a transfer.** A new token holder must change them; the app warns on every card.
+- **Each position has its own stake script**, carried inline in the transactions that use it, so fees are higher than with a shared script (estimated from the vote trial at up to about 0.5 ADA a transaction). The lender pays a 2 ADA stake deposit per position, refunded at Close.
+- **No early repayment, no partial repayment, no marketplace UI** (spec 9).
+- **Not audited.** Nor is ContractsLibrary (pre-release).
+- **Devnet rewards are huge**: one pool takes the whole devnet reserve. The demo shows where rewards go, not how big they are.
 
 ## Run it locally
 
-From a fresh clone to a running demo.
-
-**1. Tools** (macOS shown; versions we run)
+**1. Tools** (macOS shown)
 
 | Tool | Version | Install |
 |---|---|---|
-| Node.js + npm | 24+ (tested 26) | `brew install node` |
+| Node.js + npm | 24+ | `brew install node` |
 | just | 1.40+ | `brew install just` |
 | Aiken | 1.1.24 | `brew install aiken-lang/tap/aiken` |
 | Java (for Yaci) | 21 | `brew install openjdk@21` |
 | Yaci DevKit | 0.12.0 | `npm install -g @bloxbean/yaci-devkit` |
-| jq, gitleaks, semgrep | any recent | `brew install jq gitleaks semgrep` |
+| jq, gitleaks, semgrep, shellcheck | any recent | `brew install jq gitleaks semgrep shellcheck` |
 
 ```bash
 just doctor   # lists anything missing or too old; safe to run any time
-```
-
-**2. Build and check**
-
-```bash
-just hooks    # pre-commit hook (format + secret scan)
 just build    # validators first (writes blueprint/plutus.json), then the SDK
 just check    # the full gate: format, lint, types, tests, audit, gitleaks, semgrep
 ```
 
-**3. Run the demo** (local devnet; no keys needed)
+> Never run `yaci-devkit --version` or any bare `yaci-devkit` command: it starts and kills any running devnet. `just doctor` reads the version safely.
+
+**2. The devnet demo** (no keys needed): [`DEMO.md`](DEMO.md) has what to click.
 
 ```bash
-just demo        # ~3 min: devnet, deploy, 4 funded demo wallets, 12 offers, backend, frontend
+just demo        # devnet, deploy, wallets, price, positions in every state, backend, frontend
                  # → http://localhost:5173  (API http://localhost:8787)
-just e2e         # optional: Playwright end-to-end run against the demo
+DEMO_E2E_WALLETS=1 just demo   # the same, with the e2e wallets in the wallet picker
+just e2e         # Playwright: UC1 to UC9 and the edge cases (about 15 min)
 just demo-down   # stop what the demo started; `just demo fresh` starts from a clean chain
 ```
 
-What to click: [`DEMO.md`](DEMO.md). Ports used: 8080, 10000 (devnet), 8787, 5173.
-
-**4. Run the frontend on preprod**
+A second copy can run next to a live demo, on its own ports and wallets, attached to the same devnet (it never starts or stops one):
 
 ```bash
-just frontend    # backend on http://localhost:8787, frontend on http://localhost:5173
+just -f demo/Justfile side        # backend 5330, frontend 5331
+just -f demo/Justfile e2e-side    # the end-to-end specs against it
+just -f demo/Justfile side-down
 ```
 
-It reads the root `.env`, which `just build` creates from [`.env.example`](.env.example). Set `BLOCKFROST_PROJECT_ID` there to your own Blockfrost preprod project id, and connect a CIP-30 wallet (Eternl, Lace) that is on preprod. The backend sends the key to Blockfrost, so it never reaches the browser.
+**3. Preview or preprod**
 
-**5. Work on one part**
+```bash
+just -f off-chain/Justfile keygen          # once; fund the printed deployer with test ADA
+just -f off-chain/Justfile deploy preprod  # writes deployments/preprod.json (commit it), then:
+(cd demo && npx tsx src/deployments.ts --write)   # refresh the table above
+just frontend                              # backend and frontend; use a CIP-30 wallet on preprod
+```
 
-Each component has its own `AGENTS.md` with its commands. Read the root [`AGENTS.md`](AGENTS.md) first.
+Set `BLOCKFROST_PROJECT_ID` and `CARDANO_NETWORK` in the root `.env` (created from [`.env.example`](.env.example)). The backend sends the key to Blockfrost; it never reaches the browser.
+
+**4. Work on one part.** Each component has its own `AGENTS.md`. Read the root [`AGENTS.md`](AGENTS.md) first.
 
 | Part | Fast loop |
 |---|---|
@@ -144,12 +242,38 @@ Each component has its own `AGENTS.md` with its commands. Read the root [`AGENTS
 | off-chain SDK | `just -f off-chain/Justfile check` · `integration` (needs a devnet) |
 | backend | `just -f backend/Justfile check` · `dev` |
 | frontend | `just -f frontend/Justfile check` · `dev-mock` (no chain or backend needed) |
+| demo | `just -f demo/Justfile check` · `plan` (what `up` would do, touches nothing) |
 
-> Don't run `yaci-devkit --version`. The CLI has no version flag: it starts and kills any running devnet. `just doctor` reads the version safely.
+## How it is tested
 
-## Configuration
+Every rule, never-possible item and edge case in [`docs/v1/STATE_MACHINES.md`](docs/v1/STATE_MACHINES.md) has a passing and a failing test in each layer named on its row, and the test's name carries the rule id:
 
-- **Network.** `CARDANO_NETWORK` in the root `.env` selects the network for every component. `just build`, `just test` and `just frontend` create `.env` from [`.env.example`](.env.example) on first run, set to `preprod`. It is ignored by git because a running devnet rewrites it.
-- **Provider key.** On preprod, set `BLOCKFROST_PROJECT_ID` in the root `.env`. Leave `INDEXER_URL` blank to use Blockfrost, or point it at another Blockfrost-compatible API.
-- **Deployer key.** Only deploying needs one. `just -f off-chain/Justfile keygen` writes `DEPLOYER_MNEMONIC` to `off-chain/.env`, which is ignored by git. Use a throwaway wallet. See [`off-chain/.env.example`](off-chain/.env.example).
-- **Local devnet.** `just demo` points `.env` at a local devnet. No key is needed in that mode.
+- **On-chain** (Aiken): unit and property tests per transition.
+- **SDK**: an executable model of the state machine with a clock; every builder's guard is checked against it; codec byte vectors shared with the validators.
+- **Devnet**: every flow through the SDK, and adversarial transactions the node must refuse (checked by the node, not only by local evaluation).
+- **End to end** (Playwright, [`demo/e2e/`](demo/e2e/)): UC1 to UC9 from both sides in separate browser contexts, with the chain state checked through the API against oracles written from the spec; an axe scan of every screen and of a position in every state.
+- **Demo tooling**: the seeding runner is a pure state machine tested against a model of the chain (interrupted runs always converge, reruns do nothing).
+
+## Repository layout
+
+```
+coredano/
+├── on-chain/       # Aiken validators: yieldloan (loan), stake, price, settings, admin
+├── off-chain/      # SDK: codecs, transaction builders, deploy, faucet, price updater (MeshJS)
+├── backend/        # indexer and REST API, price job, optional reward keeper (Hono, SQLite)
+├── frontend/       # web app: Lend, Borrow, Portfolio, Position (React, Vite)
+├── demo/           # devnet demo, seeding, end-to-end specs (DEMO.md)
+├── devnet/         # Yaci DevKit devnet and integration test
+├── blueprint/      # CIP-57 blueprint, written by the on-chain build
+├── deployments/    # one file per network with the deployed addresses
+├── spec/           # the protocol and product specification (v1.md first)
+├── docs/v1/        # interfaces, state machines and test checklist, back-test, stream status
+└── AGENTS.md       # rules for coding agents (CLAUDE.md imports it)
+```
+
+## Team
+
+Coredano
+
+- Marko Lazic ([@markolazic01](https://github.com/markolazic01))
+- Cristian Conache ([@conache](https://github.com/conache))

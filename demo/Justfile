@@ -1,20 +1,57 @@
-# Demo component: the devnet demo and its end-to-end test. See DEMO.md.
+# Demo component: the devnet demo, its seeding and the end-to-end specs. See DEMO.md.
+# Every target reads its ports, deployment file and wallets from DEMO_* variables
+# (src/config.ts). `side` runs a second copy next to a live demo: ports 5330/5331, its own
+# wallets and run dir, attached to the running devnet (never started or stopped).
 
 _install:
     @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm ci --no-fund --no-audit --loglevel=error; fi
 
-# Devnet, deploy, demo wallets, seeded offers, backend and frontend; prints the URL.
+# Devnet, deploy, wallets, price, positions in every state, backend, frontend; prints the URL.
 # Reuses a healthy devnet on 8080; `fresh` restarts one this demo started.
-up *mode:
+up *mode: _install
     @sh scripts/up.sh {{mode}}
 
-down:
+down: _install
     @sh scripts/down.sh
 
-# Playwright, headless, against a running `just demo` (about 12 minutes: loans run in real time).
-e2e: _install
+# The same demo side by side with a running one (backend 5330, frontend 5331).
+side: _install
+    @DEMO_PROFILE=side sh scripts/up.sh
+
+side-down: _install
+    @DEMO_PROFILE=side sh scripts/down.sh
+
+# Print what `up` would use (config, wallets, scenarios); touches nothing.
+plan: _install
+    @DEMO_DRY_RUN=1 sh scripts/up.sh || true
+    @npx tsx src/seed.ts --dry-run
+
+# Rerun the seeding against a running demo (only missing steps run).
+seed: _install
+    npx tsx src/seed.ts
+
+# One more 2-minute offer from Lender A, to take in the app and repay a minute later.
+quick-offer: _install
+    npx tsx src/seed.ts --quick-offer
+
+# Side profile: ask the price keeper for a new ADA price in USD (e.g. `just -f demo/Justfile price 0.52`).
+price usd: _install
+    DEMO_PROFILE=side npx tsx src/price-keeper.ts set {{usd}}
+
+# Playwright, headless, against a running demo (main profile: http://localhost:5173).
+# Loans run in real time: the slowest spec (rewards, UC3) waits about 6 minutes.
+e2e *args: _install
     npx playwright install --only-shell chromium >/dev/null
-    npx playwright test
+    npx playwright test {{args}}
+
+# The end-to-end specs against the side-by-side demo (`side` first).
+e2e-side *args: _install
+    npx playwright install --only-shell chromium >/dev/null
+    DEMO_PROFILE=side npx playwright test {{args}}
+
+# The last e2e report on http://localhost:5332.
+report: _install
+    npx playwright show-report --port 5332
 
 check:
     npm ci --no-fund --no-audit --loglevel=error
@@ -22,4 +59,7 @@ check:
     npx eslint . --max-warnings 0
     npx tsc --noEmit
     npx tsx --test 'src/**/*.test.ts'
+    npx tsx src/deployments.ts --check
+    npx tsx src/docs.ts --check
+    @if command -v shellcheck >/dev/null 2>&1; then shellcheck -s sh scripts/*.sh; else echo "· shellcheck not installed, skipped"; fi
     npm audit --omit=dev --audit-level=high
