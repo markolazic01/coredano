@@ -1,7 +1,16 @@
+import { resolve } from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 
 import { addresses, deployment } from "../yieldloan/test/fixtures.js";
-import { DEVNET_LOW_WATER_LOVELACE, fundOnDevnet, isRegistered, type Deployer } from "./deploy.js";
+import {
+  DEVNET_LOW_WATER_LOVELACE,
+  deploymentPath,
+  fundOnDevnet,
+  isRegistered,
+  type Deployer,
+} from "./deploy.js";
+import { ROOT_DIR } from "./env.js";
 import { faucet } from "./faucet.js";
 
 const coins = (lovelace: bigint) => ({
@@ -85,5 +94,23 @@ describe("isRegistered", () => {
     expect(await isRegistered(inactive as never, "stake_test1x")).toBe(false);
     const unknown = { fetchAccountInfo: vi.fn(() => Promise.reject(new Error("404"))) };
     expect(await isRegistered(unknown as never, "stake_test1x")).toBe(false);
+  });
+});
+
+describe("deploymentPath", () => {
+  it("DM-IR-1 passes: DEPLOYMENT_FILE names another file under the repo root; blank keeps deployments/<network>.json", () => {
+    expect(deploymentPath("devnet", {})).toBe(resolve(ROOT_DIR, "deployments", "devnet.json"));
+    expect(deploymentPath("preprod", { DEPLOYMENT_FILE: " " })).toBe(
+      resolve(ROOT_DIR, "deployments", "preprod.json"),
+    );
+    expect(deploymentPath("devnet", { DEPLOYMENT_FILE: "deployments/devnet-v1.json" })).toBe(
+      resolve(ROOT_DIR, "deployments", "devnet-v1.json"),
+    );
+  });
+
+  it("DM-IR-1 fails: a DEPLOYMENT_FILE that is not a .json file is refused", () => {
+    expect(() => deploymentPath("devnet", { DEPLOYMENT_FILE: "deployments/devnet" })).toThrow(
+      "DEPLOYMENT_FILE must name a .json file",
+    );
   });
 });

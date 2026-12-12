@@ -514,6 +514,7 @@ New in v1:
 | `KEEPER_ENABLED`, `KEEPER_INTERVAL_MS`, `KEEPER_MIN_LOVELACE`, `KEEPER_MNEMONIC` | `off`, `60000`, `2000000`, blank | optional reward keeper |
 | `STAKING_RATE_ESTIMATE_PCT` | `2.1` | lender yield estimate shown in the app |
 | `ADMIN_MEMBERS`, `ADMIN_THRESHOLD` | deployer key hash, `1` | deploy: the admin script |
+| `DEPLOYMENT_FILE` | `deployments/<network>.json` | process env only; absolute or relative to the repo root, must end in `.json`. The SDK deploy writes it and the backend reads it, so a second deployment on one devnet keeps its own file (accepted at integration: demo IR-1) |
 
 ## 8. Ports and processes
 

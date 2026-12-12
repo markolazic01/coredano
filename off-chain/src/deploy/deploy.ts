@@ -3,7 +3,7 @@
 // (admin) → Settings (admin, price NFT) → stake template → loan validator
 // (reference script). Writes deployments/<network>.json (section 2).
 import { mkdirSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 import {
   certificate,
@@ -340,8 +340,18 @@ export interface DeployOptions {
   write?: boolean;
 }
 
-export function deploymentPath(network: Network): string {
-  return resolve(ROOT_DIR, "deployments", `${network}.json`);
+/**
+ * `deployments/<network>.json`, or `DEPLOYMENT_FILE` (absolute, or relative to the repo root) when set, so a
+ * second deployment on one devnet keeps its own file (demo IR-1; the backend reads the same key).
+ */
+export function deploymentPath(
+  network: Network,
+  source: Record<string, string | undefined> = process.env,
+): string {
+  const file = source.DEPLOYMENT_FILE?.trim() ?? "";
+  if (file === "") return resolve(ROOT_DIR, "deployments", `${network}.json`);
+  if (!file.endsWith(".json")) throw new Error("DEPLOYMENT_FILE must name a .json file");
+  return resolve(ROOT_DIR, file);
 }
 
 export async function deploy(network: Network, options: DeployOptions): Promise<Deployment> {
@@ -435,8 +445,9 @@ export async function deploy(network: Network, options: DeployOptions): Promise<
     params,
   };
   if (options.write ?? true) {
-    mkdirSync(resolve(ROOT_DIR, "deployments"), { recursive: true });
-    writeFileSync(deploymentPath(network), `${JSON.stringify(deployment, null, 2)}\n`);
+    const path = deploymentPath(network);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `${JSON.stringify(deployment, null, 2)}\n`);
   }
   return deployment;
 }
