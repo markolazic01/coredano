@@ -12,7 +12,7 @@ export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false,
-  workers: Number(process.env.DEMO_E2E_WORKERS ?? 5),
+  workers: Number(process.env.DEMO_E2E_WORKERS ?? 10),
   retries: 0,
   timeout: 15 * 60_000,
   expect: { timeout: 30_000 },
@@ -20,8 +20,8 @@ export default defineConfig({
   // Tests tagged @price move the shared price record: they run after every other test, so a
   // collateral check elsewhere never sees the price change under it.
   projects: [
-    { name: "flows", grepInvert: /@price/ },
-    { name: "price", grep: /@price/, dependencies: ["flows"] },
+    { name: "flows", grepInvert: process.env.E2E_FULL ? /@price/ : /@price|@full/ },
+    { name: "price", grep: /@price/, grepInvert: process.env.E2E_FULL ? undefined : /@full/, dependencies: ["flows"] },
   ],
   use: {
     baseURL: process.env.DEMO_URL ?? config.frontendUrl,

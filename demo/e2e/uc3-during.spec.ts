@@ -17,7 +17,7 @@ test.beforeAll(async () => {
   rewarding = (await chain.loan({ amountUsdc: 30, ratioBps: 40_000, termMs: 90 * MINUTE })).id;
 });
 
-test("UC3 SM-P01 SM-P02: the lender side changes payouts; nothing else in the datum moves", async ({
+test("@full UC3 SM-P01 SM-P02: the lender side changes payouts; nothing else in the datum moves", async ({
   lender,
   borrower,
 }) => {

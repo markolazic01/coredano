@@ -53,7 +53,7 @@ test("UC4 SM-R02 NP-03 SM-R06 SM-S04 SM-R07: repay inside the window, then the l
   expect(await chain.usdc("lender")).toBe(usdcBefore + 50_000_000n);
 });
 
-test("UC4 SM-R05: with 'send repayments to', the principal goes straight there", async ({
+test("@full UC4 SM-R05: with 'send repayments to', the principal goes straight there", async ({
   borrower,
 }) => {
   const chain = await chainFor("uc4");
@@ -67,7 +67,7 @@ test("UC4 SM-R05: with 'send repayments to', the principal goes straight there",
   expect(await chain.usdc("buyer")).toBe(before + 51_000_000n);
 });
 
-test("UC4 SM-R03 fails: only the borrower token holder can repay", async ({ lender, buyer }) => {
+test("@full UC4 SM-R03 fails: only the borrower token holder can repay", async ({ lender, buyer }) => {
   const chain = await chainFor("uc4");
   const loan = await chain.loan({ amountUsdc: 52, termMs: 2 * MINUTE });
   await waitPhase(loan.id, ["repay-window", "grace"], 4 * MINUTE);

@@ -83,7 +83,7 @@ test("UC5 SM-R04 @price: repaid before U, reposted at cycle 1, retaken at the ne
   await setPrice(0.45);
 });
 
-test("UC5 NP-05 EC-12 fails: the first borrower has no hold on the second loan", async ({
+test("@full UC5 NP-05 EC-12 fails: the first borrower has no hold on the second loan", async ({
   borrower,
 }) => {
   const chain = await chainFor("uc5");

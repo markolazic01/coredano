@@ -69,7 +69,7 @@ test("EC-03: two borrowers race for one offer; the second is told it was taken",
   }
 });
 
-test("EC-06 SM-N03: notice lands on the first period end at least notice_ms away", async ({
+test("@full EC-06 SM-N03: notice lands on the first period end at least notice_ms away", async ({
   lender,
 }) => {
   const chain = await chainFor("edge");
@@ -87,7 +87,7 @@ test("EC-06 SM-N03: notice lands on the first period end at least notice_ms away
   expect(due).toBeGreaterThan(nextEnd);
 });
 
-test("EC-07 NP-10: Keep lending whose date has passed ends at repayment instead of reposting", async ({
+test("@full EC-07 NP-10: Keep lending whose date has passed ends at repayment instead of reposting", async ({
   borrower,
 }) => {
   test.setTimeout(8 * MINUTE);
@@ -109,7 +109,7 @@ test("EC-07 NP-10: Keep lending whose date has passed ends at repayment instead 
   expect(v.holds).toBe("proceeds");
 });
 
-test("EC-13 SM-G05: pause blocks only Create and Take", () => {
+test("@full EC-13 SM-G05: pause blocks only Create and Take", () => {
   // Pausing Settings needs a Settings propose/apply builder that the frozen SDK API does not
   // list (INTERFACES.md 3.4). Requested in docs/v1/status/demo.md (IR-3); covered by dn/flows
   // until then. Fails loudly rather than passing silently.

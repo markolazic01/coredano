@@ -54,7 +54,7 @@ test("UC2 SM-T05 SM-T07 SM-S03: the borrower sees the summary, picks a DRep and 
   await expect(card(lender, id)).toBeVisible();
 });
 
-test("UC2 SM-T02 fails: an expired offer leaves the book and cannot be taken", async ({
+test("@full UC2 SM-T02 fails: an expired offer leaves the book and cannot be taken", async ({
   borrower,
 }) => {
   const chain = await chainFor("uc2");

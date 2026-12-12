@@ -61,7 +61,7 @@ test("UC6 SM-R01 NP-07 SM-N01 SM-N02 SM-N03 NP-09: borrower gives notice, then r
   expect(ended.holds).toBe("proceeds");
 });
 
-test("UC6 SM-N02: the lender side can give notice too", async ({ lender }) => {
+test("@full UC6 SM-N02: the lender side can give notice too", async ({ lender }) => {
   const chain = await chainFor("uc6");
   const loan = await chain.loan({ amountUsdc: 71, termMs: 2 * MINUTE, end: "renewable" });
   await act(lender, loan.id, "Lender side", ACTIONS.notice, { done: DONE.notice });
@@ -70,7 +70,7 @@ test("UC6 SM-N02: the lender side can give notice too", async ({ lender }) => {
   expect(v.actions.lender).not.toContain("giveNotice");
 });
 
-test("UC6 SM-N01 fails: a Pay me back loan never offers notice", async ({ borrower, lender }) => {
+test("@full UC6 SM-N01 fails: a Pay me back loan never offers notice", async ({ borrower, lender }) => {
   const chain = await chainFor("uc6");
   const loan = await chain.loan({ amountUsdc: 72, termMs: 30 * MINUTE });
   for (const [page, s] of [
