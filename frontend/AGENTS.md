@@ -7,7 +7,9 @@ Vite + React + TypeScript web app. Screens in `src/screens/`, pure logic (tested
 - Wallets: one `WalletAdapter` (`src/lib/wallet/`). Demo wallets only when `VITE_NETWORK=devnet`.
 - Transactions: builders are injected (`src/lib/tx/`); always show the review dialog before signing.
 - Dependencies reach screens through `src/app/deps.tsx`, so tests swap them for mocks. Screen tests: `renderApp(path, { wallet })` from `src/test/render.tsx`.
-- UI states are reducers or discriminated unions in `src/lib/` (`tx/machine.ts`, `wallet/machine.ts`, `offerBook.ts`, `lendForm.ts`, `portfolio.ts`), each with a test. Motion is CSS only, zeroed under `prefers-reduced-motion`.
-- Design tokens live in `src/tokens.css` (from the UX spec); `src/styles.css` uses only them. Plain words: "loan size", "extra repayment".
+- UI states are reducers or discriminated unions in `src/lib/` (`position.ts`: phase, buttons per side, status words and notices for every state of spec/v1.md 4.1; `tx/machine.ts`, `wallet/machine.ts`, `offerBook.ts`, `lendForm.ts`, `portfolio.ts`), each with a test.
+- Mock positions: one per state, by key (`fixtureId("lender-claimable")`, `src/lib/api/mocks/ids.ts`); `src/test/views.ts` gives them parsed to tests.
+- Accessibility: `src/a11y.test.tsx` runs axe on every screen and state (jsdom, no colour contrast); `just screenshots` re-shoots `docs/screenshots/v1/` with axe in Chromium, contrast included. Motion is CSS only, zeroed under `prefers-reduced-motion`.
+- Design tokens live in `src/tokens.css` (from the UX spec); `src/styles.css` uses only them. Plain words: "you lock", "you repay", "no interest", "no liquidation".
 - Amounts are `bigint` base units; format only at the edge (`src/lib/format.ts`).
 - Loan math (`src/lib/loan.ts`) gets `fast-check` properties as well as examples.

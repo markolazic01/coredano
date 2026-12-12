@@ -10,12 +10,17 @@ import { routes } from "../app/routes";
 import { TxProvider } from "../app/tx";
 import { WalletProvider } from "../app/wallet";
 import { createApiClient } from "../lib/api/client";
-import { configFixture, MOCK_ADDRESS } from "../lib/api/mocks/fixtures";
+import {
+  MOCK_ADDRESS,
+  MOCK_NEW_POSITION_ID,
+  MOCK_NOW,
+  PRINCIPAL_UNIT,
+} from "../lib/api/mocks/fixtures";
 import { mockTxBuilders } from "../lib/tx/builders";
 import type { ConnectedWallet } from "../lib/wallet/types";
 import { TEST_API } from "./msw";
 
-export const NOW = Date.parse("2026-12-11T12:00:00Z");
+export const NOW = MOCK_NOW;
 
 const collateral: UTxO = {
   input: { txHash: "cc", outputIndex: 0 },
@@ -40,8 +45,6 @@ export function fakeWallet(
     ...overrides,
   };
 }
-
-const PRINCIPAL_UNIT = `${configFixture.principal.policyId}${configFixture.principal.assetName}`;
 
 /** A wallet holding `ada` in one pure-ADA UTxO (plus `tusdc` in a token UTxO). */
 export function richWallet(
@@ -79,7 +82,7 @@ export function testDeps(overrides: Partial<AppDeps> = {}): AppDeps {
     env: { network: "devnet", backendUrl: TEST_API, apiMocks: false },
     api: createApiClient(TEST_API),
     listWallets: () => Promise.resolve([]),
-    builders: mockTxBuilders(),
+    builders: mockTxBuilders(MOCK_NEW_POSITION_ID),
     now: () => NOW,
     confirmPollMs: 5,
     ...overrides,

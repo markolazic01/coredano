@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 import { server, setupMockServer, TEST_API } from "../test/msw";
 import { NOW, renderApp } from "../test/render";
+import { fixtureId } from "../lib/api/mocks/ids";
 import { RouteError } from "./RouteError";
 
 setupMockServer();
@@ -28,9 +29,9 @@ describe("routes (UX_SPEC.md section 2)", () => {
   });
 
   it.each([
-    ["/borrow", /Borrow dollars/],
-    ["/market", /Borrow dollars/],
-    ["/earn", /Borrow dollars/],
+    ["/borrow", /Cash for your ADA/],
+    ["/market", /Cash for your ADA/],
+    ["/earn", /Cash for your ADA/],
     ["/loans", /Portfolio/],
     ["/crash-test", /Lend tUSDC/],
   ])("old route %s redirects", async (path, heading) => {
@@ -62,16 +63,18 @@ describe("routes (UX_SPEC.md section 2)", () => {
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
   });
 
-  it("the How it works sheet opens from '?' with the steps and a what-if", async () => {
+  it("the How it works sheet opens from '?' with the steps", async () => {
     renderApp("/");
     screen.getByRole("button", { name: "How it works" }).click();
     const sheet = await screen.findByRole("dialog", { name: "How it works" });
     expect(
       within(sheet).getByRole("list", { name: "How a loan works" }),
     ).toBeInTheDocument();
-    expect(within(sheet).getByRole("slider")).toBeInTheDocument();
     expect(sheet).toHaveTextContent(
-      "No. There is no price oracle and no liquidation, ever.",
+      "Can my ADA be liquidated?No. The price is read only when a loan opens; nothing is ever sold.",
+    );
+    expect(sheet).toHaveTextContent(
+      "Nothing is sold. You repay 500 and get it all back.",
     );
   });
 });
@@ -84,13 +87,12 @@ describe("position page (ROUTE-2)", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders an offer by name", async () => {
-    const { offersFixture } = await import("../lib/api/mocks/fixtures");
-    renderApp(`/positions/${offersFixture[0]?.name ?? ""}`);
+  it("renders an offer by id", async () => {
+    renderApp(`/positions/${fixtureId("book-safe")}`);
     expect(
-      await screen.findByRole("heading", { name: /Offer · 496 tUSDC/ }),
+      await screen.findByRole("heading", { name: "Offer · 500 tUSDC" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/created/)).toBeInTheDocument();
+    expect(screen.getByText(/^Offer posted/)).toBeInTheDocument();
   });
 });
 

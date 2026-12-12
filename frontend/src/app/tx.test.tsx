@@ -3,11 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import {
-  loansFixture,
+  eventsOf,
+  MOCK_DREP,
   MOCK_TX_HASH,
-  offersFixture,
+  priceFixture,
+  wire,
 } from "../lib/api/mocks/fixtures";
-import { loanViewSchema, offerViewSchema } from "../lib/api/schemas";
+import { offerRow, view } from "./../test/views";
 import { mockTxBuilders } from "../lib/tx/builders";
 import { trackedStore, type Tracked } from "../lib/tx/machine";
 import type { TxAction } from "../lib/tx/summary";
@@ -15,13 +17,24 @@ import { WalletError, type ConnectedWallet } from "../lib/wallet/types";
 import { server, setupMockServer, TEST_API } from "../test/msw";
 import { NOW, renderInTx, richWallet } from "../test/render";
 import type { AppDeps } from "./deps";
-import { useTx } from "./tx";
+import { deadlineFor, useTx } from "./tx";
+import { configSchema } from "../lib/api/schemas";
+import { configFixture } from "../lib/api/mocks/fixtures";
 
 setupMockServer();
 
-const offer = offerViewSchema.parse(offersFixture[0]);
-const loan = loanViewSchema.parse(loansFixture.asBorrower[1]);
-const ACCEPT: TxAction = { kind: "acceptOffer", offer };
+const offer = offerRow("book-safe");
+const loan = view("borrower-window");
+const ACCEPT: TxAction = { kind: "take", offer, drep: null };
+const TITLE = "Borrow 500 tUSDC";
+/** the position as the API serves it, with these events */
+const withEvents = (events: { type: string; txHash: string }[]) =>
+  HttpResponse.json(
+    wire({
+      ...offer,
+      events: events.map((e) => ({ ...e, time: 0, cycle: 0, detail: {} })),
+    }),
+  );
 
 function Start({
   action,
@@ -70,67 +83,92 @@ const indexedAfter = (n: number) => {
   server.use(
     http.get(`${TEST_API}/api/positions/:name`, () => {
       calls++;
-      const events =
-        calls > n
-          ? [
-              {
-                type: "accepted",
-                txHash: MOCK_TX_HASH,
-                time: "2026-12-11T12:00:00Z",
-              },
-            ]
-          : [];
-      return HttpResponse.json({ ...offersFixture[0], events });
+      return withEvents(
+        calls > n ? [{ type: "taken", txHash: MOCK_TX_HASH }] : [],
+      );
     }),
   );
 };
 
 describe("the sheet: review", () => {
-  it("shows before → after, the dates, the no-liquidation line, and signs nothing yet", async () => {
+  it("UC2: shows before → after and the one-line promise, and signs nothing yet", async () => {
     const wallet = richWallet(4120);
     const { click } = open(ACCEPT, { wallet });
     await click();
-    const dialog = await screen.findByRole("dialog", {
-      name: "Borrow 496 tUSDC",
-    });
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
     await waitFor(() => {
-      expect(dialog).toHaveTextContent("4,120 → 2,120");
+      expect(dialog).toHaveTextContent("4,120 → 1,701");
     });
-    expect(dialog).toHaveTextContent("0 → 496");
+    expect(dialog).toHaveTextContent("0 → 500");
     expect(dialog).toHaveTextContent(
-      "Lock 2,000 ADA. It stays staked; its rewards pay your lender. Nobody can sell it.",
+      "You lock 2,419 ADA · you get 500 tUSDC · you repay 500 tUSDC by 11 Mar 2027 · no interest · no liquidation · your ADA keeps your vote · miss the date and the ADA goes to the lender.",
     );
-    expect(dialog).toHaveTextContent(/Repay exactly 496 tUSDC (on|between) \d/);
-    expect(dialog).toHaveTextContent("No liquidation, ever.");
-    expect(
-      within(dialog).getByRole("button", { name: "Borrow 496 tUSDC" }),
-    ).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: TITLE })).toBeEnabled();
     expect(wallet.signTx).not.toHaveBeenCalled();
   });
 
-  it("the what-if slider says when the ADA is worth less than the debt", async () => {
+  it("UC2: the optional DRep picker edits what is signed; an invalid id blocks signing", async () => {
+    let taken: unknown = null;
+    const builders = {
+      ...mockTxBuilders(),
+      take: (_w: unknown, a: { positionId: string; drep: unknown }) => {
+        taken = a.drep;
+        return mockTxBuilders().take(_w as never, a as never);
+      },
+    };
+    const { click } = open(ACCEPT, { deps: { builders } });
+    await click();
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    await userEvent.click(within(dialog).getByText("Your vote (optional)"));
+    await userEvent.click(within(dialog).getByLabelText(/^A DRep/));
+    await userEvent.type(
+      within(dialog).getByPlaceholderText("drep1…"),
+      "drep1nope",
+    );
+    expect(
+      within(dialog).getByText("Enter a DRep id (drep1…), or pick Abstain."),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: TITLE })).toBeDisabled();
+    await userEvent.clear(within(dialog).getByPlaceholderText("drep1…"));
+    await userEvent.type(
+      within(dialog).getByPlaceholderText("drep1…"),
+      MOCK_DREP,
+    );
+    const sign = within(dialog).getByRole("button", { name: TITLE });
+    expect(sign).toBeEnabled();
+    await userEvent.click(sign);
+    await waitFor(() => {
+      expect(taken).toEqual({ kind: "drep", id: MOCK_DREP });
+    });
+  });
+
+  it("a stale price blocks signing (spec 4.3)", async () => {
+    server.use(
+      http.get(`${TEST_API}/api/offers`, () =>
+        HttpResponse.json(
+          wire({
+            offers: [offer],
+            price: { ...priceFixture, fresh: false },
+            syncing: false,
+          }),
+        ),
+      ),
+    );
     const { click } = open(ACCEPT);
     await click();
-    await userEvent.click(await screen.findByText("What if ADA drops?"));
-    const slider = screen.getByRole("slider", { name: "ADA price" });
-    expect(screen.getByText(/gets back ADA worth/)).toBeInTheDocument();
-    // jsdom: set the value and fire change
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      )?.set?.call(slider, "0.1");
-      slider.dispatchEvent(new Event("change", { bubbles: true }));
-      await Promise.resolve();
-    });
-    expect(screen.getByText(/is worth less than the debt/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "The price is being updated. Try again in a minute.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: TITLE })).toBeDisabled();
   });
 
   it("without a wallet: a Connect button inside the sheet opens the picker (TX-6)", async () => {
     const { click } = open(ACCEPT, { wallet: null });
     await click();
     const dialog = await screen.findByRole("dialog", {
-      name: "Borrow 496 tUSDC",
+      name: TITLE,
     });
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Connect wallet" }),
@@ -163,12 +201,16 @@ describe("the sheet: review", () => {
   it("an offer that left the book while open: 'Taken a moment ago'", async () => {
     server.use(
       http.get(`${TEST_API}/api/offers`, () =>
-        HttpResponse.json({ offers: [] }),
+        HttpResponse.json(
+          wire({ offers: [], price: priceFixture, syncing: false }),
+        ),
       ),
     );
     const { click } = open(ACCEPT);
     await click();
-    expect(await screen.findByText("Taken a moment ago.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("This offer was taken by someone else. Refresh."),
+    ).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: "Back to offers" }),
     );
@@ -186,26 +228,26 @@ describe("the sheet: review", () => {
 });
 
 describe("the stepper", () => {
-  it("is done only once indexed: success copy, See loan, Add to calendar", async () => {
+  it("UC2: is done only once indexed: success copy, See loan, Add to calendar", async () => {
     indexedAfter(2);
     const wallet = richWallet(4120);
     const { click } = open(ACCEPT, { wallet });
     await click();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Borrow 496 tUSDC" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: TITLE }));
     expect(
       await screen.findByText("Confirming. Usually 20–60 s."),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText("Done! 496 tUSDC is in your wallet."),
+      await screen.findByText(/^Loan open\. Repay 500 tUSDC between/),
     ).toBeInTheDocument();
     expect(wallet.signTx).toHaveBeenCalledOnce();
     expect(
       screen.getByRole("button", { name: "Add to calendar" }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("link", { name: "See loan" }));
-    expect(await screen.findByText("Portfolio page")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See loan" })).toHaveAttribute(
+      "href",
+      `/positions/${offer.id}`,
+    );
   });
 
   it("declined: nothing was sent, try again", async () => {
@@ -219,9 +261,7 @@ describe("the stepper", () => {
     });
     const { click } = open(ACCEPT, { wallet });
     await click();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Borrow 496 tUSDC" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: TITLE }));
     expect(
       await screen.findByText("You declined in your wallet. Nothing was sent."),
     ).toBeInTheDocument();
@@ -231,18 +271,23 @@ describe("the stepper", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it("race: someone filled this offer first (FORM-1)", async () => {
+  it("race: someone took this offer first (FORM-1; YieldLoanError gone)", async () => {
+    const gone = Object.assign(new Error("gone"), {
+      name: "YieldLoanError",
+      code: "gone",
+      retryAt: null,
+    });
     const builders = {
       ...mockTxBuilders(),
-      acceptOffer: () => Promise.reject(new Error("BadInputsUTxO: offer gone")),
+      take: () => Promise.reject(gone),
     };
     const { click } = open(ACCEPT, { deps: { builders } });
     await click();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Borrow 496 tUSDC" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: TITLE }));
     expect(
-      await screen.findByText("Someone filled this offer first. Pick another."),
+      await screen.findByText(
+        "This offer was taken by someone else. Refresh and pick another.",
+      ),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Try again" }),
@@ -252,13 +297,11 @@ describe("the stepper", () => {
   it("a build error is shown plainly with details and a retry (ERR-1)", async () => {
     const builders = {
       ...mockTxBuilders(),
-      acceptOffer: () => Promise.reject(new Error("UTxO Balance Insufficient")),
+      take: () => Promise.reject(new Error("UTxO Balance Insufficient")),
     };
     const { click } = open(ACCEPT, { deps: { builders } });
     await click();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Borrow 496 tUSDC" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: TITLE }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Your wallet doesn't hold enough for this",
     );
@@ -270,15 +313,11 @@ describe("the stepper", () => {
   it("slow: after 90 s it is safe to close, and a toast keeps going", async () => {
     let clock = NOW;
     server.use(
-      http.get(`${TEST_API}/api/positions/:name`, () =>
-        HttpResponse.json({ ...offersFixture[0], events: [] }),
-      ),
+      http.get(`${TEST_API}/api/positions/:name`, () => withEvents([])),
     );
     const { click } = open(ACCEPT, { deps: { now: () => clock } });
     await click();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Borrow 496 tUSDC" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: TITLE }));
     await screen.findByText("Confirming. Usually 20–60 s.");
     clock += 91_000;
     expect(
@@ -295,29 +334,24 @@ describe("the stepper", () => {
   it("dropped: not on chain after its validity ends, safe to retry (TX-4)", async () => {
     let clock = NOW;
     server.use(
-      http.get(`${TEST_API}/api/positions/:name`, () =>
-        HttpResponse.json({ ...offersFixture[0], events: [] }),
-      ),
+      http.get(`${TEST_API}/api/positions/:name`, () => withEvents([])),
       http.get(`${TEST_API}/api/chain/txs/:hash`, () =>
         HttpResponse.json({}, { status: 404 }),
       ),
     );
     const { click } = open(ACCEPT, { deps: { now: () => clock } });
     await click();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Borrow 496 tUSDC" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: TITLE }));
     await screen.findByText("Confirming. Usually 20–60 s.");
-    clock += 60 * 60_000;
+    // past the validity end (max 1 h without a builder bound) and the landing margin
+    clock += 2 * 60 * 60_000;
     expect(
       await screen.findByText(
         "It didn't go through. Nothing changed. You can try again.",
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(
-      await screen.findByRole("button", { name: "Borrow 496 tUSDC" }),
-    ).toBeEnabled();
+    expect(await screen.findByRole("button", { name: TITLE })).toBeEnabled();
   });
 
   it("outcome unknown on 502: no second signature until the chain answers (TX-4)", async () => {
@@ -342,9 +376,7 @@ describe("the stepper", () => {
     });
     const { click } = open(ACCEPT, { wallet });
     await click();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Borrow 496 tUSDC" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: TITLE }));
     expect(
       await screen.findByText(/We couldn't confirm it was sent/),
     ).toBeInTheDocument();
@@ -366,12 +398,10 @@ describe("the stepper", () => {
     });
     const { click } = open(ACCEPT, { wallet });
     await click();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Borrow 496 tUSDC" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: TITLE }));
     expect(
       await screen.findByText(
-        "Check your wallet. You'll see 2,000 ADA locked.",
+        "Check your wallet. You'll see 2,419 ADA locked and 500 tUSDC coming to you.",
       ),
     ).toBeInTheDocument();
     // Only the running step trails "…"; finished and queued steps do not.
@@ -386,15 +416,14 @@ describe("the stepper", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it("the inline cancel confirm skips the review and goes straight to signing", async () => {
+  it("a confirmed action skips the review and goes straight to signing", async () => {
     indexedAfter(0);
-    const { click } = open({ kind: "cancelOffer", offer }, { confirmed: true });
+    const { click } = open(
+      { kind: "repay", position: loan },
+      { confirmed: true },
+    );
     await click();
-    expect(
-      await screen.findByText(
-        "Offer withdrawn. 496 tUSDC is back in your wallet.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Repaid\./)).toBeInTheDocument();
   });
 });
 
@@ -402,7 +431,7 @@ describe("toasts and reloads", () => {
   const live = (o: Partial<Tracked> = {}): Tracked => ({
     txHash: "f".repeat(64),
     kind: "repay",
-    name: loan.name,
+    name: loan.id,
     title: "Repay 620 tUSDC",
     doneText: "Repaid.",
     submittedAt: NOW,
@@ -426,16 +455,21 @@ describe("toasts and reloads", () => {
     trackedStore.save(sessionStorage, [live({ txHash: MOCK_TX_HASH })]);
     server.use(
       http.get(`${TEST_API}/api/positions/:name`, () =>
-        HttpResponse.json({
-          ...loansFixture.asBorrower[1],
-          events: [
-            {
-              type: "repaid",
-              txHash: MOCK_TX_HASH,
-              time: "2026-12-11T12:00:00Z",
-            },
-          ],
-        }),
+        HttpResponse.json(
+          wire({
+            ...loan,
+            events: [
+              ...eventsOf(loan),
+              {
+                type: "repaid",
+                txHash: MOCK_TX_HASH,
+                time: 0,
+                cycle: 0,
+                detail: {},
+              },
+            ],
+          }),
+        ),
       ),
     );
     open(ACCEPT);
@@ -445,5 +479,17 @@ describe("toasts and reloads", () => {
         JSON.parse(sessionStorage.getItem("yieldloan.tracked") ?? "[]"),
       ).toEqual([]);
     });
+  });
+});
+
+describe("deadlineFor (TX-4: when an unseen transaction counts as dropped)", () => {
+  const config = configSchema.parse(configFixture);
+  it("uses the built transaction's validity end, plus a landing margin", () => {
+    expect(deadlineFor(config, 0, 1_000)).toBe(1_000 + 180_000);
+  });
+  it("without one, the longest validity the protocol allows", () => {
+    expect(deadlineFor(config, 5, null)).toBe(
+      5 + config.settings.maxValidityMs + 180_000,
+    );
   });
 });

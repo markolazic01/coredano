@@ -1,12 +1,11 @@
 // Build → sign → submit. Each step reports itself so the sheet can say what is
 // happening; every step has a timeout and the caller may abandon the flow.
 import { ApiError, type ApiClient } from "../api/client";
-import type { AppConfig } from "../api/schemas";
 import { SubmitOutcomeUnknown } from "../errors";
 import { WalletError, type ConnectedWallet } from "../wallet/types";
-import type { TxBuilders, WalletInputs } from "./builders";
+import type { BuiltTx, TxBuilders, WalletInputs } from "./builders";
 import type { FlowStep } from "./machine";
-import { protocolFee, type TxAction } from "./summary";
+import type { TxAction } from "./summary";
 import { txHashOf } from "./txHash";
 
 /** TX-3: nothing in the flow may hang forever. */
@@ -83,29 +82,54 @@ export function buildTx(
   builders: TxBuilders,
   w: WalletInputs,
   action: TxAction,
-  config: AppConfig,
-): Promise<string> {
+): Promise<BuiltTx> {
   switch (action.kind) {
-    case "acceptOffer": {
-      const { offer } = action;
-      const maxFee = protocolFee(
-        offer.principalAmount,
-        offer.durationMs,
-        config.params,
-      );
-      return builders.acceptOffer(w, { offer, maxFee });
-    }
-    case "createOffer":
-      return builders.createOffer(w, {
+    case "create":
+      return builders.create(w, {
         terms: action.terms,
         expiresAt: action.expiresAt,
+        pool: action.pool,
       });
-    case "cancelOffer":
-      return builders.cancelOffer(w, { offer: action.offer });
+    case "take":
+      return builders.take(w, {
+        positionId: action.offer.id,
+        drep: action.drep,
+      });
     case "repay":
-      return builders.repay(w, { loan: action.loan });
-    case "claimDefault":
-      return builders.claimDefault(w, { loan: action.loan });
+      return builders.repay(w, { positionId: action.position.id });
+    case "claim":
+      return builders.claim(w, { positionId: action.position.id });
+    case "giveNotice":
+      return builders.giveNotice(w, {
+        positionId: action.position.id,
+        as: action.as,
+      });
+    case "setPayouts":
+      return builders.setPayouts(w, {
+        positionId: action.position.id,
+        rewardsTo: action.rewardsTo,
+        proceedsTo: action.proceedsTo,
+      });
+    case "close":
+      return builders.close(w, { positionId: action.position.id });
+    case "withdraw":
+      return builders.withdraw(w, { positionId: action.position.id });
+    case "changePool":
+      return builders.changePool(w, {
+        positionId: action.position.id,
+        pool: action.pool,
+      });
+    case "changeVote":
+      return builders.changeVote(w, {
+        positionId: action.position.id,
+        drep: action.drep,
+      });
+    case "transfer":
+      return builders.transfer(w, {
+        positionId: action.position.id,
+        unit: action.unit,
+        to: action.to,
+      });
   }
 }
 
@@ -123,17 +147,16 @@ export async function runTx(
     builders: TxBuilders;
     api: ApiClient;
     wallet: ConnectedWallet;
-    config: AppConfig;
   },
   hooks: { onStep: (step: FlowStep) => void; alive: () => boolean },
-): Promise<string> {
+): Promise<Sent> {
   const still = () => {
     if (!hooks.alive()) throw new FlowAbandoned();
   };
   hooks.onStep("building");
-  const unsigned = await withTimeout(
+  const built = await withTimeout(
     walletInputs(deps.wallet).then((inputs) =>
-      buildTx(deps.builders, inputs, action, deps.config),
+      buildTx(deps.builders, inputs, action),
     ),
     BUILD_TIMEOUT_MS,
     () =>
@@ -145,7 +168,7 @@ export async function runTx(
   still();
   hooks.onStep("signing");
   const signed = await withTimeout(
-    deps.wallet.signTx(unsigned),
+    deps.wallet.signTx(built.cbor),
     SIGN_TIMEOUT_MS,
     () =>
       new WalletError(
@@ -157,7 +180,7 @@ export async function runTx(
   hooks.onStep("submitting");
   try {
     const { txHash } = await deps.api.submit(signed);
-    return txHash;
+    return { txHash, positionId: built.positionId, validTo: built.validTo };
   } catch (e) {
     // TX-4: the relay may have reached the node; never invite a second signature.
     if (
@@ -166,22 +189,31 @@ export async function runTx(
         e.code === "timeout" ||
         e.code === "network")
     ) {
-      throw new SubmitOutcomeUnknown(txHashOf(signed), e);
+      throw new SubmitOutcomeUnknown(txHashOf(signed), e, {
+        positionId: built.positionId,
+        validTo: built.validTo,
+      });
     }
     throw e;
   }
 }
 
-/** True once the backend has indexed `txHash` for this position (or, for a new offer, lists it). */
+/** What a sent transaction is tracked by. */
+export interface Sent {
+  txHash: string;
+  /** the position it touches; a Create's new position id comes from the builder */
+  positionId: string;
+  /** the validity upper bound, when the builder set one */
+  validTo: number | null;
+}
+
+/** True once the backend has indexed `txHash` as an event of its position. */
 export function isIndexed(
   api: ApiClient,
-  t: { kind: TxAction["kind"]; name: string | null; txHash: string },
+  t: { name: string | null; txHash: string },
 ): () => Promise<boolean> {
-  if (t.kind === "createOffer" || t.name === null) {
-    return async () =>
-      (await api.offers()).offers.some((o) => o.utxo.txHash === t.txHash);
-  }
   const name = t.name;
+  if (name === null) return () => Promise.resolve(false);
   return async () =>
     (await api.position(name)).events.some((e) => e.txHash === t.txHash);
 }

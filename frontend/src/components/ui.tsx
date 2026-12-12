@@ -1,6 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Loadable } from "../app/useApi";
-import type { AppConfig, PricedConfig } from "../lib/api/schemas";
+import type { RiskView } from "../lib/api/schemas";
+import { formatLeft } from "../lib/format";
+import { RISK_TEXT, riskLine } from "../lib/loan";
+import type { Notice, Tone } from "../lib/position";
 import { ErrorMessage } from "./ErrorMessage";
 
 /** Skeletons appear only after 150 ms, so fast loads never flash (UX_SPEC.md section 3). */
@@ -58,27 +61,10 @@ export function Load<T>({
   }
 }
 
-/** Renders `children` only once the backend knows an ADA price. */
-export function WithPrice({
-  config,
-  children,
-}: {
-  config: AppConfig;
-  children: (config: PricedConfig) => ReactNode;
-}) {
-  const { adaUsd } = config;
-  if (adaUsd === null) {
-    return (
-      <p className="card notice" role="status">
-        The ADA price is not available yet. This page updates by itself when it
-        is.
-      </p>
-    );
-  }
-  return children({ ...config, adaUsd });
-}
-
 export type PillTone = "ok" | "warn" | "danger" | "neutral" | "reward";
+
+/** A status tone as a pill tone ("accent" reads as ok). */
+export const pillTone = (t: Tone): PillTone => (t === "accent" ? "ok" : t);
 
 export function Pill({
   tone,
@@ -194,5 +180,62 @@ export function Mark({
         strokeLinejoin="round"
       />
     </svg>
+  );
+}
+
+const RISK_TONE = {
+  safe: "ok",
+  balanced: "warn",
+  aggressive: "danger",
+} as const;
+
+/** Safe / Balanced / Aggressive, from the back-test (spec/v1.md section 5). */
+export function RiskBadge({ risk }: { risk: RiskView | null }) {
+  if (risk === null) return <Pill tone="neutral">Custom terms</Pill>;
+  return (
+    <Pill tone={RISK_TONE[risk.label]} title={riskLine(risk)}>
+      {RISK_TEXT[risk.label]}
+    </Pill>
+  );
+}
+
+/** "3 d left", re-rendered by the caller's clock. */
+export function Countdown({
+  at,
+  now,
+  label,
+}: {
+  at: number;
+  now: number;
+  label: string;
+}) {
+  return (
+    <span className="countdown num">
+      <span className="muted">{label}</span>{" "}
+      <b>{at <= now ? "now" : `in ${formatLeft(at, now)}`}</b>
+    </span>
+  );
+}
+
+/** The notices of spec 7 as pills; a live region, so a change is announced. */
+export function Notices({ list }: { list: Notice[] }) {
+  if (list.length === 0) return null;
+  const tone: Record<Notice["kind"], PillTone> = {
+    "window-open": "ok",
+    "due-soon": "warn",
+    repaid: "ok",
+    reposted: "ok",
+    defaulted: "danger",
+    "still-waiting": "neutral",
+    "notice-given": "warn",
+  };
+  return (
+    <ul className="notices" aria-label="Notices">
+      {list.map((n) => (
+        <li key={n.kind}>
+          <Pill tone={tone[n.kind]}>{n.text}</Pill>
+        </li>
+      ))}
+    </ul>
   );
 }
