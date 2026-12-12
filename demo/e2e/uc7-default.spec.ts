@@ -52,7 +52,7 @@ test("UC7 SM-D03: with 'send repayments to', anyone may claim and the ADA goes t
   await waitPhase(loan.id, ["claimable"], 6 * MINUTE);
   const before = await chain.lovelace("lender");
   // The buyer holds no token of this position: a keeper, a stranger.
-  await act(buyer, loan.id, "Lender side", ACTIONS.claim, { done: DONE.claim });
+  await act(buyer, loan.id, "Anyone", ACTIONS.claim, { done: DONE.claim });
   const ended = await waitFor(loan.id, (v) => v?.state === "ended", MINUTE, "the claim");
   expect(ended.holds).toBe("nothing");
   expect(await chain.lovelace("lender")).toBeGreaterThanOrEqual(
@@ -66,6 +66,6 @@ test("UC7 SM-D02 fails: without proceeds_to a stranger cannot claim", async ({ b
   const loan = await chain.loan({ amountUsdc: 82, termMs: 2 * MINUTE });
   await waitPhase(loan.id, ["claimable"], 6 * MINUTE);
   await gotoPosition(buyer, loan.id);
-  await expectNoAction(buyer, "Lender side", ACTIONS.claim);
+  await expectNoAction(buyer, "Anyone", ACTIONS.claim);
   expect((await rest.position(loan.id))?.actions.anyone).not.toContain("claim");
 });

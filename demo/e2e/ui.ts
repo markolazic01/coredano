@@ -5,7 +5,16 @@
 // the app names something differently.
 import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 
-export type Side = "Lender side" | "Borrower side";
+/**
+ * The position page's panels (frontend screens/Position.tsx): the viewer's own side, or what
+ * anyone may do (take, a custom-payout claim or withdrawal).
+ */
+export type Side = "Lender side" | "Borrower side" | "Anyone";
+const REGION: Record<Side, string | RegExp> = {
+  "Lender side": "Your lender side",
+  "Borrower side": "Your borrower side",
+  Anyone: /^(Anyone can|What you can do)$/,
+};
 
 /** Sheet titles = the button that opens them = the sheet's confirm button. */
 export const ACTIONS = {
@@ -22,6 +31,47 @@ export const ACTIONS = {
   transfer: "Transfer",
 } as const;
 export type ActionName = (typeof ACTIONS)[keyof typeof ACTIONS];
+
+/** The buttons on the position page and in the Lend form (frontend lib/position.ts ACTION_LABEL). */
+const BUTTON: Record<ActionName, RegExp> = {
+  "Post offer": /^Post offer/,
+  Borrow: /^Borrow/,
+  Repay: /^Repay/,
+  Claim: /^Claim/,
+  "Close position": /^Close( offer)?$/,
+  "Give notice": /^Give notice$/,
+  "Change payouts": /^Change payouts$/,
+  "Change pool": /^Change pool$/,
+  "Change vote": /^Change vote$/,
+  "Withdraw rewards": /^Withdraw rewards$/,
+  Transfer: /^Transfer$/,
+};
+
+/** Each action's sheet: its title, which is also its sign button (frontend lib/tx/summary.ts). */
+export const SHEET: Record<ActionName, RegExp> = {
+  "Post offer": /^Post offer/,
+  Borrow: /^Borrow /,
+  Repay: /^Repay /,
+  Claim: /^Claim /,
+  "Close position": /^Close (offer|position)$/,
+  "Give notice": /^Give notice$/,
+  "Change payouts": /^Change payouts$/,
+  "Change pool": /^Change stake pool$/,
+  "Change vote": /^Change vote$/,
+  "Withdraw rewards": /^Withdraw /,
+  Transfer: /^Transfer the (lender|borrower) token$/,
+};
+
+/** Actions whose button opens a small form on the page first; the form's name (NEEDS_FORM). */
+const FORM: Partial<Record<ActionName, string>> = {
+  "Change payouts": "Change payouts",
+  "Change pool": "Change pool",
+  "Change vote": "Change vote",
+  Transfer: "Transfer",
+};
+
+const sheetTitle = (title: string | RegExp): string | RegExp =>
+  typeof title === "string" && title in SHEET ? SHEET[title as ActionName] : title;
 
 /** Success headings inside a sheet (spec section 10 copy). */
 export const DONE = {
@@ -120,10 +170,10 @@ export async function gotoPosition(page: Page, id: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
-export const side = (page: Page, s: Side): Locator => page.getByRole("region", { name: s });
+export const side = (page: Page, s: Side): Locator => page.getByRole("region", { name: REGION[s] });
 
 export const actionButton = (page: Page, s: Side, name: ActionName): Locator =>
-  side(page, s).getByRole("button", { name, exact: true });
+  side(page, s).getByRole("button", { name: BUTTON[name] });
 
 /** The action is not offered to this wallet: no button, or a disabled one. */
 export async function expectNoAction(page: Page, s: Side, name: ActionName): Promise<void> {
@@ -132,18 +182,27 @@ export async function expectNoAction(page: Page, s: Side, name: ActionName): Pro
   await expect(button).toBeDisabled();
 }
 
-/** Signs the open sheet with its confirm button and waits for done (or throws the sheet text). */
+/**
+ * Signs the open sheet with its sign button (named like the sheet) and waits for the done
+ * heading; throws the sheet's text when it ends in an error (role alert) or another ending.
+ * `title` is an action name (see SHEET) or the sheet's own title.
+ */
 export async function confirmSheet(
   page: Page,
   title: string | RegExp,
   done: RegExp = ANY_DONE,
 ): Promise<string> {
-  const sheet = page.getByRole("dialog", { name: title });
+  const name = sheetTitle(title);
+  const sheet = page.getByRole("dialog", { name });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole("button", { name: title, exact: true }).click();
+  const sign = sheet.getByRole("button", { name }).last();
+  await expect(sign).toBeEnabled({ timeout: 60_000 });
+  await sign.click();
   const ok = sheet.getByRole("heading", { name: done });
-  const failed = sheet.getByRole("alert");
-  await expect(ok.or(failed).first()).toBeVisible({ timeout: 120_000 });
+  const failed = sheet
+    .getByRole("alert")
+    .or(sheet.getByRole("button", { name: /^(Try again|Back to offers)$/ }));
+  await expect(ok.or(failed).first()).toBeVisible({ timeout: 180_000 });
   if (!(await ok.isVisible()))
     throw new Error(`the transaction failed: ${await sheet.innerText()}`);
   const text = await ok.innerText();
@@ -155,31 +214,47 @@ export async function confirmSheet(
   return text;
 }
 
-/** Signs the open sheet and expects it to fail with `error` (the chain or the SDK refused). */
+/** Signs the open sheet and expects it to end with `error` (the chain or the SDK refused). */
 export async function confirmSheetFails(
   page: Page,
   title: string | RegExp,
   error: RegExp,
 ): Promise<void> {
-  const sheet = page.getByRole("dialog", { name: title });
-  await sheet.getByRole("button", { name: title, exact: true }).click();
-  await expect(sheet.getByText(error)).toBeVisible({ timeout: 120_000 });
+  const name = sheetTitle(title);
+  const sheet = page.getByRole("dialog", { name });
+  await expect(sheet).toBeVisible();
+  const sign = sheet.getByRole("button", { name }).last();
+  // A refusal the app knows before signing shows next to a disabled sign button.
+  if (await sign.isEnabled()) await sign.click();
+  await expect(sheet.getByText(error).first()).toBeVisible({ timeout: 120_000 });
 }
 
-/** Runs one action from the position page: open its sheet, fill it, sign, wait for done. */
+/**
+ * Runs one action from the position page: its button, then its small form when it has one
+ * (`fill` gets the form, then Review), else `fill` gets the sheet; sign and wait for done.
+ */
 export async function act(
   page: Page,
   id: string,
   s: Side,
   name: ActionName,
-  opts: { fill?: (sheet: Locator) => Promise<void>; done?: RegExp } = {},
+  opts: { fill?: (where: Locator) => Promise<void>; done?: RegExp } = {},
 ): Promise<string> {
   await gotoPosition(page, id);
-  await actionButton(page, s, name).click();
-  const sheet = page.getByRole("dialog", { name });
+  const button = actionButton(page, s, name);
+  await expect(button).toBeEnabled();
+  await button.click();
+  const formName = FORM[name];
+  if (formName !== undefined) {
+    const form = side(page, s).getByRole("form", { name: formName });
+    await expect(form).toBeVisible();
+    if (opts.fill !== undefined) await opts.fill(form);
+    await form.getByRole("button", { name: /^Review/ }).click();
+  }
+  const sheet = page.getByRole("dialog", { name: SHEET[name] });
   await expect(sheet).toBeVisible();
-  if (opts.fill !== undefined) await opts.fill(sheet);
-  return confirmSheet(page, name, opts.done);
+  if (formName === undefined && opts.fill !== undefined) await opts.fill(sheet);
+  return confirmSheet(page, SHEET[name], opts.done);
 }
 
 export interface LendForm {
@@ -234,5 +309,8 @@ export async function openBorrow(page: Page, id: string): Promise<Locator> {
 }
 
 export async function pickDrep(sheet: Locator, option: "Abstain" | "No confidence"): Promise<void> {
-  await sheet.getByRole("combobox", { name: "Vote (DRep)" }).selectOption({ label: option });
+  const vote = sheet.getByText("Your vote (optional)");
+  if ((await sheet.getByRole("radio", { name: new RegExp(`^${option}`) }).count()) === 0)
+    await vote.click();
+  await sheet.getByRole("radio", { name: new RegExp(`^${option}`) }).check();
 }

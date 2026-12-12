@@ -248,7 +248,8 @@ export function PositionCard({
           {v.terms.rewardsTo !== null && v.terms.proceedsTo !== null && "; "}
           {v.terms.proceedsTo !== null &&
             `repayments to ${shortAddress(v.terms.proceedsTo)}`}
-          . They stay if you transfer this token.
+          . If you transfer this token, it keeps paying the old address until
+          the new holder changes it.
         </p>
       )}
       <div className="row-actions">

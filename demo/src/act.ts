@@ -3,7 +3,14 @@
 import type { MeshWallet, YaciProvider } from "@meshsdk/core";
 
 import type { PositionView } from "./api.js";
-import { ensureCollateral, signSubmit, signerWords, openWallet, walletInput } from "./chain.js";
+import {
+  ensureCollateral,
+  signSubmit,
+  signerWords,
+  openWallet,
+  walletInput,
+  whenDue,
+} from "./chain.js";
 import type { Deployment } from "./deployments.js";
 import type { PriceRecord } from "./price.js";
 import { loanTerms, OFFER_LIFETIME_MS, type Scenario, type StepKind } from "./scenarios.js";
@@ -116,6 +123,9 @@ export async function publishPrice(
   const ctx = ctxOf(d);
   const full = { ...d, actors: new Map(), pool: "" } satisfies Deps;
   await run(full, actor, (w) => d.sdk.buildProposePrice(ctx, { ...w, record, signers }));
-  const applied = await run(full, actor, (w) => d.sdk.buildApplyPrice(ctx, { ...w, signers }));
+  // The proposal applies from its validity start: the SDK says when (too-early, retryAt).
+  const applied = await whenDue(() =>
+    run(full, actor, (w) => d.sdk.buildApplyPrice(ctx, { ...w, signers })),
+  );
   return applied.txHash;
 }
