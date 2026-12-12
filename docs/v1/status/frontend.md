@@ -1,0 +1,115 @@
+# Stream 1e: Frontend (v1)
+
+Branch `v1/frontend`, cut from `v1/integration` at 7e9031a. Owner: `frontend/` only. Not merged into `v1/integration`; the coordinator merges.
+
+## Done
+
+spec/v1.md section 7 is built in the existing design language (`tokens.css` plus the existing classes; new classes in `styles.css` use only tokens), against the mocked API of INTERFACES.md section 4.
+
+| Area | What | Files |
+|---|---|---|
+| API | v1 zod schemas for every REST shape: PositionView, OfferRow with quote, PortfolioItem, PriceView, StakeDetail, config with deployment, settings, presets, risk, dayMs. Amounts are bigint, times are ms. Client for every endpoint; portfolio takes at most 20 addresses. | `src/lib/api/schemas.ts`, `client.ts` |
+| Mock API | One position per state of spec 4.1 (24 seeds, by key), preprod-like clock, risk table imported from `docs/v1/backtest/risk.json`. After a submit, the new position and the event exist, so every flow runs end to end in `dev-mock`. | `src/lib/api/mocks/` |
+| State logic | Phase from the clock (so countdowns flip buttons without a refetch). Buttons per side and per phase, each disabled one with its reason. Status words for every state and side, the six notices, the timeline, renewal dates (SM-N03). | `src/lib/position.ts` |
+| Lend | Amount; term 30/90/180; collateral 250/300/400; the risk line from the back-test with the estimated yield; Pay me back / Keep lending until [date] / Renew with the same borrower. Advanced: stake pool, send rewards to, send repayments to. "Your offers" list. | `src/screens/Lend.tsx`, `src/lib/lendForm.ts` |
+| Borrow | Offer book of waiting offers with badges (term, end of term, ratio, risk). Filters, sort and "only offers I can take". Best for you. The pre-sign sentence from spec 7, word for word. Optional DRep picker, default Abstain; an invalid id blocks signing. | `src/screens/Borrow.tsx`, `src/lib/offerBook.ts`, `src/components/DRepPicker.tsx`, `src/components/TxSheet.tsx` |
+| Portfolio | One card per token held, both sides. Sections: Needs action, Borrowing, Lending, Offers waiting for a borrower, Settled. Each card has a status pill, headline, countdown, rewards so far and notices, plus a custom-payout warning on lender cards. | `src/screens/Portfolio.tsx`, `src/lib/portfolio.ts` |
+| Position | Header with badges, status, countdown and notices. Timeline (window and grace) or the renewal block. Collateral gauge at the published price, informational. Lender side: rewards, withdraw, change pool, change payouts, give notice, claim, close. Borrower side: repay only inside the window, give notice, change vote. "Anyone can" holds take and the custom-payout claim and withdraw. The orphaned old-borrower token gets a note. A 404 page. | `src/screens/Position.tsx` |
+| Transfer (Sell) | Send a side's token to an address. Warns that it is permanent and that custom payouts stay; says a marketplace is roadmap. | `Position.tsx` TransferForm |
+| Transactions | Builders for all 11 v1 actions, each returning `BuiltTx`. Adapter to the SDK's `build*` (INTERFACES 3.4). The tracked deadline is the validity end. YieldLoanError codes become plain sentences. | `src/lib/tx/`, `src/lib/errors.ts`, `src/app/tx.tsx` |
+| Banners | Paused ("New loans are paused. Existing loans are not affected.") and stale price. | `src/app/Banners.tsx` |
+| Accessibility | axe on every screen and every fixture state in jsdom (no colour contrast). The screenshot run repeats axe in Chromium with colour contrast. Fixed: name/label mismatches, heading order, the stepper's live region, and labels on the radio cards. | `src/a11y.test.tsx`, `e2e/screens.spec.ts` |
+| Screenshots | 43 PNGs, every screen and state, desktop and mobile, with an index | `frontend/docs/screenshots/v1/` (`README.md`), `just screenshots` |
+
+### How each flow runs in the app
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> waiting: Lend · Post offer (UC1)
+  waiting --> expired: clock ≥ expiresAt
+  waiting --> closedS: lender Close (UC8)
+  expired --> closedS: lender Close
+  waiting --> beforeWindow: Borrow · take (UC2)
+  waiting --> running: take a Renewable (UC6)
+  running --> beforeWindow: Give notice, either side
+  beforeWindow --> repayWindow: clock ≥ due − 7d
+  repayWindow --> grace: clock ≥ due
+  grace --> claimable: clock ≥ due + 3d
+  repayWindow --> ended: Repay (UC4)
+  grace --> ended: Repay
+  repayWindow --> waiting: Repay, Keep lending before until (UC5)
+  claimable --> ended: Claim (UC7)
+  ended --> closedS: lender Close (UC8)
+  closedS: closed
+  beforeWindow: before-window
+  repayWindow: repay-window
+```
+
+The buttons each side sees come from `lenderActions`, `borrowerActions` and `anyoneActions` in `src/lib/position.ts`. `src/lib/position.test.ts` pins the full table, every fixture state × side. In short:
+
+| Phase | Lender side | Borrower side | Anyone |
+|---|---|---|---|
+| waiting | Close offer, pool, payouts, transfer; withdraw if rewards | — | Borrow (not your own, not within 60 s of expiry) |
+| expired | Close offer, pool, payouts, transfer | — | — |
+| running (Renewable) | Give notice, withdraw, pool, payouts, transfer | Give notice, vote, transfer; Repay off ("no due date until notice") | — |
+| before-window | Claim off ("You can claim on …"), pool, payouts, transfer | Repay off ("Repayment opens on … There is no early repayment."), vote, transfer; notice off once given | withdraw when rewards_to is set |
+| repay-window, grace | Claim off, pool, payouts, transfer | **Repay** (off within 60 s of claimFrom), vote, transfer | same |
+| claimable | **Claim the ADA**, withdraw, pool, payouts, transfer | Repay off ("Repayment closed; the lender may claim."), vote, transfer | Claim when proceeds_to is set |
+| ended | **Close** (collects proceeds or collateral, last rewards, deposit), payouts, transfer | orphaned token: a note, no buttons | — |
+| closed | — | — | — |
+
+Withdraw shows on the lender side only when rewards go to the token holder. With a custom `rewards_to`, it appears under "Anyone can" for everybody, the lender included (a bug found and fixed here, with a regression test).
+
+## Tests
+
+- 516 tests in 30 files, all passing. Coverage: 98.62% statements, 93.95% branches, 99.16% lines.
+- Rule ids are in the test names: UC1–UC9, SM-*, NP-09, EC-13, TX-*.
+- Each rule has a passing case and a refused case. Examples: the repay window bounds and the 60 s margin; claim before and after grace; notice once (NP-09); taking your own offer; an offer about to expire; payout addresses (SM-C03); a stale price; paused (EC-13); an invalid DRep id.
+- fast-check properties (seed 42):
+  - collateral: exact ceiling, monotone in ratio and price;
+  - phase order in time;
+  - `noticeDue` lands on a period end, within one term of `upper + notice`;
+  - the exact ADA shortfall;
+  - fillable offers rank first.
+- `src/a11y.test.tsx`: 33 axe runs, including a harness test that a missing button name is caught.
+- `e2e/screens.spec.ts`: 35 Playwright runs. Each takes a screenshot and runs axe in Chromium.
+
+## `just check` (frontend), tail
+
+```
+ Test Files  30 passed (30)
+      Tests  516 passed (516)
+Statements   : 98.62% ( 1215/1232 )
+Branches     : 93.95% ( 1073/1142 )
+Functions    : 98.01% ( 297/303 )
+Lines        : 99.16% ( 1065/1074 )
+npm audit --omit=dev --audit-level=high
+found 0 vulnerabilities
+just bundle-check
+VITE_NETWORK=preprod VITE_API_MOCKS=false npx vite build --logLevel warn
+(!) Some chunks are larger than 500 kB after minification. (same warning as the baseline)
+✓ preprod bundle has no demo wallets
+EXIT 0
+```
+
+## Deviations and decisions (please check)
+
+1. **Buttons from the clock, not from `PositionView.actions`.** The app recomputes the phase and the actions locally, mirroring `availableActions`, so a countdown that reaches the window enables Repay without a refetch. The backend's `actions` field is parsed but not used to decide buttons. If the two ever disagree, the chain decides and the error copy explains.
+2. **`min_collateral_lovelace` is fixed at 5 ADA** in the Lend form (`MIN_COLLATERAL_LOVELACE`). Spec 3 has it as a term, but section 7 has no field for it.
+3. **Offer expiry:** 30 network days for Pay back and Renewable; for Keep lending, the `until` date. Spec 7 names no expiry field.
+4. **"Offer still waiting"** uses the latest `created`/`reposted` event, or `updatedAt` when no events are loaded (the Portfolio card). The rule is "older than one network day".
+5. **Mock config is preprod-like** (1 day = 1 day). The devnet path (1 day = 1 minute, times shown to the second, Keep lending as a day count) is covered by tests with `dayMs: 60_000`.
+6. **The SDK is typed locally** as `SdkV1` (INTERFACES 3.3–3.4) and the module is cast to it, until stream 1c's v1 SDK lands. `loadSdk` is the only untested line (`v8 ignore`, browser only).
+7. **Untakeable rows in the book** link to the position page ("Open"). The page says why the offer can't be taken and what else is possible.
+8. **"Who publishes the price" copy** follows spec 4.3: at least two public sources, refreshed about every 5 minutes.
+
+## Interface requests
+
+1. **`chainFetcher(url)` in the SDK (INTERFACES 3).** The app builds without a Blockfrost key. It passes the SDK a keyless, Blockfrost-compatible fetcher for the backend's `/api/chain` (stage 1 had `chainFetcher`). Please export `chainFetcher(baseUrl): IFetcher` from `coredano-off-chain`, or say which fetcher the `ctx` should carry. Until then, the adapter calls `sdk.chainFetcher`.
+2. **`BuiltTx.positionId` on `buildTransfer`.** INTERFACES 3.4 says every builder returns `positionId`. A transfer takes only `unit` and `to`. The adapter keeps the app's own id when the SDK returns an empty one. Please confirm that `buildTransfer` returns the position's id; that is needed to track confirmation.
+
+## Not done / blocked
+
+- Not run against the live devnet: the v1 SDK and backend are not on `v1/integration` yet. Everything runs against the mocked API, and `dev-mock` exercises every flow end to end.
+- The root `just check` was not run here (it covers other streams); the frontend gate is green.
