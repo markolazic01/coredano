@@ -7,10 +7,26 @@
 //// output can never be counted for two positions (NP-13).
 
 use aiken/collection/list
-use cardano/address.{Address}
-use cardano/assets.{Assets}
+use aiken/collection/pairs
+use aiken/crypto.{ScriptHash}
+use cardano/address.{Address, Credential, Script}
+use cardano/assets.{Assets, Lovelace}
 use cardano/transaction.{Datum, InlineDatum, Output}
 use yieldloan/types.{Asset, PositionId}
+
+/// The transaction withdraws no rewards from the position's stake script.
+///
+/// A reward payout to `rewards_to` is tagged with the position id as well
+/// (SM-S07), so beside an action that checks its own tagged payout one output
+/// could count for both, and the rewards be skimmed (NP-13). Actions with a
+/// tagged payout therefore run without a withdrawal of the same position;
+/// withdraw first, or after.
+pub fn no_withdrawal(
+  withdrawals: Pairs<Credential, Lovelace>,
+  stake: ScriptHash,
+) -> Bool {
+  !pairs.has_key(withdrawals, Script(stake))
+}
 
 /// The inline datum of every payout of position `id`.
 pub fn tag(id: PositionId) -> Datum {

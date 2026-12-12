@@ -67,6 +67,11 @@ pub fn validate(
                 ),
                 @"repay: the principal is paid to proceeds_to, tagged",
               ),
+              // NP-13
+              require(
+                payout.no_withdrawal(tx.withdrawals, stake),
+                @"repay: no reward withdrawal beside a tagged payout",
+              ),
               position.is_output(
                 output,
                 ids.loan_address(p.policy, stake),

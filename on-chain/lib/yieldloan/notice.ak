@@ -19,6 +19,10 @@ pub fn validate(datum: PositionDatum, p: Position, tx: Transaction) -> Bool {
           tx.validity_range,
           @"notice: finite upper",
         )
+        let lower = time.finite_lower(
+          tx.validity_range,
+          @"notice: finite lower",
+        )
         let output = position.single_output(tx.outputs, p.policy)
         let due = time.notice_due(
           opened_at,
@@ -27,6 +31,14 @@ pub fn validate(datum: PositionDatum, p: Position, tx: Transaction) -> Bool {
           clock.notice_ms,
         )
         and {
+          // The due date counts from the upper bound, so the other side's
+          // notice is never shortened; the range is at most one term wide,
+          // so a notice can never push the due date more than one period
+          // past the honest one.
+          require(
+            upper - lower <= terms.term_ms,
+            @"notice: validity range at most one term",
+          ),
           // SM-N02
           require(
             position.lender_present(tx.inputs, p) || position.holds(
