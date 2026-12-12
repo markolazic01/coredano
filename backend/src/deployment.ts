@@ -35,11 +35,14 @@ export const deploymentSchema = z.object({
     referenceScript: utxoRef,
   }),
   stake: z.object({ template: z.object({ prefix: hex(), middle: hex(), suffix: hex() }) }),
+  // referenceScript is kept: the price updater and Settings updates spend these instances
+  // (z.object drops unknown keys, so leaving it out silently broke the backend's updater).
   settings: z.object({
     scriptHash: hex(28),
     address: z.string().min(1),
     policyId: hex(28),
     tokenName: hex(),
+    referenceScript: utxoRef.optional(),
   }),
   price: z.object({
     scriptHash: hex(28),
@@ -47,6 +50,7 @@ export const deploymentSchema = z.object({
     policyId: hex(28),
     tokenName: hex(),
     applyDelayMs: z.number().int().min(0),
+    referenceScript: utxoRef.optional(),
   }),
   admin: adminScript,
   // The price record's own admin (external review 2); absent in older deployment files.
