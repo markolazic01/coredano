@@ -13,8 +13,9 @@ describe("app scaffold", () => {
     expect(healthSchema.parse(await res.json())).toMatchObject({
       ok: true,
       network: "devnet",
-      tip: { slot: 42, time: "2026-12-11T00:00:00.000Z" },
+      tip: { slot: 42, time: Date.UTC(2026, 11, 11) },
       indexer: { state: "synced" },
+      priceUpdater: { state: "ok" },
     });
   });
 

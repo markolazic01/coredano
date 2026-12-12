@@ -4,6 +4,7 @@ import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import type { Network } from "./config.js";
 import type { IndexerReport } from "./indexer-status.js";
+import type { UpdaterStatus } from "./price/updater.js";
 import { ApiError, errorBody, sendError } from "./http/errors.js";
 import type { Logger } from "./logger.js";
 import { chainProxyRoutes, type ChainProxyDeps } from "./routes/chain-proxy.js";
@@ -17,6 +18,7 @@ export interface AppDeps
   frontendOrigin: string;
   logger: Logger;
   indexer: () => IndexerReport;
+  priceUpdater: () => UpdaterStatus;
 }
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -41,8 +43,9 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({
       ok: indexer.state === "synced",
       network: deps.network,
-      tip: tip === null ? null : { slot: tip.slot, time: new Date(tip.time).toISOString() },
+      tip: tip === null ? null : { slot: tip.slot, time: tip.time },
       indexer,
+      priceUpdater: deps.priceUpdater(),
     });
   });
   positionRoutes(app, deps);
