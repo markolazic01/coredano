@@ -128,7 +128,9 @@ export function actionsOf(d: PositionDatum | null, now: number, ctx: ActionConte
       borrower.push("changeVote", "transfer");
       if (phase === "claimable") (d.terms.proceedsTo === null ? lender : anyone).push("claim");
       if (noticeable) lender.push("giveNotice");
-      lender.push("setPayouts", "changePool", "transfer");
+      // SM-P04 (SEC-01): a dated loan's payouts freeze once its repay window opens.
+      if (d.due === null || phase === "before-window") lender.push("setPayouts");
+      lender.push("changePool", "transfer");
       break;
     }
     case "ended":

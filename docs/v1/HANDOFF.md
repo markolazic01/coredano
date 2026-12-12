@@ -59,3 +59,4 @@ Ship YieldLoan v1 as specified in `spec/v1.md` (product, state machines, use cas
 - 2026-12-12 19:32 UTC: fix round: dn/flows 8/8 and dn/neg 24/24 green on the devnet with the real validators. Next: root just check, just test, e2e fast + @full.
 - 2026-12-12 19:35 UTC: fix round: root just check caught the loan validator at 12397 B (> 12 KiB gate); traces shortened, now 12278 B (hash 943ccbb0). Rerunning root just check.
 - 2026-12-12 20:18 UTC: fix round: frontend tests steadied under load (paste long addresses; confirmed start after config). Rerunning root just check.
+- 2026-12-12 20:27 UTC: fix round: just test: dn/neg 24/24; dn/flows lost a UTxO race with dn/neg (shared deployer) — integration files now run serially. Rerunning just test.

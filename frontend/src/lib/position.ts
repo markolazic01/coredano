@@ -128,8 +128,21 @@ export function lenderActions(
     if (v.terms.end.kind === "renewable" && phase === "before-window")
       list.push(off("giveNotice", "Notice was already given."));
   }
+  // SM-P04 (SEC-01): a dated loan's payouts freeze once its repay window opens.
+  const frozen =
+    v.state === "active" &&
+    v.repayFrom !== null &&
+    ctx.now >= v.repayFrom - SUBMIT_MARGIN_MS;
   // No pool picker in the app (owner decision, 12 Dec): offers use the protocol's default pool.
-  list.push(on("setPayouts"), on("transfer"));
+  list.push(
+    frozen
+      ? off(
+          "setPayouts",
+          "Payouts cannot change once the repay window is open.",
+        )
+      : on("setPayouts"),
+    on("transfer"),
+  );
   return list;
 }
 

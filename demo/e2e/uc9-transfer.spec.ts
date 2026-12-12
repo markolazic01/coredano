@@ -11,10 +11,11 @@ test("UC9 EC-11: the lender side is sold; the buyer changes payouts and claims, 
   lender,
   buyer,
 }) => {
-  test.setTimeout(10 * MINUTE);
+  test.setTimeout(12 * MINUTE);
   const chain = await chainFor("uc9");
-  // A custom rewards address, so the transfer sheet must warn about it.
-  const loan = await chain.loan({ amountUsdc: 100, termMs: 2 * MINUTE, rewardsTo: "lender" });
+  // A custom rewards address, so the transfer sheet must warn about it. The term leaves the
+  // transfer and the payout change time before the repay window opens (SM-P04, SEC-01).
+  const loan = await chain.loan({ amountUsdc: 100, termMs: 4 * MINUTE, rewardsTo: "lender" });
   // spec 5 (Transfer): the custom-payout warning is on every card.
   await nav(lender, "Portfolio");
   await expect(card(lender, loan.id).getByText(COPY.customPayouts).first()).toBeVisible({
@@ -51,7 +52,7 @@ test("UC9 EC-11: the lender side is sold; the buyer changes payouts and claims, 
   await waitFor(loan.id, (v) => v?.terms.rewardsTo === null, MINUTE, "the payouts change");
 
   // EC-11: after grace the new holder claims; the old holder is offered nothing.
-  await waitPhase(loan.id, ["claimable"], 6 * MINUTE);
+  await waitPhase(loan.id, ["claimable"], 8 * MINUTE);
   await gotoPosition(lender, loan.id);
   await expectNoAction(lender, "Lender side", ACTIONS.claim);
   await act(buyer, loan.id, "Lender side", ACTIONS.claim, { done: DONE.claim });

@@ -152,7 +152,7 @@ A row's "e2e" column names the devnet layer: `e2e/*` (through the app) or `dn/*`
 | SM-P01 | Lender token present | no lender token; borrower token only | oc/payouts | sdk/model | e2e/uc3 |
 | SM-P02 | From Offer, Active or Ended: same address, same value, datum equal except `terms.rewards_to` and `terms.proceeds_to` | any other field, constructor, cycle or collateral changed (NP-08); value or address changed | oc/payouts | sdk/model | e2e/uc3 |
 | SM-P03 | Each new `Some(a)` is payable and not the loan script | unpayable address; the loan script | oc/payouts | sdk/model | dn/neg |
-| SM-P04 | On an Active with `due = Some(d)`: finite upper bound `<= d - repay_window_ms` (security review SEC-01: no repayment griefing); Offer, Ended and a Renewable Active with `due = None` need no range | upper bound one ms into the window; in grace; no upper bound; unchanged datum inside the window | oc/payouts, oc/security | sdk/model | dn/neg |
+| SM-P04 | On an Active with `due = Some(d)`: finite upper bound `<= d - repay_window_ms` (security review SEC-01: no repayment griefing); Offer, Ended and a Renewable Active with `due = None` need no range | upper bound one ms into the window; in grace; no upper bound; unchanged datum inside the window | oc/payouts, oc/security | sdk/model; the backend `actions` (`backend/test/rules.test.ts`) and the app's Change payouts button (`frontend/src/lib/position.test.ts`) leave it out from the window on | dn/neg |
 
 ### Close, SM-X
 

@@ -318,7 +318,7 @@ describe("GET /api/positions/:id", () => {
       units: { borrower: borrowerUnitOf(LOAN, 0) },
       holders: { lender: LENDER, borrower: BORROWER },
       actions: {
-        lender: ["setPayouts", "changePool", "transfer"],
+        lender: ["changePool", "transfer"],
         borrower: ["repay", "changeVote", "transfer"],
         anyone: [],
       },

@@ -120,31 +120,16 @@ const TABLE: Record<FixtureKey, [string, string, string, string]> = {
     "transfer",
     "withdraw",
   ],
-  "lender-grace": ["grace", "setPayouts,transfer", "repay,transfer", ""],
-  "lender-claimable": [
-    "claimable",
-    "withdraw,claim,setPayouts,transfer",
-    "transfer",
-    "",
-  ],
+  "lender-grace": ["grace", "transfer", "repay,transfer", ""],
+  "lender-claimable": ["claimable", "withdraw,claim,transfer", "transfer", ""],
   "lender-proceeds": ["ended", "withdraw,close,setPayouts,transfer", "", ""],
   "lender-collateral": ["ended", "withdraw,close,setPayouts,transfer", "", ""],
   "lender-paid-out": ["ended", "close,setPayouts,transfer", "", ""],
-  "borrower-window": [
-    "repay-window",
-    "setPayouts,transfer",
-    "repay,transfer",
-    "",
-  ],
+  "borrower-window": ["repay-window", "transfer", "repay,transfer", ""],
   "borrower-soon": ["before-window", "setPayouts,transfer", "transfer", ""],
   "borrower-lent": ["before-window", "setPayouts,transfer", "transfer", ""],
-  "borrower-grace": ["grace", "setPayouts,transfer", "repay,transfer", ""],
-  "borrower-claimable": [
-    "claimable",
-    "claim,setPayouts,transfer",
-    "transfer",
-    "",
-  ],
+  "borrower-grace": ["grace", "transfer", "repay,transfer", ""],
+  "borrower-claimable": ["claimable", "claim,transfer", "transfer", ""],
   "borrower-running": [
     "running",
     "giveNotice,setPayouts,transfer",
@@ -288,6 +273,39 @@ describe("Take (SM-T)", () => {
         paused: false,
       })[0]?.enabled,
     ).toBe(true);
+  });
+});
+
+describe("Change payouts (SM-P04; security review SEC-01)", () => {
+  const v = view("borrower-window");
+  const repayFrom = v.repayFrom ?? 0;
+  const payouts = (now: number) =>
+    lenderActions(v, phaseAt(v, now), { ...ctx, now }).find(
+      (a) => a.id === "setPayouts",
+    );
+  it("SM-P04 a dated loan's payouts change only before the repay window opens", () => {
+    expect(payouts(repayFrom - SUBMIT_MARGIN_MS - 1)?.enabled).toBe(true);
+    for (const now of [
+      repayFrom - SUBMIT_MARGIN_MS,
+      repayFrom,
+      v.claimFrom ?? 0,
+    ])
+      expect(payouts(now)).toEqual({
+        id: "setPayouts",
+        enabled: false,
+        reason: "Payouts cannot change once the repay window is open.",
+      });
+  });
+  it("SM-P04 a renewable loan without notice, an offer and an ended loan keep it", () => {
+    for (const [key, phase] of [
+      ["lender-running", "running"],
+      ["book-safe", "waiting"],
+      ["lender-proceeds", "ended"],
+    ] as const)
+      expect(
+        lenderActions(view(key), phase, ctx).find((a) => a.id === "setPayouts")
+          ?.enabled,
+      ).toBe(true);
   });
 });
 

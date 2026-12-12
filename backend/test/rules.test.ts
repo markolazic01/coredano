@@ -265,6 +265,15 @@ describe("actionsOf (STATE_MACHINES.md 1.3)", () => {
     expect(w.lender).not.toContain("withdraw");
   });
 
+  it("SM-P04 SEC-01 a dated Active offers SetPayouts only before its repay window opens", () => {
+    expect(at(fixed, due - CLOCK.repayWindowMs - 1).lender).toContain("setPayouts");
+    expect(at(fixed, due - CLOCK.repayWindowMs).lender).not.toContain("setPayouts");
+    expect(at(fixed, due + CLOCK.graceMs - 1).lender).not.toContain("setPayouts");
+    expect(at(fixed, due + CLOCK.graceMs).lender).not.toContain("setPayouts");
+    // Renewable without notice has no repay window: payouts stay changeable.
+    expect(at(running, T + 10 * CLOCK.repayWindowMs).lender).toContain("setPayouts");
+  });
+
   it("SM-X01 Close from Offer and Ended, never from Active", () => {
     expect(at(fixed, T).lender).not.toContain("close");
     expect(at(endedDatum("collateral"), T)).toEqual({
