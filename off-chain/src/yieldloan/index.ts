@@ -1,46 +1,132 @@
 // The browser-safe SDK (INTERFACES.md section 3): no Node built-ins here.
 export type * from "./types.js";
+export { DataError, ERROR_CODES, errorCopy, YieldLoanError, type ErrorCode } from "./errors.js";
 export {
-  DataError,
-  YieldLoanError,
   addressCredentials,
   bech32Address,
+  builderData,
+  cborOf,
   decodeAddress,
   encodeAddress,
-  encodeCredential,
-  type YieldLoanErrorReason,
+  parseDatum,
+  type PlutusJson,
 } from "./data.js";
 export {
+  decodeEndOfTerm,
+  decodeFraction,
+  decodeHolding,
+  decodeLoanClock,
+  decodeLoanTerms,
   decodePositionDatum,
+  decodePriceRecord,
   decodeProtocolSettings,
   decodeSettingsDatum,
-  encodeActiveDatum,
+  decodeSpendRedeemer,
+  decodeStakeTemplate,
+  encodeEndOfTerm,
+  encodeFraction,
+  encodeHolding,
+  encodeLoanClock,
   encodeLoanTerms,
-  encodeOfferDatum,
+  encodeOutputReference,
+  encodePositionDatum,
+  encodePriceRecord,
   encodeProtocolSettings,
   encodeSettingsDatum,
-  mintAction,
+  encodeStakeTemplate,
+  mintRedeemer,
   payoutTag,
-  spendAction,
-  type ProtocolSettings,
-} from "./datum.js";
-export { decodePosition, decodeSettings, positionName } from "./position.js";
-export { protocolFee, termsForLoanSize, type LoanSizeInput, type LoanSizeTerms } from "./fee.js";
-export { chainFetcher, horizonOf, networkFor, PREPROD_HORIZON_MS, readSettings } from "./chain.js";
-export { SUBMIT_MARGIN_MS } from "./validity.js";
+  spendRedeemer,
+  stakeRedeemer,
+  treasuryTag,
+  type SpendActionName,
+} from "./codec.js";
 export {
-  buildAcceptOffer,
-  buildAcceptOfferTx,
-  buildCancelOffer,
-  buildCancelOfferTx,
-  buildClaimDefault,
-  buildClaimDefaultTx,
-  buildCreateOffer,
-  buildCreateOfferTx,
-  buildRepay,
-  buildRepayTx,
-  type AcceptOfferInput,
-  type CreateOfferInput,
-  type PositionInput,
+  blake2b224,
+  borrowerTokenName,
+  lenderTokenName,
+  positionIdOf,
+  positionIdOfName,
+  stateTokenName,
+} from "./ids.js";
+export {
+  adminParams,
+  applyParams,
+  compiledCode,
+  loanParams,
+  loanScript,
+  positionAddress,
+  settingsLikeParams,
+  stakeScript,
+  stakeTemplateOf,
+  templateHash,
+  TITLES,
+  unwrapCbor,
+} from "./scripts.js";
+export {
+  ceilDiv,
+  collateralFor,
+  fractionLte,
+  MIN_TREASURY_LOVELACE,
+  priceAsNumber,
+  protocolFee,
+  treasuryShare,
+  treasuryShareMin,
+} from "./money.js";
+export {
+  claimFrom,
+  dayMs,
+  dueAtTake,
+  nextPeriodEnd,
+  noticeDue,
+  phaseOf,
+  RATIO_PRESETS_BPS,
+  renewalOf,
+  repayWindow,
+  SUBMIT_MARGIN_MS,
+  TERM_PRESETS_DAYS,
+  termMsForDays,
+} from "./time.js";
+export { availableActions } from "./actions.js";
+export {
+  checkPrice,
+  payoutProblem,
+  priceRecordProblem,
+  settingsProblem,
+  termsProblem,
+} from "./rules.js";
+export {
+  chainFetcher,
+  decodePosition,
+  decodePrice,
+  decodeSettings,
+  horizonOf,
+  HORIZON_MS,
+  networkFor,
+  quantityOf,
+  readPosition,
+  readPrice,
+  readSettings,
+  readStakeAccount,
+} from "./chain.js";
+export {
+  DECLARED_BUDGET,
+  MIN_COLLATERAL_LOVELACE,
+  pickCollateral,
+  type BuiltTx,
   type WalletInput,
-} from "./tx.js";
+} from "./tx/common.js";
+export {
+  buildClaimDefault,
+  buildClose,
+  buildCreate,
+  buildGiveNotice,
+  buildRepay,
+  buildSetPayouts,
+  buildTake,
+} from "./tx/position.js";
+export { buildDelegatePool, buildDelegateVote, buildWithdrawRewards } from "./tx/stake.js";
+export { buildTransfer } from "./tx/transfer.js";
+export { buildApplyPrice, buildProposePrice } from "./tx/price.js";
+export { NETWORK_PARAMS, PRICE_MOVE_BPS, PRICE_REFRESH_MS, settingsFromParams } from "./presets.js";
+export { medianUsd, moveBps, priceDecision, recordFromUsd, type PriceAction } from "./updater.js";
