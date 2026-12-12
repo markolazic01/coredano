@@ -208,6 +208,7 @@ export function PositionCard({
     <article
       className={`card loan-card${cls}${pending ? " shimmer" : ""}`}
       aria-label={`${item.side} token, ${status.pill}`}
+      data-position-id={v.id}
     >
       <div className="card-top">
         <span className="tag-caps">

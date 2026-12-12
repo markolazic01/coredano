@@ -249,6 +249,10 @@ describe("describeTx: what the user signs, in plain words (spec 7, UC1-UC9)", ()
   it("UC9: transferring warns about custom payouts, and only then", () => {
     const custom = describeTx(ACTIONS[10]!, config, ctx); // eslint-disable-line @typescript-eslint/no-non-null-assertion -- fixed list
     expect(custom.warning).toMatch(/custom payout address/);
+    // spec/v1.md section 5 (Transfer): the exact warning wording.
+    expect(custom.warning).toMatch(
+      /keeps paying the old address until the new holder changes it/,
+    );
     const plain = describeTx(
       {
         kind: "transfer",

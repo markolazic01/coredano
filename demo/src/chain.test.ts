@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 
 import type { UTxO } from "@meshsdk/core";
 
-import { parseDotenv, pickCollateral, signerWords } from "./chain.js";
+import { ensureCollateral, parseDotenv, pickCollateral, signerWords } from "./chain.js";
 
 const utxo = (
   lovelace: bigint,
@@ -49,5 +49,43 @@ void describe("devnet plumbing", () => {
   void it("DM-CHN-02 fails: no signer words is a clear error; given words win", () => {
     assert.deepEqual(signerWords({ PRICE_SIGNER_MNEMONIC: words12 }).length, 12);
     assert.throws(() => signerWords({ PRICE_SIGNER_MNEMONIC: "too short" }), /no admin signer/);
+  });
+});
+
+void describe("collateral for the price signer", () => {
+  const fake = (rounds: UTxO[][]) => {
+    let i = 0;
+    const topups: string[] = [];
+    return {
+      topups,
+      provider: {
+        fetchAddressUTxOs: () => Promise.resolve(rounds[Math.min(i++, rounds.length - 1)] ?? []),
+        addressTopup: (address: string, ada: string) => {
+          topups.push(`${address}:${ada}`);
+          return Promise.resolve();
+        },
+      },
+    };
+  };
+
+  void it("DM-CHN-05 passes: a wallet with collateral is left alone; one without gets 20 ADA and waits", async () => {
+    const has = fake([[utxo(20_000_000n)]]);
+    await ensureCollateral(has.provider, "addr_test1a", 50, 1);
+    assert.deepEqual(has.topups, []);
+    const big = fake([
+      [utxo(19_000_000_000n)],
+      [utxo(19_000_000_000n)],
+      [utxo(20_000_000n, [], 1)],
+    ]);
+    await ensureCollateral(big.provider, "addr_test1b", 1_000, 1);
+    assert.deepEqual(big.topups, ["addr_test1b:20"]);
+  });
+
+  void it("DM-CHN-05 fails: no collateral after the top-up is an error naming the address", async () => {
+    const never = fake([[utxo(19_000_000_000n)]]);
+    await assert.rejects(
+      ensureCollateral(never.provider, "addr_test1c", 20, 1),
+      /addr_test1c has no collateral/,
+    );
   });
 });

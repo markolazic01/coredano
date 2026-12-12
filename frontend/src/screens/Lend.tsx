@@ -538,7 +538,11 @@ function YourOffers({
                   ada: (n) => formatAda(n, 0),
                 });
                 return (
-                  <li key={p.id} className="card offer-line">
+                  <li
+                    key={p.id}
+                    className="card offer-line"
+                    data-position-id={p.id}
+                  >
                     <span className="num">
                       <b>
                         {formatWhole(p.terms.principalAmount, decimals)}{" "}
