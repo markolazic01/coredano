@@ -7,5 +7,8 @@ export default defineConfig({
     include: ["test/**/*.test.ts"],
     testTimeout: 600_000,
     hookTimeout: 600_000,
+    // One file at a time: every suite deploys and funds from the one deployer wallet, so two
+    // in parallel spend the same UTxOs ("All inputs are spent").
+    fileParallelism: false,
   },
 });
