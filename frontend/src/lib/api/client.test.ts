@@ -102,7 +102,16 @@ describe("api client against the mocks (INTERFACES 4)", () => {
   });
 
   it("posts the faucet and submit bodies; a new position resolves after submit", async () => {
-    expect(await api.faucet(MOCK_ADDRESS)).toEqual({ txHash: MOCK_TX_HASH });
+    expect(await api.faucet(MOCK_ADDRESS)).toEqual({
+      asset: "usdc",
+      txHash: MOCK_TX_HASH,
+      amount: 500_000_000n,
+    });
+    expect((await api.faucet(MOCK_ADDRESS, "ada")).amount).toBe(1_000_000_000n);
+    const status = await api.faucetStatus(MOCK_ADDRESS);
+    expect(status.enabled).toBe(true);
+    expect(status.usdc.nextClaimAt).not.toBeNull();
+    expect((await api.faucetStatus()).usdc.nextClaimAt).toBeNull();
     expect(await api.submit("84a400")).toEqual({ txHash: MOCK_TX_HASH });
     const fresh = await api.position(MOCK_NEW_POSITION_ID);
     expect(fresh.events.some((e) => e.txHash === MOCK_TX_HASH)).toBe(true);

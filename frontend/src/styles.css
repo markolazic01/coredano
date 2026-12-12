@@ -1765,3 +1765,55 @@ legend {
     width: 100%;
   }
 }
+
+/* Test funds (components/Faucet.tsx): a quiet header chip, two rows, inline nudges. */
+.faucet-chip {
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.faucet-chip:hover {
+  border-color: var(--accent);
+}
+.faucet-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.faucet-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+.faucet-row:last-child {
+  border-bottom: 0;
+}
+.faucet-line {
+  grid-column: 1 / -1;
+}
+.faucet-btn {
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+}
+.faucet-nudge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: var(--sp-2);
+}
+/* The header has no room for a third chip on a phone: test funds move into the wallet menu. */
+.faucet-menu-item {
+  display: none;
+}
+@media (max-width: 640px) {
+  .header-right > .faucet-chip {
+    display: none;
+  }
+  .faucet-menu-item {
+    display: inline-flex;
+  }
+}

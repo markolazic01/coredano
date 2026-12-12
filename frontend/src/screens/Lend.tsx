@@ -4,6 +4,7 @@ import { useDeps } from "../app/deps";
 import { useTx } from "../app/tx";
 import { useApi } from "../app/useApi";
 import { useConfig, usePools, usePrice } from "../app/useMarket";
+import { FaucetNudge } from "../components/Faucet";
 import { useWallet } from "../app/wallet";
 import { Load, RiskBadge, Segmented, Skeleton } from "../components/ui";
 import type { AppConfig, PriceView } from "../lib/api/schemas";
@@ -345,6 +346,7 @@ function LendBody({ config }: { config: AppConfig }) {
               role="status"
             >
               {message}
+              {check.kind === "exceeds-balance" && <FaucetNudge asset="usdc" />}
             </p>
           )}
           <button

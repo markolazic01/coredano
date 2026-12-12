@@ -115,3 +115,5 @@ EXIT 0
 - The root `just check` was not run here (it covers other streams); the frontend gate is green.
 
 - **Fix round (12 Dec, integration):** owner UI decisions applied (no pool picker, no voting, three compact end-of-term choices with one hint line, no Earn). The app's Take passes `drep: null`. Uses the additive backend route `GET /api/chain/tx-status/:hash` (QA-5). The builder adapter keeps `changePool` / `changeVote` / `drep` so the SDK surface is unchanged.
+
+- **Test funds (13 Dec, `v1/faucet`):** `useFaucet` (`src/app/useFaucet.ts`, logic in `src/lib/faucet.ts`) and `FaucetChip` / `FaucetSheet` / `FaucetMenuItem` / `FaucetNudge` (`src/components/Faucet.tsx`, `faucet-*` classes, tokens only) replace the stage 1 `FaucetButton`. Header chip (wallet menu on phones); nudges on Lend (over balance) and Borrow (no affordable offer). `just check` green: 552 tests.

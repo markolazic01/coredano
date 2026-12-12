@@ -2,7 +2,7 @@
 
 - `just check`: the gate (npm ci, prettier, eslint, tsc, vitest with coverage >= 85% of `src/yieldloan`, npm audit).
 - `just test` unit and model tests · `just integration` devnet flows (`test/v1/`, `dn/flows`; needs `CARDANO_NETWORK=devnet`, `INDEXER_URL`, `YACI_ADMIN_URL`, `DEPLOYER_MNEMONIC`; ~6 min). They deploy the blueprint (`YIELDLOAN_BLUEPRINT` overrides the path), so the real rules judge every step.
-- `just keygen` · `just deploy devnet|preview|preprod` · `just faucet <addr> <usdc>` · `npx tsx src/deploy/cli.ts price` (one updater round) — node-only, read `../.env` and `off-chain/.env`.
+- `just keygen` · `just deploy devnet|preview|preprod` · `just faucet <addr> <usdc>` · `just faucet-address` · `just fund-faucet [usdc] [ada]` · `npx tsx src/deploy/cli.ts price` (one updater round) — node-only, read `../.env` and `off-chain/.env`.
 - `src/yieldloan/`: the browser-safe SDK (`coredano-off-chain`, INTERFACES.md section 3): types, codecs, ids, chain reads, rules, clock, money, builders in `tx/`. Lint bans Node built-ins and `process` there.
 - `src/deploy/`: node-only (`coredano-off-chain/node`): env, keygen, deploy, faucet, price updater.
 - Builders take scripts from reference UTxOs (loan, price, admin) or inline (the per-position stake script, from the template); only deploy reads the blueprint.

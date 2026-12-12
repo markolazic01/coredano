@@ -4,6 +4,7 @@ import { useConfig } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
 import { formatWhole, shortAddress } from "../lib/format";
 import { ErrorMessage } from "./ErrorMessage";
+import { FaucetMenuItem } from "./Faucet";
 import { Sheet } from "./Sheet";
 
 /** Header wallet control: Connect, or the balances chip with a small menu (WAL-5). */
@@ -122,7 +123,7 @@ function WalletMenu({
       >
         {copied ? "Address copied" : "Copy address"}
       </button>
-      <FaucetButton />
+      <FaucetMenuItem />
       <button
         type="button"
         className="btn btn-quiet"
@@ -134,51 +135,6 @@ function WalletMenu({
         Disconnect
       </button>
     </div>
-  );
-}
-
-type FaucetState =
-  | { kind: "idle" }
-  | { kind: "sending" }
-  | { kind: "sent" }
-  | { kind: "error"; error: unknown };
-
-/** WAL-6: test funds from the backend faucet (devnet and preprod). */
-export function FaucetButton() {
-  const { api } = useDeps();
-  const { wallet, recheck } = useWallet();
-  const [state, setState] = useState<FaucetState>({ kind: "idle" });
-  if (!wallet) return null;
-  if (state.kind === "sent") {
-    return (
-      <p className="small" role="status">
-        Test funds are on the way. They show up in about a minute.
-      </p>
-    );
-  }
-  return (
-    <>
-      <button
-        type="button"
-        className="btn btn-quiet"
-        disabled={state.kind === "sending"}
-        onClick={() => {
-          setState({ kind: "sending" });
-          api.faucet(wallet.address).then(
-            () => {
-              setState({ kind: "sent" });
-              setTimeout(recheck, 30_000);
-            },
-            (error: unknown) => {
-              setState({ kind: "error", error });
-            },
-          );
-        }}
-      >
-        {state.kind === "sending" ? "Sending test funds…" : "Get test funds"}
-      </button>
-      {state.kind === "error" && <ErrorMessage error={state.error} />}
-    </>
   );
 }
 

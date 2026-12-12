@@ -246,6 +246,36 @@ Set `BLOCKFROST_PROJECT_ID` and `CARDANO_NETWORK` in the root `.env` (created fr
 | frontend | `just -f frontend/Justfile check` · `dev-mock` (no chain or backend needed) |
 | demo | `just -f demo/Justfile check` · `plan` (what `up` would do, touches nothing) |
 
+## Test funds
+
+On every test network (devnet, preview, preprod) the app offers test money; on mainnet it offers none, and the backend refuses to run a faucet there.
+
+| | devnet | preview / preprod |
+|---|---|---|
+| tUSDC (lenders) | 500 per claim, from the faucet wallet | 500 per claim, from the faucet wallet |
+| tADA (borrowers) | 1,000 per claim, from the faucet wallet | the official [Cardano testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet) (captcha, never automated): one click copies your address and opens it; plus `FAUCET_ADA_AMOUNT` (default 50) from the faucet wallet while it holds that much |
+| Limit | one claim per asset per address, and per IP, every minute | every 6 hours |
+
+Where: a quiet **Test funds** chip in the header (in the wallet menu on a phone) opens two rows, tUSDC and tADA. Lend offers "Get 500 test tUSDC" when the amount is above your balance; Borrow offers "Get test ADA" when no offer is affordable.
+
+How: the backend holds one key, `FAUCET_MNEMONIC`, for a plain wallet that only **sends**. It never mints. tUSDC's policy is "signed by the deployer", unchanged: `deploy` pre-funds the faucet wallet with 1,000,000 tUSDC, and `fund-faucet` tops it up. On the devnet the faucet wallet tops itself up with ADA from Yaci, and asks the deployer to mint more tUSDC when it runs out (devnet keys are throwaway). Claims are kept in SQLite (`BACKEND_DATA_DIR/faucet-<network>.sqlite`), so a restart keeps the limits.
+
+```bash
+just -f off-chain/Justfile keygen          # writes FAUCET_MNEMONIC to off-chain/.env (gitignored) if missing
+just -f off-chain/Justfile faucet-address  # the faucet wallet: send it tADA on preview/preprod
+just -f off-chain/Justfile fund-faucet 1000000 0   # the deployer mints tUSDC (and sends tADA) to it
+```
+
+| Key (root `.env`; the mnemonic in `off-chain/.env`) | Default | Use |
+|---|---|---|
+| `FAUCET_MNEMONIC` | none | the faucet wallet; without it the faucet is off (no chip) |
+| `FAUCET_USDC_AMOUNT` | `500` | whole tUSDC per claim |
+| `FAUCET_ADA_AMOUNT` | `1000` devnet, `50` elsewhere | whole tADA per claim; `0`: only the external faucet link |
+| `FAUCET_COOLDOWN_SECONDS` | `60` devnet, `21600` elsewhere | one claim per asset per address in this window |
+| `FAUCET_CLAIMS_PER_IP` | `1` | claims per asset per IP in the window |
+
+API: `GET /api/faucet[?address=]` and `POST /api/faucet { address, asset: "usdc" | "ada" }` ([`docs/v1/INTERFACES.md`](docs/v1/INTERFACES.md) 4.2). The devnet test: `just -f backend/Justfile devnet-faucet`.
+
 ## How it is tested
 
 Every rule, never-possible item and edge case in [`docs/v1/STATE_MACHINES.md`](docs/v1/STATE_MACHINES.md) has a passing and a failing test in each layer named on its row, and the test's name carries the rule id:

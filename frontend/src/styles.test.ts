@@ -24,3 +24,10 @@ describe("dialogs fit the screen", () => {
     expect(() => rule(".no-such-sheet")).toThrow();
   });
 });
+
+describe("test funds fit a phone header", () => {
+  it("the wallet menu entry is hidden on wide screens, the header chip on phones", () => {
+    expect(rule(".faucet-menu-item")).toMatch(/display:\s*none/);
+    expect(rule("  .header-right > .faucet-chip")).toMatch(/display:\s*none/);
+  });
+});

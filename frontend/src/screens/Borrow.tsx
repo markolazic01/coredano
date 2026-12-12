@@ -6,7 +6,7 @@ import { useTx } from "../app/tx";
 import { useApi } from "../app/useApi";
 import { useConfig } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
-import { FaucetButton } from "../components/WalletButton";
+import { FaucetNudge } from "../components/Faucet";
 import {
   Load,
   Pill,
@@ -210,7 +210,7 @@ function BorrowBody({ config }: { config: AppConfig }) {
                 ? "Your wallet has no ADA yet."
                 : "Your wallet needs a pure-ADA coin of 5 ADA or more as collateral (Eternl / Lace: Settings → Collateral)."}
             </p>
-            <FaucetButton />
+            <FaucetNudge asset="ada" />
           </div>
         )}
       <Load
@@ -343,6 +343,12 @@ function BorrowBody({ config }: { config: AppConfig }) {
                     </Switch>
                   </div>
                 </div>
+                {book.closestShortLovelace !== null && (
+                  <p className="small faucet-short">
+                    Not enough ADA for these offers.
+                    <FaucetNudge asset="ada" />
+                  </p>
+                )}
                 {book.rows.length === 0 ? (
                   <div className="empty">
                     <p>

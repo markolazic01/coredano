@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { HowItWorks } from "../components/HowItWorks";
 import { Mark } from "../components/ui";
+import { FaucetChip } from "../components/Faucet";
 import { WalletButton } from "../components/WalletButton";
 import { Banners } from "./Banners";
 import { useDeps } from "./deps";
@@ -47,6 +48,7 @@ export function Layout() {
             <span className="chip" title="The network YieldLoan runs on">
               {env.network === "preprod" ? "Preprod" : "Devnet"}
             </span>
+            <FaucetChip />
             <WalletButton />
           </div>
         </header>

@@ -4,6 +4,9 @@ import type { z } from "zod";
 import {
   configSchema,
   errorSchema,
+  faucetClaimSchema,
+  faucetStatusSchema,
+  type FaucetAsset,
   healthSchema,
   offersSchema,
   poolsSchema,
@@ -134,8 +137,12 @@ export function createApiClient(
     },
     pools: () => request(poolsSchema, "/api/pools"),
     stats: () => request(statsSchema, "/api/stats"),
-    faucet: (address: string) =>
-      request(txHashSchema, "/api/faucet", post({ address })),
+    /** Test funds on this network; with an address, when it may claim again. */
+    faucetStatus: (address?: string) =>
+      request(faucetStatusSchema, `/api/faucet${query({ address })}`),
+    /** One claim of a test asset (tUSDC by default, as stage 1 posted it). */
+    faucet: (address: string, asset: FaucetAsset = "usdc") =>
+      request(faucetClaimSchema, "/api/faucet", post({ address, asset })),
     submit: (cbor: string) =>
       request(txHashSchema, "/api/submit", post({ cbor })),
     /**

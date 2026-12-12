@@ -329,6 +329,28 @@ export const configSchema = z
   .transform((c) => ({ ...c, principal: c.deployment.principal }));
 
 export const txHashSchema = z.object({ txHash: z.string() });
+
+/** GET /api/faucet (INTERFACES.md 4.2): what each test asset gives on this network. */
+const faucetAsset = z.object({
+  amount,
+  available: z.boolean(),
+  nextClaimAt: ms.nullable(),
+});
+export const faucetStatusSchema = z.object({
+  network: z.string(),
+  enabled: z.boolean(),
+  cooldownSeconds: z.number(),
+  usdc: faucetAsset.extend({ ticker: z.string(), decimals: z.number().int() }),
+  ada: faucetAsset.extend({ externalUrl: z.string().nullable() }),
+});
+export type FaucetStatus = z.output<typeof faucetStatusSchema>;
+export type FaucetAsset = "usdc" | "ada";
+/** POST /api/faucet */
+export const faucetClaimSchema = z.object({
+  asset: z.enum(["usdc", "ada"]),
+  txHash: z.string(),
+  amount,
+});
 export const errorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
 });

@@ -1,9 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { WalletError, type WalletAdapter } from "../lib/wallet/types";
-import { server, setupMockServer, TEST_API } from "../test/msw";
+import { setupMockServer, TEST_API } from "../test/msw";
 import { fakeWallet, renderApp, richWallet } from "../test/render";
 
 setupMockServer();
@@ -201,40 +200,6 @@ describe("wallet menu (WAL-5, WAL-6)", () => {
         "4,120 ADA · 250 tUSDC",
       );
     });
-  });
-
-  it("gets test funds from the faucet", async () => {
-    renderApp("/portfolio", { wallet: fakeWallet() });
-    await userEvent.click(
-      await screen.findByRole("button", { name: /^Wallet Test wallet/ }),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Get test funds" }),
-    );
-    expect(
-      await screen.findByText(/Test funds are on the way/),
-    ).toBeInTheDocument();
-  });
-
-  it("a faucet error is shown", async () => {
-    server.use(
-      http.post(`${TEST_API}/api/faucet`, () =>
-        HttpResponse.json(
-          { error: { code: "rate_limited", message: "Try again in an hour." } },
-          { status: 429 },
-        ),
-      ),
-    );
-    renderApp("/portfolio", { wallet: fakeWallet() });
-    await userEvent.click(
-      await screen.findByRole("button", { name: /^Wallet Test wallet/ }),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Get test funds" }),
-    );
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Try again in an hour.",
-    );
   });
 });
 

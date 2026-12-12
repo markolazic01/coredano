@@ -371,7 +371,8 @@ class DataError extends Error {}   // a datum or redeemer that does not decode
 
 ```ts
 deploy(network: Network, opts?: { admin?: { members: Hex[]; threshold: number }; params?: Partial<Params> }): Promise<Deployment>   // section 1.1 order; writes deployments/<network>.json
-faucet(deployment, address: string, amounts: { usdc: bigint; lovelace?: bigint }): Promise<string>
+faucet(deployment, address: string, amounts: { usdc: bigint; lovelace?: bigint }): Promise<string>   // deployer-signed mint (demo seeding, tests)
+openFaucet(deployment, env?): Promise<{ address; balance(): Promise<{ lovelace; usdc }>; send(address, { usdc; lovelace? }): Promise<string> }>   // FAUCET_MNEMONIC wallet, sends only; refuses mainnet and non-test addresses
 fetchAdaPrice(sources: string[], principal: { decimals: number }): Promise<{ record: PriceRecord; quotes: { source: string; usd: number }[] }>  // median of ≥ 2 sources
 updatePriceOnce(ctx, signer: { mnemonic: string }, opts: { moveBps: number; refreshMs: number }): Promise<{ action: "none" | "proposed" | "applied"; txHash?: string }>
 ```
@@ -448,10 +449,22 @@ interface PriceView {
 | `GET /api/portfolio?address=<bech32>` (repeat `address` up to 20) | `{ items: PortfolioItem[], syncing }` |
 | `GET /api/pools` | `{ pools: { id: string /* pool1... */; hex: string; ticker: string \| null }[] }`; the protocol's default pool (`DEFAULT_POOL`) first, then by id. The app delegates new offers to `pools[0]` (no picker) |
 | `GET /api/stats` | `{ offeredPrincipal, lockedLovelace, activeLoans, repaidLoans, defaultedLoans, treasuryLovelace, syncing }` |
-| `POST /api/faucet` `{ address }` | stage 1 behaviour and errors, unchanged |
+| `GET /api/faucet?address=` (address optional) | `FaucetStatus` (below); 200 on every network, `enabled: false` where there is no faucet |
+| `POST /api/faucet` `{ address, asset: "usdc" \| "ada" }` (`asset` defaults to `"usdc"`, the stage 1 body) | `{ asset, txHash, amount }`; errors below |
 | `POST /api/submit` `{ cbor }` | stage 1 behaviour and errors, unchanged |
 | `GET /api/chain/*` | stage 1 keyless Blockfrost-compatible proxy, allowlist extended with `accounts/{stake}` and `accounts/{stake}/rewards` |
 | `GET /api/market/ada-price?days=`, `GET /api/market/staking-yield?epochs=` | stage 1, unchanged (charts only; never used for loan math) |
+
+```ts
+interface FaucetStatus {             // test funds (README, Test funds); never on mainnet
+  network: string; enabled: boolean; cooldownSeconds: number;
+  usdc: { amount: string; ticker: string; decimals: number; available: boolean; nextClaimAt: number | null };
+  ada:  { amount: string; available: boolean; nextClaimAt: number | null;
+          externalUrl: string | null };   // preview / preprod: the official testnet faucet; null on the devnet
+}
+```
+
+Faucet errors: 400 `bad_request` (not a test-network payment address, unknown asset), 404 `faucet_disabled` (not a test network), 409 `use_external_faucet` (tADA with `FAUCET_ADA_AMOUNT=0`; the message carries the URL), 429 `rate_limited` (with `Retry-After`; `nextClaimAt` in GET says until when), 503 `not_deployed` / `faucet_unavailable` (no `FAUCET_MNEMONIC`) / `faucet_empty` / `chain_unavailable`, 504 `faucet_timeout`, 502 `faucet_failed`. A failed send does not use up the claim.
 
 ```ts
 interface PortfolioItem {
@@ -518,6 +531,9 @@ New in v1:
 | `KEEPER_ENABLED`, `KEEPER_INTERVAL_MS`, `KEEPER_MIN_LOVELACE`, `KEEPER_MNEMONIC` | `off`, `60000`, `2000000`, blank | optional reward keeper |
 | `STAKING_RATE_ESTIMATE_PCT` | `2.1` | lender yield estimate shown in the app |
 | `ADMIN_MEMBERS`, `ADMIN_THRESHOLD` | deployer key hash, `1` | deploy: the admin script |
+| `FAUCET_MNEMONIC` | none (`keygen` writes it to `off-chain/.env`) | the test-funds faucet wallet: only sends tUSDC (pre-funded by the deployer) and tADA; never the deployer's or the price signer's key |
+| `FAUCET_USDC_AMOUNT`, `FAUCET_ADA_AMOUNT` | `500`; `1000` devnet, `50` elsewhere | whole units per claim; tADA `0`: only the external faucet link |
+| `FAUCET_COOLDOWN_SECONDS`, `FAUCET_CLAIMS_PER_IP` | `60` devnet, `21600` elsewhere; `1` | one claim per asset per address (and N per IP) in the window, persisted in SQLite |
 | `DEPLOYMENT_FILE` | `deployments/<network>.json` | process env only; absolute or relative to the repo root, must end in `.json`. The SDK deploy writes it and the backend reads it, so a second deployment on one devnet keeps its own file (accepted at integration: demo IR-1) |
 
 ## 8. Ports and processes

@@ -34,8 +34,39 @@ function hasString(body: unknown, key: string): body is Record<string, string> {
 const num = (v: string | null): number | null =>
   v === null || v === "" ? null : Number(v);
 
+/** Mock faucet claims: "asset:address" → when it may claim again. */
+const claims = new Map<string, number>();
+/** Tests start each case with no claims. */
+export function resetMockFaucet(): void {
+  claims.clear();
+}
+
+/** GET /api/faucet on the devnet: 500 tUSDC and 1,000 tADA, a minute apart. */
+export const faucetStatusFixture = (
+  usdcNext: number | null = null,
+  adaNext: number | null = null,
+) => ({
+  network: "devnet",
+  enabled: true,
+  cooldownSeconds: 60,
+  usdc: {
+    amount: "500000000",
+    ticker: "tUSDC",
+    decimals: 6,
+    available: true,
+    nextClaimAt: usdcNext,
+  },
+  ada: {
+    amount: "1000000000",
+    available: true,
+    nextClaimAt: adaNext,
+    externalUrl: null,
+  },
+});
+
 export function createHandlers(baseUrl: string) {
   const u = (path: string) => `${baseUrl}${path}`;
+
   // After a submit, every position shows the mock transaction as indexed, and
   // a mocked Create's position exists, so a flow can finish.
   let submitted = false;
@@ -128,11 +159,31 @@ export function createHandlers(baseUrl: string) {
     }),
     http.get(u("/api/pools"), () => HttpResponse.json(poolsFixture)),
     http.get(u("/api/stats"), () => HttpResponse.json(statsFixture)),
+    // Test funds: the devnet amounts, one claim per asset and address a minute (mock clock-free).
+    http.get(u("/api/faucet"), ({ request }) => {
+      const address = new URL(request.url).searchParams.get("address");
+      const next = (asset: string) =>
+        address === null ? null : (claims.get(`${asset}:${address}`) ?? null);
+      return HttpResponse.json(faucetStatusFixture(next("usdc"), next("ada")));
+    }),
     http.post(u("/api/faucet"), async ({ request }) => {
       const body: unknown = await request.json();
       if (!hasString(body, "address"))
         return apiError(400, "bad_request", "address is required");
-      return HttpResponse.json({ txHash: MOCK_TX_HASH });
+      const asset = body.asset === "ada" ? "ada" : "usdc";
+      const key = `${asset}:${body.address ?? ""}`;
+      if ((claims.get(key) ?? 0) > Date.now())
+        return apiError(
+          429,
+          "rate_limited",
+          "already claimed; try again in 1 min",
+        );
+      claims.set(key, Date.now() + 60_000);
+      return HttpResponse.json({
+        asset,
+        txHash: MOCK_TX_HASH,
+        amount: asset === "usdc" ? "500000000" : "1000000000",
+      });
     }),
     // Is a transaction on chain (SUB-3, QA-5): only the mock hash is.
     http.get(u("/api/chain/tx-status/:hash"), ({ params }) =>

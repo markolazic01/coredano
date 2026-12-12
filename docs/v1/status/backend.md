@@ -245,3 +245,5 @@ I also ran a smoke test on port 5310 against the running devnet. I started no de
 4. **`updatePriceOnce`.** If the SDK ships it, should the backend call it instead of its own `decide`? To do that it would need a fixed-price option, `{ fixedUsd }`, for the devnet switch.
 
 - **Fix round (12 Dec, integration), additive:** `GET /api/chain/tx-status/:hash` answers `200 { "confirmed": boolean }` (400 on a bad hash, 503 without a chain, 502 `chain_error`), so the app polls a pending transaction without a browser 404 (QA-5). The `/api/chain/*` proxy keeps Blockfrost's 404 for the SDK. `StakeDetail.earnedLovelace` is at least `withdrawable + withdrawn` (QA-4).
+
+- **Test funds (13 Dec, `v1/faucet`):** `GET /api/faucet[?address=]` and `POST /api/faucet { address, asset }` (`src/faucet/`, `src/routes/faucet.ts`), shapes in INTERFACES.md 4.2. Sends through the SDK's `openFaucet` only (`FAUCET_MNEMONIC`); the backend no longer needs `DEPLOYER_MNEMONIC`. Limits in SQLite (`faucet-<network>.sqlite`). Tests `test/faucet.test.ts` (FAU-NET, FAU-ADDR, FAU-RATE, FAU-1); devnet test `test-devnet/faucet.devnet.test.ts` (`just devnet-faucet`). `just check` green: 459 tests.
