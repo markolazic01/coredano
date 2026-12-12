@@ -14,11 +14,10 @@ against a running `dev-mock` on 5320: `SHOTS_URL=http://localhost:5320 npx playw
 | `borrow.png`                                                  | Borrow with a wallet: Best for you, badges (term, end, ratio, risk), own offers, ADA shortfall | UC2      |
 | `borrow-filter-renewable.png`                                 | Borrow filtered to Renewable, "N hidden by the filters"                                        | UC2, UC6 |
 | `borrow-review.png`                                           | Take review: before → after, the one-line pre-sign promise                                     | UC2      |
-| `borrow-review-drep.png`                                      | Take review with the optional DRep picker open                                                 | UC2      |
 | `borrow-done.png`                                             | Take done: "Loan open. Repay … between …", See loan, Add to calendar                           | UC2      |
 | `lend.png`                                                    | Lend: selectors, risk line, yield, quote, end-of-term choice, your offers                      | UC1      |
-| `lend-keep-lending-advanced.png`                              | Lend: Keep lending until a date, Advanced open, a bad payout address                           | UC1, UC5 |
-| `lend-review.png` / `lend-done.png`                           | Post a Renewable offer: review, then "Offer live. Waiting for a borrower."                     | UC1, UC6 |
+| `lend-keep-lending-advanced.png`                              | Lend: Keep lending with its date and hint, Advanced (payouts only) open, a bad payout address  | UC1, UC5 |
+| `lend-review.png` / `lend-done.png`                           | Post an Auto-renew offer: review, then "Offer live. Waiting for a borrower."                   | UC1, UC6 |
 | `portfolio.png`                                               | Portfolio: one card per token, both sides, five sections, notices                              | all      |
 | `portfolio-no-wallet.png`                                     | Portfolio without a wallet                                                                     |          |
 | `position-offer-anyone.png`                                   | A waiting offer seen by a passer-by: Borrow from here                                          | UC2      |
@@ -42,8 +41,7 @@ against a running `dev-mock` on 5320: `SHOTS_URL=http://localhost:5320 npx playw
 | `position-borrower-defaulted.png`                             | Borrower: an orphaned token after a default                                                    | UC7      |
 | `position-closed.png`                                         | Closed (cancelled offer)                                                                       | UC8      |
 | `position-not-found.png`                                      | Unknown position id                                                                            |          |
-| `position-form-pool.png`                                      | Lender: change payouts and change pool forms                                                   | UC3      |
-| `position-form-vote.png`                                      | Borrower: change vote                                                                          | UC2      |
+| `position-form-payouts.png`                                   | Lender: the change payouts form                                                                | UC3      |
 | `position-form-transfer.png` / `position-transfer-review.png` | Transfer (Sell): permanent warning, custom payouts, marketplace roadmap                        | UC9      |
 | `repay-review.png` / `repay-signing.png`                      | Repay: review, then the wallet step                                                            | UC4      |
 | `how-it-works.png`                                            | The "?" sheet                                                                                  |          |

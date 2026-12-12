@@ -114,7 +114,7 @@ test.describe("with the Mock wallet", () => {
     await shot(page, "borrow-filter-renewable");
   });
 
-  test("borrow, pre-sign summary and DRep picker", async ({ page }) => {
+  test("borrow, pre-sign summary", async ({ page }) => {
     await page.goto("/");
     await page
       .getByRole("region", { name: "Best for you" })
@@ -122,15 +122,9 @@ test.describe("with the Mock wallet", () => {
       .click();
     const sheet = page.getByRole("dialog");
     await expect(
-      sheet.getByText(
-        /no interest · no liquidation · your ADA keeps your vote/,
-      ),
+      sheet.getByText(/no interest · no liquidation · miss the date/),
     ).toBeVisible();
     await shot(page, "borrow-review", { fullPage: false });
-    await sheet.getByText("Your vote (optional)").click();
-    await sheet.getByLabel("A DRep").check();
-    await sheet.getByPlaceholder("drep1…").fill(`drep1${"y".repeat(53)}`);
-    await shot(page, "borrow-review-drep", { fullPage: false });
     await sheet.getByRole("button", { name: /^Borrow / }).click();
     await expect(sheet.getByText(/Loan open\./)).toBeVisible({
       timeout: 20_000,
@@ -146,7 +140,7 @@ test.describe("with the Mock wallet", () => {
 
   test("lend, keep lending and advanced", async ({ page }) => {
     await page.goto("/lend");
-    await page.getByLabel("Keep lending until…").check();
+    await page.getByRole("radio", { name: "Keep lending" }).click();
     await page
       .getByLabel("Keep lending until", { exact: true })
       .fill("2027-06-30");
@@ -159,7 +153,7 @@ test.describe("with the Mock wallet", () => {
     await page.goto("/lend");
     await page.getByRole("radio", { name: "180 days" }).click();
     await page.getByRole("radio", { name: "250%" }).click();
-    await page.getByLabel("Renew with the same borrower").check();
+    await page.getByRole("radio", { name: "Auto-renew" }).click();
     await page.getByRole("button", { name: /^Post offer/ }).click();
     await shot(page, "lend-review", { fullPage: false });
     await page
@@ -210,12 +204,11 @@ test.describe("with the Mock wallet", () => {
     });
   }
 
-  test("position forms: payouts, pool, vote, transfer", async ({ page }) => {
+  test("position forms: payouts, transfer", async ({ page }) => {
     await page.goto(`/positions/${fixtureId("lender-lent")}`);
     const panel = page.getByRole("region", { name: "Your lender side" });
     await panel.getByRole("button", { name: "Change payouts" }).click();
-    await panel.getByRole("button", { name: "Change pool" }).click();
-    await shot(page, "position-form-pool");
+    await shot(page, "position-form-payouts");
     await panel.getByRole("button", { name: "Transfer" }).click();
     await panel
       .getByPlaceholder("addr_test1…")
@@ -224,13 +217,6 @@ test.describe("with the Mock wallet", () => {
     await panel.getByRole("button", { name: "Review transfer" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await shot(page, "position-transfer-review", { fullPage: false });
-  });
-
-  test("position vote form", async ({ page }) => {
-    await page.goto(`/positions/${fixtureId("borrower-lent")}`);
-    const panel = page.getByRole("region", { name: "Your borrower side" });
-    await panel.getByRole("button", { name: "Change vote" }).click();
-    await shot(page, "position-form-vote");
   });
 
   test("repay flow", async ({ page }) => {
