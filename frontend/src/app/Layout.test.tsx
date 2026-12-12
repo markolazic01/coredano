@@ -43,10 +43,34 @@ const navIndex = () =>
 const page = () => document.querySelector<HTMLElement>(".page-enter");
 
 describe("the app shell", () => {
+  it.each([
+    ["/app/", "/?side=borrow"],
+    ["/app/lend", "/"],
+  ])(
+    "UC1/UC2: the hosted app at %s links home and keeps tabs under /app/",
+    async (path, home) => {
+      renderApp(path, { basename: "/app/" });
+      await screen.findByRole("heading", { level: 1 });
+      expect(
+        screen.getByRole("link", { name: "YieldLoan home" }),
+      ).toHaveAttribute("href", home);
+      const nav = within(screen.getByRole("navigation", { name: "Main" }));
+      expect(nav.getByRole("link", { name: "Borrow" })).toHaveAttribute(
+        "href",
+        "/app/",
+      );
+      expect(nav.getByRole("link", { name: "Lend" })).toHaveAttribute(
+        "href",
+        "/app/lend",
+      );
+    },
+  );
+
   it("the logo links home; the pill sits under Borrow; no slide on first paint", async () => {
     renderApp("/");
     await screen.findByRole("heading", { level: 1 });
     const home = screen.getByRole("link", { name: "YieldLoan home" });
+    expect(home).toHaveAttribute("href", "/");
     expect(home.querySelector(".yl-logo")).not.toBeNull();
     expect(pill()).toHaveAttribute("aria-hidden", "true");
     expect(navIndex()).toBe("0");

@@ -36,7 +36,11 @@ async function start(): Promise<void> {
       <DepsProvider deps={deps}>
         <RefreshProvider>
           <WalletProvider>
-            <RouterProvider router={createBrowserRouter(routes)} />
+            <RouterProvider
+              router={createBrowserRouter(routes, {
+                basename: import.meta.env.BASE_URL,
+              })}
+            />
           </WalletProvider>
         </RefreshProvider>
       </DepsProvider>

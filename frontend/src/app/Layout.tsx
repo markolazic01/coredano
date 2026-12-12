@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from "react";
-import { NavLink, Outlet, useLocation } from "react-router";
+import { NavLink, Outlet, useHref, useLocation } from "react-router";
 import { HowItWorks } from "../components/HowItWorks";
 import { FaucetChip } from "../components/Faucet";
 import { Logo, LogoMark } from "../components/Logo";
@@ -45,15 +45,31 @@ export function Layout() {
   const index = pageIndex(pathname);
   const tab = navTab(pathname);
   const enter = usePageEnter(index);
+  const hosted = useHref("/") === "/app/";
+  const logo = (
+    <>
+      <Logo />
+      <LogoMark />
+    </>
+  );
   // The transaction sheet lives inside the router, so its links navigate.
   return (
     <TxProvider>
       <div className="app">
         <header className="app-header">
-          <NavLink to="/" className="brand" aria-label="YieldLoan home">
-            <Logo />
-            <LogoMark />
-          </NavLink>
+          {hosted ? (
+            <a
+              href={index === 0 ? "/?side=borrow" : "/"}
+              className="brand"
+              aria-label="YieldLoan home"
+            >
+              {logo}
+            </a>
+          ) : (
+            <NavLink to="/" className="brand" aria-label="YieldLoan home">
+              {logo}
+            </NavLink>
+          )}
           <nav
             aria-label="Main"
             className="nav"

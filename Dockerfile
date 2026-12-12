@@ -32,7 +32,7 @@ RUN cd backend && npm run build
 # VITE_BACKEND_URL=/ makes the app call the API on its own address (same origin, no CORS).
 RUN cd frontend \
   && VITE_NETWORK=$NETWORK VITE_BACKEND_URL=/ VITE_API_MOCKS=false VITE_DEMO_WALLETS= \
-     npx vite build
+     npx vite build --base /app/
 RUN cd off-chain && npm prune --omit=dev && cd ../backend && npm prune --omit=dev
 
 
@@ -53,7 +53,8 @@ COPY --from=build /app/backend/dist backend/dist
 COPY --from=build /app/frontend/dist frontend/dist
 COPY deployments deployments
 COPY docs/v1/backtest/risk.json docs/v1/backtest/risk.json
-COPY hosting/server.mjs hosting/server.mjs
+COPY hosting/server.mjs hosting/static.mjs hosting/
+COPY landing/public landing/public
 
 USER node
 EXPOSE 10000

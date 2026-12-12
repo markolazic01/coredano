@@ -45,3 +45,21 @@ docker run --rm -p 10000:10000 --env-file hosting.env -e PUBLIC_URL=http://local
 
 `hosting.env` holds the keys of the table above plus `PRICE_UPDATER=on`; keep it out of git.
 `PUBLIC_URL` is the address visitors use (Render sets it by itself).
+
+## Landing page and app
+
+The public site at `/` comes from `landing/public`. The app at `/app/` uses the
+same Vite build as the standalone frontend, with `--base /app/`. Existing app
+links such as `/lend` and `/positions/…` redirect under `/app/`. API paths stay
+at `/api/`. The standalone frontend development commands still start at Borrow.
+
+To check the combined site locally with the mock API, run from the repository root:
+
+```sh
+just -f frontend/Justfile build
+(cd frontend && VITE_API_MOCKS=true VITE_NETWORK=preprod VITE_BACKEND_URL=https://yieldloan-demo.invalid npx vite build --base /app/ --outDir dist/preview)
+node hosting/preview.mjs frontend/dist/preview
+```
+
+Open <http://127.0.0.1:5327/>. This loopback preview does not start the backend.
+The Docker build disables mocks and builds the app from source.

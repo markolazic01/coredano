@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useDeps } from "../app/deps";
 import { useTx } from "../app/tx";
 import { useApi } from "../app/useApi";
@@ -150,12 +150,26 @@ function LendBody({ config }: { config: AppConfig }) {
   const pools = usePools();
   const { presets, dayMs, settings } = config;
   const { decimals, ticker } = config.principal;
-  const [amount, setAmount] = useState("500");
+  // The landing calculator can suggest editable terms only. Prices, payouts,
+  // wallet connection and transaction review all stay under the app's control.
+  const [params] = useSearchParams();
+  const [amount, setAmount] = useState(() => {
+    const value = params.get("amount") ?? "";
+    return /^(?:[1-9]\d{2,5}|1000000)$/.test(value) ? value : "500";
+  });
   const [days, setDays] = useState(
-    presets.termDays[1] ?? presets.termDays[0] ?? 30,
+    () =>
+      presets.termDays.find((d) => String(d) === params.get("days")) ??
+      presets.termDays[1] ??
+      presets.termDays[0] ??
+      30,
   );
   const [ratio, setRatio] = useState(
-    presets.ratioBps[1] ?? presets.ratioBps[0] ?? 30_000,
+    () =>
+      presets.ratioBps.find((r) => String(r / 100) === params.get("ratio")) ??
+      presets.ratioBps[1] ??
+      presets.ratioBps[0] ??
+      30_000,
   );
   const [end, setEnd] = useState<EndChoice>("payBack");
   const [until, setUntil] = useState<number | null>(null);

@@ -202,3 +202,16 @@ Imported the landing page, calculator, position cards, film and captions from
 `54fcd35`. The app bundle is built separately from frontend source. The root
 gate now includes the landing tests. `just -f landing/Justfile check` ended with
 `pass 14`, `fail 0`. No new interface requests.
+
+## 13 Dec · Hosted app handoff (UC1, UC2, UC3, UC9)
+
+Hosted builds serve the landing page at `/` and the current app at `/app/`.
+Old app links redirect with their query strings intact. Calculator terms can
+prefill an editable offer. The app still handles pricing, wallet connection,
+review and submission. Verified both directions of navigation and the two
+token cards in the combined local build. The Preview build resolves its
+assets with mocks disabled. No new interface requests.
+
+Root `just check` passed (784 frontend tests and 17 landing and hosting tests).
+The last checks reported `no leaks found`, `static analysis · semgrep` and
+`✓ check passed`.

@@ -55,6 +55,29 @@ async function ready() {
 }
 
 describe("Lend: the readout", () => {
+  it("UC1: calculator terms prefill an editable form without connecting or posting", async () => {
+    renderApp("/lend?amount=815&ratio=250&days=180");
+    await ready();
+    expect(amountField()).toHaveValue("815");
+    expect(screen.getByRole("radio", { name: "250%" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "180 days" })).toBeChecked();
+    expect(postButton()).toHaveTextContent(/^Connect wallet$/);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "90 days" }));
+    expect(readout()).toHaveTextContent("Term90 days");
+  });
+
+  it.each(["99", "1000001", "5e2", "100.25"])(
+    "UC1: rejects invalid amount %s and unsupported calculator presets",
+    async (amount) => {
+      renderApp(`/lend?amount=${amount}&ratio=101&days=1`);
+      await ready();
+      expect(amountField()).toHaveValue("500");
+      expect(screen.getByRole("radio", { name: "300%" })).toBeChecked();
+      expect(screen.getByRole("radio", { name: "90 days" })).toBeChecked();
+    },
+  );
+
   it("estimates the yield as staking rate × ratio, and quotes the lock at the published price", async () => {
     renderApp("/lend");
     await ready();

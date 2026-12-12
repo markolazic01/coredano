@@ -107,8 +107,14 @@ export function renderWithProviders(node: ReactNode, opts: Options = {}) {
   );
 }
 
-export function renderApp(path: string, opts: Options = {}) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
+export function renderApp(
+  path: string,
+  opts: Options & { basename?: string } = {},
+) {
+  const router = createMemoryRouter(routes, {
+    initialEntries: [path],
+    basename: opts.basename ?? "/",
+  });
   return renderWithProviders(<RouterProvider router={router} />, opts);
 }
 
