@@ -1,0 +1,311 @@
+/* Portfolio (frame Portfolio, docs/v1/design/README.md). The role token .yl-tok is used by
+   the Position page too; it lives here because Position imports RoleToken from this screen. */
+
+.pf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding-top: var(--sp-5);
+}
+.pf-h1 {
+  margin: 0;
+}
+.pf-h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.pf-count {
+  color: var(--muted);
+  font-weight: 500;
+}
+.pf-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-4);
+}
+.pf-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+.pf-row a {
+  text-decoration: none;
+}
+
+/* the totals line */
+.pf-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-5);
+  flex-wrap: wrap;
+}
+.pf-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 40px;
+  margin: 0;
+}
+.pf-totals dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.pf-totals dd {
+  margin: 0;
+  white-space: nowrap;
+}
+.pf-stat {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.pf-stat--date {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.pf-stat-unit {
+  color: var(--muted);
+  font-weight: 500;
+}
+.pf-sync {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* the role token: a small object for each side */
+.yl-tok {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 40px;
+  border-radius: 12px;
+}
+.yl-tok img {
+  width: 26px;
+  height: 26px;
+}
+.yl-tok::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--vermilion);
+}
+.yl-tok--lender {
+  background: linear-gradient(150deg, #3a5cff, #1d40ec);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 30%),
+    0 2px 0 #1531b8,
+    0 10px 18px -8px rgb(32 72 250 / 55%);
+}
+.yl-tok--borrower {
+  background: linear-gradient(150deg, var(--surface), var(--surface-2));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--surface) 80%, #fff),
+    0 2px 0 var(--line),
+    0 10px 18px -8px rgb(31 56 123 / 30%);
+}
+.yl-tok--big {
+  width: 72px;
+  height: 52px;
+  border-radius: 14px;
+}
+.yl-tok--big img {
+  width: 32px;
+  height: 32px;
+}
+
+/* Needs you */
+.pf-need {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.pf-need-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+  gap: var(--sp-4);
+}
+.pf-need-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: 16px 20px;
+}
+.pf-need-text {
+  min-width: 0;
+}
+.pf-need-head {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pf-need-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pf-need-row .yl-btn,
+.pf-pending {
+  margin-left: auto;
+  flex: none;
+  text-decoration: none;
+}
+.pf-pending {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* the list: side, status, sort */
+.pf-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.pf-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+.pf-side {
+  width: 300px;
+  max-width: 100%;
+}
+.pf-filters {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+.pf-sort {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.pf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: var(--sp-5);
+}
+.pf-cell {
+  display: flex;
+  min-width: 0;
+}
+.pf-none {
+  margin: 0;
+  padding: var(--sp-5) 0;
+  color: var(--muted);
+}
+
+/* one card */
+.pf-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+  overflow: hidden;
+}
+.pf-card-top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.pf-card-link {
+  color: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+}
+/* the whole card is the link's target */
+.pf-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+.pf-card-link:focus-visible {
+  outline: none;
+}
+.pf-card-link:focus-visible::after {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.pf-card-ref {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.pf-card-chip {
+  margin-left: auto;
+}
+.pf-card-fig {
+  margin: 0;
+}
+.pf-card .yl-fig {
+  font-size: 40px;
+  line-height: 44px;
+}
+.pf-card-rows {
+  margin: 0;
+}
+.pf-card-warn {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--warning);
+}
+.pf-card-ribbon {
+  height: 44px;
+  margin: auto calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad));
+}
+.pf-card-ribbon svg {
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .pf-sort {
+    margin-left: 0;
+  }
+  .pf-totals {
+    gap: var(--sp-5);
+  }
+}

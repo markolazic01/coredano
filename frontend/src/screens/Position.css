@@ -1,0 +1,539 @@
+/* Position (frames Position lender, Position borrower, Transfer; docs/v1/design/README.md). */
+
+.ps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding-top: var(--sp-4);
+}
+.ps-muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.ps-mono {
+  font-family: ui-monospace, Menlo, monospace;
+}
+.ps-crumbs {
+  font-size: 14px;
+  color: var(--muted);
+}
+.ps-crumbs a {
+  color: var(--muted);
+}
+.ps-crumbs a:hover {
+  color: var(--ink);
+}
+.ps-crumbs span:last-child {
+  color: var(--ink);
+}
+.ps-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+.ps-missing h1 {
+  margin: 0;
+}
+.ps-missing a {
+  text-decoration: none;
+}
+
+/* the head: token, side + chip, the title, the next date on the right */
+.ps-head {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.ps-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ps-head h1 {
+  margin: 0;
+}
+.ps-role {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.ps-headline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+.ps-notices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ps-notices li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ps-next {
+  margin-left: auto;
+  text-align: right;
+}
+.ps-next h2 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ps-next-date {
+  margin: 0;
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.ps-next-rel {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* two columns: the main column and the aside (details, actions) */
+.ps-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-5);
+}
+.ps-main {
+  flex: 999 1 620px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+.ps-aside {
+  flex: 1 1 340px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+.ps-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ps-h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.ps-fig {
+  margin: 6px 0 0;
+}
+.ps-fig-md {
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* the lender's rewards card */
+.ps-rewards {
+  overflow: hidden;
+}
+.ps-rewards-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--sp-5);
+  flex-wrap: wrap;
+  padding: var(--card-pad) var(--card-pad) 0;
+}
+.ps-rewards-ribbon {
+  height: 120px;
+  margin-top: var(--sp-2);
+  background: linear-gradient(180deg, transparent, var(--accent-soft));
+}
+.ps-rewards-ribbon svg {
+  display: block;
+}
+
+/* the borrower's repay card */
+.ps-repay {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.ps-repay-figs {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--sp-5);
+  flex-wrap: wrap;
+}
+.ps-repay-back {
+  text-align: right;
+}
+.ps-repay-back .ps-label {
+  justify-content: flex-end;
+}
+.ps-repay-back p {
+  margin: 0;
+}
+.ps-warn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ps-warn svg {
+  flex: none;
+}
+.ps-warn--line {
+  padding: 0;
+  background: none;
+}
+
+/* the timeline */
+.ps-clock,
+.ps-gauge,
+.ps-renew {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.ps-clock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+.ps-tl {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding-top: 28px;
+}
+.ps-tl::before {
+  content: "";
+  position: absolute;
+  top: 35px;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  background: var(--line);
+}
+.ps-tl-fill {
+  position: absolute;
+  top: 35px;
+  left: 8px;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: ps-grow 900ms var(--ease) both;
+}
+@keyframes ps-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.ps-tl-now {
+  position: absolute;
+  top: 31px;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--vermilion);
+  box-shadow: 0 0 0 3px var(--surface);
+}
+.ps-tl-today {
+  position: absolute;
+  top: 0;
+  transform: translateX(-30%);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ps-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-right: 8px;
+  font-size: 14px;
+}
+.ps-step i {
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+.ps-step--done i {
+  background: var(--accent);
+  box-shadow:
+    inset 0 0 0 4px var(--surface),
+    0 0 0 2px var(--accent);
+}
+.ps-step b {
+  font-weight: 600;
+}
+.ps-step span {
+  color: var(--muted);
+}
+
+/* the collateral gauge */
+.ps-gauge-word {
+  font-size: 14px;
+  font-weight: 600;
+}
+.ps-gauge-word--comfortable {
+  color: var(--success);
+}
+.ps-gauge-word--tight {
+  color: var(--warning);
+}
+.ps-gauge-word--under-water {
+  color: var(--danger);
+}
+.ps-meter {
+  position: relative;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+.ps-meter-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.ps-meter-fill--tight {
+  background: var(--warning);
+}
+.ps-meter-fill--under-water {
+  background: var(--danger);
+}
+.ps-meter-mark {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--ink);
+}
+
+/* details, the risk */
+.ps-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.ps-risk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 600;
+}
+
+/* actions */
+.ps-act-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.ps-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.ps-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.ps-action--wide {
+  align-items: stretch;
+}
+.ps-actions .yl-btn--quiet {
+  justify-content: space-between;
+}
+.ps-action {
+  position: relative;
+}
+.ps-note {
+  position: absolute;
+  top: 0;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  height: 52px;
+  pointer-events: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.ps-reason {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.ps-busy {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ps-old p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+/* terms and history */
+.ps-history summary {
+  cursor: pointer;
+  font-weight: 600;
+  border-radius: 8px;
+}
+.ps-history summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+.ps-history[open] summary {
+  margin-bottom: var(--sp-3);
+}
+.ps-events-h {
+  margin-top: var(--sp-5);
+}
+.ps-events {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.ps-events li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+/* the transfer and payouts sheets */
+.ps-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  flex: 1;
+}
+.ps-form > .yl-btn:last-child {
+  margin-top: auto;
+}
+.ps-tokenwell {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: var(--sp-4);
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+.ps-tokenwell p {
+  margin: 0;
+}
+.ps-form > .ps-muted {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ps-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.ps-input {
+  height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--control-line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    15px ui-monospace,
+    Menlo,
+    monospace;
+  transition: box-shadow var(--dur-2) var(--ease);
+}
+.ps-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.ps-input--err {
+  border-color: var(--err);
+}
+
+@media (max-width: 640px) {
+  .ps-next {
+    margin-left: 0;
+    text-align: left;
+  }
+  .ps-tl {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: var(--sp-4);
+  }
+  .ps-tl::before,
+  .ps-tl-fill,
+  .ps-tl-now,
+  .ps-tl-today {
+    display: none;
+  }
+}
+.ps-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
