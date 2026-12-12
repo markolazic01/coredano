@@ -1,7 +1,7 @@
 // Accessibility: axe-core on every screen and state, in jsdom (spec 7; QUALITY.md).
 // jsdom cannot compute colours, so colour contrast is checked in a real browser
 // by the screenshot run (e2e/screens.spec.ts); everything else is checked here.
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it } from "vitest";
@@ -50,20 +50,29 @@ describe("axe: no violations", () => {
 
   it("Borrow, with a wallet", async () => {
     renderApp("/", { wallet: richWallet(4120) });
-    await screen.findByRole("region", { name: "Best for you" });
+    await screen.findByTestId("max-borrow");
+    expect(await violations()).toEqual([]);
+  });
+
+  it("Borrow, the ADA price sheet", async () => {
+    renderApp("/");
+    await screen.findByRole("table");
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: /^ADA price .*Open price history$/,
+      }),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "ADA price" });
+    await within(sheet).findByRole("radiogroup", { name: "Range" });
     expect(await violations()).toEqual([]);
   });
 
   it("Borrow, the review sheet", async () => {
     renderApp("/", { wallet: richWallet(4120) });
-    const best = await screen.findByRole("region", { name: "Best for you" });
-    await waitFor(() => {
-      expect(
-        within(best).getByRole("button", { name: /^Borrow/ }),
-      ).toHaveTextContent(/^Borrow/);
-    });
     await userEvent.click(
-      within(best).getByRole("button", { name: /^Borrow/ }),
+      await screen.findByRole("button", {
+        name: "Review: borrow 500 tUSDC for 90 days",
+      }),
     );
     const sheet = await screen.findByRole("dialog");
     expect(

@@ -1,10 +1,14 @@
 // The offer book (spec/v1.md 7, Borrow): who can fill which offer and why not,
 // "Best for you", filters and sorting. Pure, so the rules carry properties.
 import type { OfferRow, RiskLabel } from "./api/schemas";
+import { collateralFor, type PriceFraction } from "./loan";
 import { SUBMIT_MARGIN_MS } from "./position";
 
 /** Fee (~0.5) + min-UTxO for the received tUSDC and the borrower token (~1.5). */
 export const NETWORK_COSTS_LOVELACE = 2_000_000n;
+
+/** The collateral floor the app's Lend form sets on new offers (Lend.tsx MIN_COLLATERAL_LOVELACE). */
+export const APP_MIN_COLLATERAL_LOVELACE = 5_000_000n;
 
 /** What the borrower's wallet can spend, read from its UTxOs (never the stake balance). */
 export interface WalletFunds {
@@ -201,3 +205,26 @@ export function buildBook(
 /** Whole ADA, rounded up, so "Need 1 more ADA" never understates. */
 export const adaCeil = (lovelace: bigint): bigint =>
   (lovelace + 999_999n) / 1_000_000n;
+
+/**
+ * The wallet card's "Max borrow": the most principal whose collateral at `ratioBps` and the
+ * protocol price fits the spendable ADA after the network costs (the same bar as
+ * `fillability`'s "need-ada"). The collateral floor applies: below it, nothing.
+ */
+export function maxBorrow(
+  spendableLovelace: bigint,
+  ratioBps: number,
+  minCollateralLovelace: bigint,
+  price: PriceFraction,
+): bigint {
+  const usable = spendableLovelace - NETWORK_COSTS_LOVELACE;
+  if (usable < minCollateralLovelace || ratioBps <= 0) return 0n;
+  if (price.num <= 0n || price.den <= 0n) return 0n;
+  // collateralFor is a ceil, so p fits exactly when p × r × 1e6 × den <= usable × 1e4 × num.
+  const p =
+    (usable * 10_000n * price.num) /
+    (BigInt(ratioBps) * 1_000_000n * price.den);
+  return collateralFor(p, ratioBps, minCollateralLovelace, price) <= usable
+    ? p
+    : 0n;
+}

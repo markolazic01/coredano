@@ -1,0 +1,370 @@
+/* Borrow (design frame "Borrow"): the offers card, the wallet card filling the column's
+   height, the ADA price row. Ported from the design's yl.css (table.offers, .pricebtn);
+   tokens only. The shared components carry their own CSS (design.css). */
+.borrow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding-top: var(--sp-5);
+}
+.borrow-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-5);
+  flex-wrap: wrap;
+}
+.borrow-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.borrow-intro p {
+  margin: 0;
+}
+.borrow-title {
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.borrow-terms {
+  width: 360px;
+  max-width: 100%;
+}
+.borrow-devnet {
+  margin: calc(var(--sp-5) * -1) 0 0;
+}
+.borrow-grid {
+  display: flex;
+  gap: var(--sp-5);
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+/* ---------- Offers ---------- */
+.borrow-offers.yl-card {
+  flex: 999 1 640px;
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-3) var(--sp-2);
+}
+.borrow-scroll {
+  overflow-x: auto;
+}
+.borrow-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.borrow-table th {
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  color: var(--muted);
+  text-align: right;
+  padding: var(--sp-4) var(--sp-3) var(--sp-3);
+  white-space: nowrap;
+}
+.borrow-table td {
+  padding: 0 var(--sp-3);
+  height: 68px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+  font-variant-numeric: var(--num);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.borrow-table :is(th, td):first-child {
+  text-align: left;
+}
+.borrow-table .borrow-th-risk,
+.borrow-table .borrow-risk {
+  text-align: left;
+}
+.borrow-table .muted {
+  font-weight: 500;
+}
+.borrow-big {
+  font-size: 18px;
+}
+.borrow-cell-label {
+  display: none;
+}
+.borrow-row {
+  transition: background var(--dur-2) var(--ease);
+}
+.borrow-row:hover {
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+.borrow-row.is-sel {
+  background: var(--accent-soft);
+}
+/* Not takeable now: muted ink, not opacity, so every word keeps AA contrast. */
+.borrow-row.is-muted td:not(.borrow-act),
+.borrow-row.is-muted .yl-risk {
+  color: var(--muted);
+}
+/* Under the term, so the column stays narrow. */
+.borrow-badge {
+  display: flex;
+  width: fit-content;
+  margin-left: auto;
+  align-items: center;
+  height: 20px;
+  margin-top: 2px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.borrow-why {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  font-size: var(--fs-caption);
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--muted);
+}
+/* A reason is a few words: two short lines at most, so the table never scrolls. */
+.borrow-why-text {
+  max-width: 11.5em;
+  white-space: normal;
+  text-align: right;
+}
+.borrow-why .yl-btn {
+  text-decoration: none;
+}
+.borrow-notice {
+  margin: var(--sp-2) var(--sp-2) var(--sp-3);
+}
+.borrow-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-6) var(--sp-5);
+}
+.borrow-empty p {
+  margin: 0;
+}
+.borrow-foot {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- Wallet card ---------- */
+.borrow-wallet.yl-card {
+  flex: 1 1 300px;
+  display: flex;
+  flex-direction: column;
+}
+.borrow-label {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+.borrow-ada {
+  margin: 6px 0 0;
+}
+.borrow-worth {
+  margin: 0;
+  font-size: var(--fs-label);
+}
+.borrow-kvs {
+  margin-top: var(--sp-5);
+}
+.borrow-connect {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin-top: var(--sp-3);
+}
+.borrow-connect p,
+.borrow-fund p {
+  margin: 0;
+}
+.borrow-fund {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
+  font-size: var(--fs-label);
+}
+
+/* The price row: a button with a 30-day sparkline, at the card's foot. */
+.borrow-price {
+  margin-top: auto;
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--line);
+}
+/* at least a gap above the hairline when the card is short */
+.borrow-wallet > :nth-last-child(2) {
+  margin-bottom: var(--sp-5);
+}
+.borrow-pricebtn {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: calc(100% + 20px);
+  min-height: 52px;
+  padding: 0 10px;
+  margin: 0 -10px;
+  border-radius: var(--r-control);
+  text-align: left;
+  transition:
+    background var(--dur-2) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.borrow-pricebtn:hover {
+  background: var(--surface-2);
+}
+.borrow-pricebtn:active {
+  transform: scale(0.99);
+}
+.borrow-price-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.borrow-price-label {
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.borrow-price-value {
+  font-weight: 600;
+}
+.borrow-price-value .muted {
+  font-weight: 500;
+}
+.borrow-pricebtn .yl-spark {
+  margin-left: auto;
+  flex: none;
+}
+.borrow-chevron {
+  flex: none;
+  color: var(--muted);
+}
+.borrow-pricebtn > .borrow-price-text + .borrow-chevron {
+  margin-left: auto;
+}
+
+/* ---------- Phone: each offer is a card (design frame "Mobile") ---------- */
+@media (max-width: 640px) {
+  .borrow {
+    gap: var(--sp-4);
+    padding-top: var(--sp-1);
+  }
+  .borrow-title {
+    font-size: 28px;
+    line-height: 34px;
+  }
+  .borrow-intro p {
+    display: none;
+  }
+  .borrow-terms {
+    width: 100%;
+  }
+  .borrow-devnet {
+    margin-top: calc(var(--sp-4) * -1);
+  }
+  .borrow-offers.yl-card {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .borrow-table,
+  .borrow-table tbody {
+    display: block;
+  }
+  .borrow-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* A wrapping flex row: amount and risk, a break, the facts on one line, a break, the action. */
+  .borrow-table tr.borrow-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3) 6px;
+    margin-bottom: var(--sp-4);
+    padding: var(--sp-5);
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow: var(--sh-1);
+  }
+  .borrow-table tr.borrow-row::before,
+  .borrow-table tr.borrow-row::after {
+    content: "";
+    flex-basis: 100%;
+    height: 0;
+    order: 1;
+  }
+  .borrow-table tr.borrow-row::after {
+    order: 3;
+  }
+  .borrow-table td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .borrow-table .borrow-amount {
+    flex: 1 1 auto;
+  }
+  .borrow-table :is(.borrow-term, .borrow-ratio, .borrow-lock) {
+    order: 2;
+  }
+  .borrow-table .borrow-act {
+    order: 4;
+    flex: 1 1 100%;
+  }
+  .borrow-big {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+  .borrow-table :is(.borrow-term, .borrow-ratio, .borrow-lock) {
+    font-size: var(--fs-label);
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .borrow-table :is(.borrow-ratio, .borrow-lock)::before {
+    content: "· ";
+  }
+  .borrow-cell-label {
+    display: inline;
+  }
+  .borrow-badge {
+    display: inline-flex;
+    margin: 0 0 0 var(--sp-1);
+    vertical-align: 1px;
+  }
+  .borrow-table .borrow-ratio .borrow-cell-label {
+    display: none;
+  }
+  .borrow-act .yl-btn {
+    width: 100%;
+  }
+}
