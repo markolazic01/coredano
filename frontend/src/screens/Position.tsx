@@ -329,7 +329,7 @@ const HERO: ReadonlySet<ActionId> = new Set<ActionId>(["withdraw", "repay"]);
 
 /** A notice the chip already says in its own word. */
 const CHIP_SAYS: Partial<Record<Notice["kind"], string>> = {
-  reposted: "Reposted",
+  reposted: "Repaid and reposted",
   "still-waiting": "Still waiting",
   "due-soon": "Due soon",
   "notice-given": "Notice given",
@@ -1299,8 +1299,8 @@ function TransferForm({
           <WarnIcon />
           Custom payouts keep paying the old address.
           <InfoTooltip label="custom payouts" align="end">
-            This position has a custom payout address: it keeps paying the old
-            address until the new holder changes it.
+            This position has a custom payout address. The new holder gets
+            nothing from it until they change it.
           </InfoTooltip>
         </p>
       )}

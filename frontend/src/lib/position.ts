@@ -740,8 +740,10 @@ export interface ChipView {
 }
 
 /**
- * The status chip of a token: one or two words ("Repay open", "Claimable", "Offer"). The
- * tone is "repay" only when this holder must act; a lender's collect or claim is "claim".
+ * The status chip of a token: a few words ("Repay open", "Claimable", "Waiting for a borrower").
+ * An offer's words are the pill's (Lend, Your offers), so every screen says one status one way
+ * (UC1, UC5). The tone is "repay" only when this holder must act; a lender's collect or claim
+ * is "claim".
  */
 export function chipOf(
   v: PositionView,
@@ -761,10 +763,10 @@ export function chipOf(
     case "waiting":
       return {
         word: kinds.has("reposted")
-          ? "Reposted"
+          ? "Repaid and reposted"
           : kinds.has("still-waiting")
             ? "Still waiting"
-            : "Offer",
+            : "Waiting for a borrower",
         tone: "offer",
       };
     case "expired":

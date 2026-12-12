@@ -751,7 +751,13 @@ describe("redesign: the status chip (frame Portfolio)", () => {
       word: "Renewing",
       tone: "active",
     });
-    expect(chip("lender-reposted", "lender").word).toBe("Reposted");
+    expect(chip("lender-reposted", "lender").word).toBe("Repaid and reposted");
+    // UC1: a fresh offer (under a day old) says what the Lend page's pill says
+    const fresh = view("lender-waiting").updatedAt + DAY / 2;
+    expect(chip("lender-waiting", "lender", fresh)).toEqual({
+      word: "Waiting for a borrower",
+      tone: "offer",
+    });
     expect(chip("lender-expired", "lender")).toEqual({
       word: "Expired",
       tone: "repay",

@@ -134,16 +134,17 @@ export async function pageFor(browser: Browser, baseURL: string, label: string):
   return page;
 }
 
+/** The wallet chip's accessible name for one label, and for no longer label (QA-6). */
+export const walletChipName = (label: string): RegExp =>
+  new RegExp(`^Wallet ${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:[:,]|$)`);
+
 /** Connects a demo wallet by its label, disconnecting any other first (stage 1 contract). */
 export async function connect(page: Page, label: string): Promise<void> {
   const header = page.getByRole("banner");
   const chip = header.getByRole("button", { name: /^Wallet / });
-  // QA-6: the whole label, so "Lender A" never matches "Lender A2" or a longer label. The
-  // chip's name is "Wallet <label>[, needs attention: ...]: <balances>" (WalletButton).
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const mine = header.getByRole("button", {
-    name: new RegExp(`^Wallet ${escaped}(, needs attention: [^:]*)?:`),
-  });
+  // QA-6: the exact label, so "Lender A" never matches "Lender A2" or a longer label. The chip's
+  // name goes on with ":" and the balances, or ", needs attention: ..." (WalletButton).
+  const mine = header.getByRole("button", { name: walletChipName(label) });
   const connectButton = header.getByRole("button", { name: "Connect wallet" });
   await page.waitForLoadState("networkidle");
   await expect(chip.or(connectButton)).toBeVisible();

@@ -231,7 +231,7 @@ function NeedsYou({ cards, ctx }: { cards: Card[]; ctx: PortfolioCtx }) {
               key={c.item.unit}
               className="pf-need-row"
               aria-label={`${c.item.side} token, ${c.status.headline}`}
-              data-position-id={v.id}
+              data-needs-id={v.id}
             >
               <RoleToken side={c.item.side} />
               <div className="pf-need-text">

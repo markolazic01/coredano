@@ -367,4 +367,18 @@
   .borrow-act .yl-btn {
     width: 100%;
   }
+  /* A row you can't take: the reason on one line on the left, Open fills the rest. */
+  .borrow-why {
+    display: flex;
+    width: 100%;
+  }
+  .borrow-why-text {
+    max-width: none;
+    white-space: nowrap;
+    text-align: left;
+  }
+  .borrow-why .yl-btn {
+    flex: 1 1 auto;
+    width: auto;
+  }
 }

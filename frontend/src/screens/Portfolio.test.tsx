@@ -165,6 +165,19 @@ describe("Portfolio", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("IR-2: a Needs you row does not repeat data-position-id, so one id finds one card", async () => {
+    const { container } = renderApp("/portfolio", { wallet: fakeWallet() });
+    const needs = await section("Needs you 6");
+    for (const row of within(needs).getAllByRole("article")) {
+      expect(row).not.toHaveAttribute("data-position-id");
+      expect(row.getAttribute("data-needs-id")).toMatch(/\S/);
+    }
+    const id = fixtureId("lender-claimable");
+    expect(
+      container.querySelectorAll(`[data-position-id="${id}"]`),
+    ).toHaveLength(1);
+  });
+
   it("a lender card: rewards so far, the ribbon while rewards accrue, the custom payout warning", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
     const list = await screen.findByRole("list", { name: "Lending" });
@@ -191,7 +204,9 @@ describe("Portfolio", () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
     const lending = await screen.findByRole("list", { name: "Lending" });
     expect(
-      within(lending).getByRole("article", { name: "lender token, Reposted" }),
+      within(lending).getByRole("article", {
+        name: "lender token, Repaid and reposted",
+      }),
     ).toBeInTheDocument();
     expect(
       within(lending).getByRole("article", {
