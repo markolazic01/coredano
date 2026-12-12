@@ -60,6 +60,13 @@ describe("collateral and balance helpers", () => {
     ).toBe(good);
   });
 
+  it("picks the smallest such UTxO, never the wallet's main ADA (EC-03 regression)", () => {
+    const main = utxo(397_340_000_000n);
+    const small = utxo(20_000_000n);
+    expect(pickCollateral([main, utxo(9_000_000n, true), small])).toBe(small);
+    expect(pickCollateral([small, main])).toBe(small);
+  });
+
   it("finds no collateral when every UTxO carries tokens or is too small", () => {
     expect(
       pickCollateral([utxo(9_000_000n, true), utxo(4_999_999n)]),

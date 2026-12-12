@@ -65,14 +65,23 @@ export class WalletError extends Error {
 
 const MIN_COLLATERAL = 5_000_000n;
 
-/** The first ADA-only UTxO big enough to be collateral, if the wallet set none. */
+/**
+ * The smallest ADA-only UTxO big enough to be collateral, if the wallet set none. The SDK
+ * never spends the collateral UTxO, so picking the wallet's main ADA UTxO would leave it
+ * "not enough" ADA to lock (the SDK's own rule, `pickCollateral`, is the same).
+ */
 export function pickCollateral(utxos: UTxO[]): UTxO | undefined {
-  return utxos.find((u) => {
+  let best: UTxO | undefined;
+  let bestAda = 0n;
+  for (const u of utxos) {
     const [only, ...rest] = u.output.amount;
-    return (
-      rest.length === 0 &&
-      only?.unit === "lovelace" &&
-      BigInt(only.quantity) >= MIN_COLLATERAL
-    );
-  });
+    if (rest.length > 0 || only?.unit !== "lovelace") continue;
+    const ada = BigInt(only.quantity);
+    if (ada < MIN_COLLATERAL) continue;
+    if (best === undefined || ada < bestAda) {
+      best = u;
+      bestAda = ada;
+    }
+  }
+  return best;
 }

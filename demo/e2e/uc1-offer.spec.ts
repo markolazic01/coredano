@@ -11,6 +11,7 @@ import {
   ERRORS,
   fillLend,
   nav,
+  offerPanel,
   ACTIONS,
 } from "./ui.js";
 
@@ -41,12 +42,20 @@ test("UC1 SM-C01 SM-C02 SM-S01: Pay me back offer goes live, in the book, with i
 }) => {
   const chain = await chainFor("uc1");
   const amount = uniqueAmount(100);
-  const form = await fillLend(lender, { amount, termDays: 30, ratioPct: 300, end: "Pay me back" });
+  await fillLend(lender, { amount, termDays: 30, ratioPct: 300, end: "Pay me back" });
   // Risk line from docs/v1/backtest/risk.json: 300% for 30 days is safe, covers a 66.7% fall.
-  await expect(form.getByText(/Safe/)).toBeVisible();
-  await expect(form.getByText(/covered unless ADA falls more than 66\.7%/)).toBeVisible();
-  await expect(form.getByText(/about [\d.]+% a year in ADA while lent/)).toBeVisible();
-  await form.getByRole("button", { name: ACTIONS.post }).click();
+  await expect(offerPanel(lender).getByText(/Safe/)).toBeVisible();
+  await expect(
+    lender
+      .getByRole("region", { name: "Your offer" })
+      .getByText(/covered unless ADA falls more than 66\.7%/),
+  ).toBeVisible();
+  await expect(
+    lender
+      .getByRole("region", { name: "Your offer" })
+      .getByText(/about [\d.]+% a year in ADA while lent/),
+  ).toBeVisible();
+  await offerPanel(lender).getByRole("button", { name: ACTIONS.post }).click();
   expect(await confirmSheet(lender, ACTIONS.post, DONE.post)).toMatch(DONE.post);
 
   const v = await posted(chain.address("lender"), amount);
@@ -63,7 +72,7 @@ test("UC1 SM-C01 SM-C02 SM-S01: Pay me back offer goes live, in the book, with i
 
   await nav(borrower, "Borrow");
   const row = card(borrower, v.id);
-  await expect(row).toContainText("30 days");
+  await expect(row).toContainText(/30 d(ays)?\b/);
   await expect(row).toContainText("300%");
   await expect(row).toContainText("Safe");
 
@@ -74,28 +83,28 @@ test("UC1 SM-C01 SM-C02 SM-S01: Pay me back offer goes live, in the book, with i
 test("UC1 Keep lending and Renewable offers carry their badges", async ({ lender, borrower }) => {
   const chain = await chainFor("uc1");
   const keepAmount = uniqueAmount(200);
-  let form = await fillLend(lender, {
+  await fillLend(lender, {
     amount: keepAmount,
     termDays: 90,
     ratioPct: 250,
     end: "Keep lending until",
     untilDays: 120,
   });
-  await expect(form.getByText(/Balanced/)).toBeVisible();
-  await form.getByRole("button", { name: ACTIONS.post }).click();
+  await expect(offerPanel(lender).getByText(/Balanced/)).toBeVisible();
+  await offerPanel(lender).getByRole("button", { name: ACTIONS.post }).click();
   await confirmSheet(lender, ACTIONS.post, DONE.post);
   const keep = await posted(chain.address("lender"), keepAmount);
   expect(keep.terms.end.kind).toBe("keepLending");
 
   const renewAmount = uniqueAmount(300);
-  form = await fillLend(lender, {
+  await fillLend(lender, {
     amount: renewAmount,
     termDays: 180,
     ratioPct: 250,
     end: "Renew with the same borrower",
   });
-  await expect(form.getByText(/Aggressive/)).toBeVisible();
-  await form.getByRole("button", { name: ACTIONS.post }).click();
+  await expect(offerPanel(lender).getByText(/Aggressive/)).toBeVisible();
+  await offerPanel(lender).getByRole("button", { name: ACTIONS.post }).click();
   await confirmSheet(lender, ACTIONS.post, DONE.post);
   const renew = await posted(chain.address("lender"), renewAmount);
   expect(renew.terms.end.kind).toBe("renewable");
@@ -108,7 +117,7 @@ test("UC1 Keep lending and Renewable offers carry their badges", async ({ lender
 test("UC1 custom payouts are shown on the offer (rewards_to, proceeds_to)", async ({ lender }) => {
   const chain = await chainFor("uc1");
   const amount = uniqueAmount(400);
-  const form = await fillLend(lender, {
+  await fillLend(lender, {
     amount,
     termDays: 30,
     ratioPct: 400,
@@ -116,7 +125,7 @@ test("UC1 custom payouts are shown on the offer (rewards_to, proceeds_to)", asyn
     rewardsTo: chain.address("buyer"),
     proceedsTo: chain.address("buyer"),
   });
-  await form.getByRole("button", { name: ACTIONS.post }).click();
+  await offerPanel(lender).getByRole("button", { name: ACTIONS.post }).click();
   await confirmSheet(lender, ACTIONS.post, DONE.post);
   const v = await posted(chain.address("lender"), amount);
   expect(v.terms.rewardsTo).toBe(chain.address("buyer"));
@@ -126,14 +135,15 @@ test("UC1 custom payouts are shown on the offer (rewards_to, proceeds_to)", asyn
 test("UC1 fails: more tUSDC than the wallet holds is refused before signing", async ({
   lender,
 }) => {
-  const form = await fillLend(lender, {
+  await fillLend(lender, {
     amount: 10_000_000,
     termDays: 30,
     ratioPct: 300,
     end: "Pay me back",
   });
-  await form.getByRole("button", { name: ACTIONS.post }).click();
-  await confirmSheetFails(lender, ACTIONS.post, ERRORS.notEnough);
+  // Refused before signing: Post stays disabled and the panel says why.
+  await expect(offerPanel(lender).getByRole("button", { name: ACTIONS.post })).toBeDisabled();
+  await expect(offerPanel(lender).getByText(ERRORS.notEnough)).toBeVisible();
 });
 
 test("@full UC1 SM-C03 fails: an amount under the minimum principal is outside the allowed range", async ({
@@ -146,7 +156,7 @@ test("@full UC1 SM-C03 fails: an amount under the minimum principal is outside t
     end: "Pay me back",
   });
   // Either the form refuses it, or the SDK does at signing: never a transaction.
-  const post = form.getByRole("button", { name: ACTIONS.post });
+  const post = offerPanel(lender).getByRole("button", { name: ACTIONS.post });
   if (await post.isEnabled()) {
     await post.click();
     await confirmSheetFails(lender, ACTIONS.post, ERRORS.badTerms);

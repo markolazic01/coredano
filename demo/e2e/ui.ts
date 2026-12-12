@@ -103,7 +103,7 @@ export const ERRORS = {
   tooEarly: /Repayment opens on /,
   tooLate: /Repayment closed; the lender may claim\./,
   claimFrom: /You can claim on /,
-  notEnough: /Not enough tUSDC/,
+  notEnough: /You have [\d,.]+ tUSDC\. Lower the amount/,
   badTerms: /outside the allowed range/,
 } as const;
 
@@ -207,8 +207,12 @@ export async function confirmSheet(
     .getByRole("alert")
     .or(sheet.getByRole("button", { name: /^(Try again|Back to offers)$/ }));
   await expect(ok.or(failed).first()).toBeVisible({ timeout: 180_000 });
-  if (!(await ok.isVisible()))
+  if (!(await ok.isVisible())) {
+    // Open the raw error behind "Details" so the failure says what the chain or SDK said.
+    const details = sheet.getByText("Details", { exact: true });
+    if ((await details.count()) > 0) await details.last().click();
     throw new Error(`the transaction failed: ${await sheet.innerText()}`);
+  }
   const text = await ok.innerText();
   await sheet
     .getByRole("button", { name: /^Close/ })
@@ -272,6 +276,9 @@ export interface LendForm {
   proceedsTo?: string;
 }
 
+/** The Lend screen's summary next to the form: the risk line, the refusals and "Post offer". */
+export const offerPanel = (page: Page): Locator => page.getByRole("region", { name: "Your offer" });
+
 /** Fills the Lend form (spec section 7, Lend) without posting; returns the form. */
 export async function fillLend(page: Page, f: LendForm): Promise<Locator> {
   await nav(page, "Lend");
@@ -301,7 +308,8 @@ export async function fillLend(page: Page, f: LendForm): Promise<Locator> {
         .fill(new Date(Date.now() + f.untilDays * 86_400_000).toISOString().slice(0, 10));
   }
   if (f.rewardsTo !== undefined || f.proceedsTo !== undefined) {
-    await form.getByRole("button", { name: "Advanced" }).click();
+    // "Advanced" is a disclosure (<details>), not a button.
+    await form.getByText("Advanced", { exact: true }).click();
     if (f.rewardsTo !== undefined)
       await form.getByRole("textbox", { name: "Send rewards to" }).fill(f.rewardsTo);
     if (f.proceedsTo !== undefined)
