@@ -929,6 +929,9 @@ body {
   place-items: center;
   width: 100%;
   height: 150px;
+  /* The ribbon's lines stay in this band: they ran under a longer title ("Offer live…"). */
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 65%, transparent);
 }
 .yl-confirm-ribbon {
   position: absolute;

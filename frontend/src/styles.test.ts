@@ -121,3 +121,11 @@ describe("the page background reaches the bottom of the window (owner, 13 Dec)",
     expect(rule(design, "body")).toMatch(/min-height:\s*100vh/);
   });
 });
+
+describe("the success moment (owner QA, 13 Dec)", () => {
+  it("keeps the ribbon in its band, fading out, so it never runs under the title", () => {
+    const mark = rule(design, ".yl-confirm-mark");
+    expect(mark).toMatch(/overflow:\s*hidden/);
+    expect(mark).toMatch(/mask-image:\s*linear-gradient/);
+  });
+});
