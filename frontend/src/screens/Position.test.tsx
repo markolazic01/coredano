@@ -403,6 +403,14 @@ describe("a passer-by", () => {
 });
 
 describe("not found and errors", () => {
+  it("a malformed link says no such position, not the API's validation error (owner QA, 13 Dec)", async () => {
+    renderApp("/positions/deadbeef");
+    expect(
+      await screen.findByRole("heading", { name: "No such position." }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/expected a 28-byte hex id/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
   it("an unknown id says so plainly, with a way back", async () => {
     renderApp(`/positions/${"ab".repeat(28)}`);
     expect(

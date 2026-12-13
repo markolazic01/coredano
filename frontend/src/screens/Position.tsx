@@ -72,6 +72,20 @@ export default function Position() {
   const pos = useApi((a) => a.position(name), `position:${name}`, {
     pollMs: 10_000,
   });
+  // A link that can't be a position id (28 bytes, hex): not found, never a raw API error.
+  if (!/^[0-9a-f]{56}$/i.test(name)) {
+    return (
+      <Card className="ps-missing">
+        <h1>No such position.</h1>
+        <p className="ps-muted">
+          Check the link: it isn't a YieldLoan loan or offer.
+        </p>
+        <Link className="yl-btn yl-btn--quiet" to="/portfolio">
+          Back to portfolio
+        </Link>
+      </Card>
+    );
+  }
   if (
     pos.state === "error" &&
     pos.error instanceof ApiError &&

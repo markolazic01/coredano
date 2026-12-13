@@ -102,11 +102,9 @@ describe("routes (UX_SPEC.md section 2)", () => {
 });
 
 describe("position page (ROUTE-2)", () => {
-  it("renders a known position", async () => {
+  it("routes /positions/:id to the position page (a malformed id: no such position)", async () => {
     renderApp("/positions/" + "x");
-    expect(
-      await screen.findByText("No such position yet."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No such position.")).toBeInTheDocument();
   });
 
   it("renders an offer by id", async () => {
