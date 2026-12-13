@@ -342,13 +342,14 @@ export async function fillLend(page: Page, f: LendForm): Promise<Locator> {
     // (the lender token's holder, or a fixed address) and the address when fixed.
     await form.getByText("Advanced · payouts", { exact: true }).click();
     if (f.rewardsTo !== undefined) {
-      await form.getByRole("combobox", { name: "Rewards go to" }).selectOption("A fixed address");
+      // The app's dropdown (components/Select): open it, then pick the option.
+      await form.getByRole("combobox", { name: "Rewards go to" }).click();
+      await page.getByRole("option", { name: "A fixed address" }).click();
       await form.getByRole("textbox", { name: "Send rewards to" }).fill(f.rewardsTo);
     }
     if (f.proceedsTo !== undefined) {
-      await form
-        .getByRole("combobox", { name: "Repayment goes to" })
-        .selectOption("A fixed address");
+      await form.getByRole("combobox", { name: "Repayment goes to" }).click();
+      await page.getByRole("option", { name: "A fixed address" }).click();
       await form.getByRole("textbox", { name: "Send repayments to" }).fill(f.proceedsTo);
     }
   }

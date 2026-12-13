@@ -431,3 +431,11 @@ window.addEventListener('pageshow', () => {
   if (['#rewards', '#tokens'].includes(location.hash))
     document.fonts.ready.then(() => requestAnimationFrame(openChapter))
 })
+
+// FAQ: one answer open at a time (owner, 13 Dec). <details name> does this natively; this
+// covers browsers without it.
+document.querySelectorAll('.answers details').forEach((d, _, all) =>
+  d.addEventListener('toggle', () => {
+    if (d.open) all.forEach((o) => o !== d && (o.open = false))
+  }),
+)

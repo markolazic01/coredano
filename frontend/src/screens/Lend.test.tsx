@@ -1,6 +1,7 @@
 // Lend (spec/v1.md 7; UC1, UC5, UC6; the approved redesign, frames "Lend" and "Lend amount
 // error"): the amount field, selectors with a live risk line from the back-test, the
 // end-of-term choice, Advanced payouts, and the summary card whose one button says why not.
+import { choose } from "../test/select";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -31,10 +32,7 @@ const amountField = () => screen.getByRole("textbox", { name: "Amount" });
 async function fixedPayout(which: "Rewards go to" | "Repayment goes to") {
   const adv = screen.getByText(/^Advanced/);
   if (!adv.closest("details")?.open) await userEvent.click(adv);
-  await userEvent.selectOptions(
-    screen.getByRole("combobox", { name: which }),
-    "A fixed address",
-  );
+  await choose(which, "A fixed address");
   return screen.getByRole("textbox", {
     name: which === "Rewards go to" ? "Send rewards to" : "Send repayments to",
   });
@@ -269,10 +267,7 @@ describe("Lend: Advanced (SM-C03)", () => {
     const rewards = await fixedPayout("Rewards go to");
     await userEvent.type(rewards, "addr1mainnet");
     expect(postButton()).toBeDisabled();
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "Rewards go to" }),
-      "Whoever holds the lender token",
-    );
+    await choose("Rewards go to", "Whoever holds the lender token");
     expect(
       screen.queryByRole("textbox", { name: "Send rewards to" }),
     ).toBeNull();
@@ -288,12 +283,14 @@ describe("Lend: Advanced (SM-C03)", () => {
       "rewards-to-mode",
       "proceeds-to-mode",
     ]);
-    for (const c of choices)
-      expect(
-        within(c)
-          .getAllByRole("option")
-          .map((o) => o.textContent),
-      ).toEqual(["Whoever holds the lender token", "A fixed address"]);
+    for (const c of choices) {
+      await userEvent.click(c);
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+        "Whoever holds the lender token",
+        "A fixed address",
+      ]);
+      await userEvent.keyboard("{Escape}");
+    }
     expect(screen.queryByText(/stake pool/i)).toBeNull();
   });
 });

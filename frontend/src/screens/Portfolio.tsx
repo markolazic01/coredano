@@ -14,6 +14,7 @@ import { CountUp } from "../components/CountUp";
 import { InfoTooltip } from "../components/InfoTooltip";
 import { Ribbon } from "../components/Ribbon";
 import { SegmentedControl } from "../components/SegmentedControl";
+import { Select } from "../components/Select";
 import { Load, Skeleton } from "../components/ui";
 import type { AppConfig } from "../lib/api/schemas";
 import {
@@ -305,22 +306,16 @@ function Positions({ cards, ctx }: { cards: Card[]; ctx: PortfolioCtx }) {
             </FilterChip>
           ))}
         </div>
-        <label className="pf-sort">
-          Sort
-          <select
-            className="yl-select"
+        <div className="pf-sort">
+          <span aria-hidden="true">Sort</span>
+          <Select<Sort>
+            label="Sort"
+            size="sm"
             value={sort}
-            onChange={(e) => {
-              setSort(e.target.value as Sort);
-            }}
-          >
-            {SORTS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={setSort}
+            options={SORTS}
+          />
+        </div>
       </div>
       <div
         key={`${side}-${filter}-${sort}`}

@@ -1226,3 +1226,121 @@ body {
     display: none;
   }
 }
+
+/* ---------- Select: the app's dropdown (components/Select.tsx) ---------- */
+.yl-dd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  border: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition:
+    box-shadow var(--dur-2) var(--ease),
+    background var(--dur-2) var(--ease);
+}
+.yl-dd--md {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px 0 16px;
+  border-radius: var(--r-control);
+  font-size: 15px;
+}
+.yl-dd--sm {
+  height: 36px;
+  padding: 0 10px 0 14px;
+  border-radius: var(--r-pill);
+  font-size: 14px;
+  font-weight: 500;
+}
+.yl-dd:hover {
+  box-shadow: inset 0 0 0 1px var(--control-line);
+}
+.yl-dd.is-open {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.yl-dd:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1.5px var(--accent),
+    0 0 0 4px var(--accent-soft);
+}
+.yl-dd-value {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.yl-dd-chev {
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--dur-2) var(--ease);
+}
+.yl-dd.is-open .yl-dd-chev {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+.yl-dd-list {
+  position: fixed;
+  z-index: 90;
+  max-height: min(320px, 60vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 18px 40px -16px rgb(15 20 40 / 35%);
+  animation: yl-dd-in 140ms var(--ease) both;
+}
+.yl-dd-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+.yl-dd-opt.is-active {
+  background: var(--surface-2);
+}
+.yl-dd-opt[aria-selected="true"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.yl-dd-opt svg {
+  flex: none;
+}
+.yl-dd-opt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.yl-dd-hint {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+@keyframes yl-dd-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yl-dd-list {
+    animation: none;
+  }
+}

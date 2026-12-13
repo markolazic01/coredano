@@ -1,5 +1,6 @@
 // Portfolio (spec/v1.md 7): one card per token held, both sides, with state,
 // next date and rewards so far; offers waiting for a borrower.
+import { choose } from "../test/select";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -139,10 +140,7 @@ describe("Portfolio", () => {
       "data-position-id",
       fixtureId("lender-claimable"),
     );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "Sort" }),
-      "large",
-    );
+    await choose("Sort", "Largest");
     const amounts = cards(screen.getByRole("list", { name: "Lending" })).map(
       (c) => c.getAttribute("data-position-id"),
     );

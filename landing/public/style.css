@@ -2934,3 +2934,9 @@ details[open] > :is(p, .ledger, .basis, dl) {
     font-size: 9.6px;
   }
 }
+
+/* Owner, 13 Dec: motion never pauses, so no pause controls (the scripts keep their hooks). */
+.motion,
+.preview-toggle {
+  display: none !important;
+}

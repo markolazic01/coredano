@@ -93,3 +93,14 @@ test('UC1/UC2: all referenced local media, pages, scripts and jump targets exist
     }
   }
 })
+
+test('FAQ is an accordion, without the price question; motion has no pause controls (owner, 13 Dec)', () => {
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+  const answers = html.slice(html.indexOf('<div class="answers">'), html.indexOf('</section>', html.indexOf('<div class="answers">')))
+  const details = answers.match(/<details[^>]*>/g)
+  assert.ok(details.length > 0)
+  for (const d of details) assert.match(d, /name="faq"/)
+  assert.doesNotMatch(html, /Who sets the ADA price/)
+  const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8')
+  assert.match(css, /\.motion,\s*\.preview-toggle\s*\{\s*display: none !important;/)
+})

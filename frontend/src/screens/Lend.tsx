@@ -16,6 +16,7 @@ import { LabelValues, type LabelValueRow } from "../components/LabelValue";
 import { Ribbon } from "../components/Ribbon";
 import { RiskMeter } from "../components/RiskMeter";
 import { SegmentedControl } from "../components/SegmentedControl";
+import { Select } from "../components/Select";
 import { Load, Skeleton } from "../components/ui";
 import { amountProblem } from "../lib/amountInput";
 import type { AppConfig, PriceView } from "../lib/api/schemas";
@@ -102,6 +103,10 @@ export function endHint(
 
 /** Who a payout goes to: the lender token's holder (recommended), or a fixed address. */
 type PayTo = "holder" | "fixed";
+const PAY_TO_OPTIONS = [
+  { value: "holder", label: "Whoever holds the lender token" },
+  { value: "fixed", label: "A fixed address" },
+] as const;
 
 /**
  * A summary figure that eases to its new value (220ms, as in the design) when a choice
@@ -474,17 +479,13 @@ function PayoutField({
       <label className="lend-payout-label" htmlFor={`${id}-mode`}>
         {label}
       </label>
-      <select
+      <Select<PayTo>
         id={`${id}-mode`}
-        className="lend-select"
+        label={label}
         value={mode}
-        onChange={(e) => {
-          onMode(e.target.value === "fixed" ? "fixed" : "holder");
-        }}
-      >
-        <option value="holder">Whoever holds the lender token</option>
-        <option value="fixed">A fixed address</option>
-      </select>
+        onChange={onMode}
+        options={PAY_TO_OPTIONS}
+      />
       {mode === "fixed" && (
         <>
           <input

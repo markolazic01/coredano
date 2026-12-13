@@ -1,6 +1,7 @@
 // Accessibility: axe-core on every screen and state, in jsdom (spec 7; QUALITY.md).
 // jsdom cannot compute colours, so colour contrast is checked in a real browser
 // by the screenshot run (e2e/screens.spec.ts); everything else is checked here.
+import { choose } from "./test/select";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -86,10 +87,7 @@ describe("axe: no violations", () => {
     await settle(/^~[\d,]+ ADA$/);
     await userEvent.click(screen.getByRole("radio", { name: "Keep lending" }));
     await userEvent.click(screen.getByText("Advanced · payouts"));
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "Rewards go to" }),
-      "A fixed address",
-    );
+    await choose("Rewards go to", "A fixed address");
     await userEvent.type(
       screen.getByRole("textbox", { name: "Send rewards to" }),
       "addr1nope",
