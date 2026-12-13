@@ -42,17 +42,17 @@ Your side of the loan is a token in your wallet. Sell or send it, and the new ho
 4. **End.** The borrower repays the same amount and gets the ADA back. If they miss the repayment window and its grace period, the lender takes the ADA.
 5. **Trade.** Either side can sell its token at any time.
 
-**An example from the pitch.** A lender funds 10,000 USDCx for 90 days at 300% collateral. Staking takes about 20 days to start, so the ADA earns for about 70 days.
+**An example from the pitch.** A lender funds 10,000 USDCx for 90 days at 300% collateral. The model assumes a 2.1% annual staking rate and 70 days of rewards after a 20-day wait.
 
-The lender earns about $78 worth of ADA. Re-lent on the same terms, and if ADA holds its price, that is about 3.2% a year.
+At a flat ADA price, the lender’s 90% share comes to about $109 in ADA over 90 days (1.09%). Reinvesting on the same terms would give an estimated 4.48% APY.
 
 The borrower's cost is the staking income they gave up. Real rewards and prices vary. The live app uses test tUSDC in place of USDCx.
 
 ## The business
 
-The protocol keeps 10% of the rewards: about $35 a year for every $10,000 on loan at 300% collateral.
+The protocol keeps 10% of the staking rewards. Under the same assumptions, that works out to about $49 a year per 10,000 USDCx on loan.
 
-There is about $35.5 million in USDCx on Cardano today. A proposed vault would add a managed product for treasuries, splitting their money into loans that come due a month apart.
+The pitch puts USDCx supply on Cardano at $35.6 million in December 2026. A proposed vault would split treasury funds into loans that come due a month apart.
 
 Our ask: one introduction to a treasury manager, to test which terms they would fund. More in the [pitch](YieldLoan-Pitch.pdf).
 
