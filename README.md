@@ -8,14 +8,14 @@ https://github.com/user-attachments/assets/01fe9ead-315c-4cd6-9809-f27d28cdb94e
 
 *The 90-second film. If it doesn't play here, [watch it on our site](https://coredano.onrender.com/media/YieldLoan-Share.mp4).*
 
-**Pitch:** [YieldLoan-Pitch.pdf](YieldLoan-Pitch.pdf)
+**Website:** <https://coredano.onrender.com> · **Pitch:** [YieldLoan-Pitch.pdf](YieldLoan-Pitch.pdf)
 
 ## Try it
 
 It runs on the Cardano Preview test network, with test money only.
 
 1. Install a Cardano browser wallet, such as Lace or Eternl, and switch it to **Preview**.
-2. Open <https://coredano.onrender.com/app/>. It is on free hosting, so the first load can take a minute.
+2. Open <https://coredano.onrender.com> and click **Launch app**. It is on free hosting, so the first load can take a minute.
 3. Connect your wallet and open **Test funds**: get test tUSDC there, and follow its link to the Cardano faucet for test ADA.
 4. **Lend** tUSDC, or **Borrow** against your test ADA.
 
