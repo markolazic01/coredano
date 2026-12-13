@@ -20,15 +20,12 @@ dev: _install
 dev-mock: _install
     VITE_API_MOCKS=true npx vite
 
+# npm ci runs only when package.json or the lockfile changed (scripts/npm-ci.sh); the
+# steps after it run in parallel (scripts/par.sh), each one's output printed when it ends.
 check:
     just -f ../off-chain/Justfile build
-    npm ci --no-fund --no-audit --loglevel=error
-    npx prettier --check .
-    npx eslint . --max-warnings 0
-    npx tsc --noEmit
-    npx vitest run --coverage
-    npm audit --omit=dev --audit-level=high
-    just bundle-check
+    sh ../scripts/npm-ci.sh
+    bash ../scripts/par.sh "npx prettier --check ." "npx eslint . --max-warnings 0" "npx tsc --noEmit" "npx vitest run --coverage" "npm audit --omit=dev --audit-level=high" "just bundle-check"
 
 # Screenshots of every screen and state into docs/screenshots/v1/, with an axe
 # check (colour contrast included) in Chromium, against the mocked API. Binds

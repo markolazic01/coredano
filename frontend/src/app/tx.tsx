@@ -227,8 +227,3 @@ export function useTx(): TxApi {
   if (!tx) throw new Error("useTx outside TxProvider");
   return tx;
 }
-
-/** Opens the sheet for `action`. */
-export function useStartTx(): TxApi["start"] {
-  return useTx().start;
-}

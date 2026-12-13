@@ -40,6 +40,30 @@ describe("/api/chain/tx-status (QA-5)", () => {
   });
 });
 
+describe("/api/chain/tx-status (QA-5) without a working chain", () => {
+  const code = async (res: Response) =>
+    ((await res.json()) as { error: { code: string } }).error.code;
+
+  it("answers 503 chain_unavailable with no indexer configured, or one that is unreachable", async () => {
+    const none = makeApp({ chainForward: null }).app;
+    const r1 = await none.request(`/api/chain/tx-status/${TX}`);
+    expect(r1.status).toBe(503);
+    expect(await code(r1)).toBe("chain_unavailable");
+    const down: ChainForward = () => Promise.reject(new TypeError("fetch failed"));
+    const r2 = await makeApp({ chainForward: down }).app.request(`/api/chain/tx-status/${TX}`);
+    expect(r2.status).toBe(503);
+    expect(await code(r2)).toBe("chain_unavailable");
+  });
+
+  it("shares the per-IP limit with the proxy: the 601st read in a minute is 429", async () => {
+    const { app } = makeApp({ chainForward: recorder(404, "{}").forward });
+    for (let i = 0; i < 600; i++) await app.request("/api/chain/genesis");
+    const res = await app.request(`/api/chain/tx-status/${TX}`);
+    expect(res.status).toBe(429);
+    expect(await code(res)).toBe("rate_limited");
+  });
+});
+
 describe("/api/chain proxy", () => {
   it("forwards the reads the transaction builder makes", async () => {
     const { calls, forward } = recorder(200, '{"ok":1}');

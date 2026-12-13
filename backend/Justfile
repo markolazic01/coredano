@@ -13,14 +13,19 @@ test: _install
 dev: _install
     npm run dev
 
-# The quality gate (docs/stage1/QUALITY.md).
-check:
-    npm ci --no-fund --no-audit --loglevel=error
-    npx prettier --check .
-    npx eslint . --max-warnings 0
-    npx tsc --noEmit
+# The quality gate (docs/stage1/QUALITY.md). npm ci runs only when package.json or the
+# lockfile changed (scripts/npm-ci.sh). The tests run alone, first: test/perf.test.ts times
+# a request against a 50 ms budget, which a busy CPU can miss. The static steps then run in
+# parallel (scripts/par.sh). The root `check` runs these two parts separately.
+check: check-tests check-static
+
+check-tests:
+    sh ../scripts/npm-ci.sh
     npx vitest run --coverage
-    npm audit --omit=dev --audit-level=high
+
+check-static:
+    sh ../scripts/npm-ci.sh
+    bash ../scripts/par.sh "npx prettier --check ." "npx eslint . --max-warnings 0" "npx tsc --noEmit" "npm audit --omit=dev --audit-level=high"
 
 # The faucet against the running devnet: needs CARDANO_NETWORK=devnet, INDEXER_URL, YACI_ADMIN_URL
 # and DEPLOYMENT_FILE in the env, and the deployment's DEPLOYER_MNEMONIC (env or off-chain/.env).

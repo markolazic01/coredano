@@ -9,8 +9,8 @@ Each component's `Justfile` has a `check` target. The root `check` runs them all
 | Component | Steps (in order) |
 |---|---|
 | `on-chain/` | `aiken fmt --check` · `aiken check -D --seed 42 --max-success 200` (warnings are errors; property tests use a fixed seed, so every run is identical) · `aiken build` · `node ../scripts/check-blueprint.mjs` (the blueprint exists, its validators are named as INTERFACES.md says, script size under 12 KB) |
-| `off-chain/`, `backend/`, `frontend/` | `npm ci` (from the lockfile) · `prettier --check .` · `eslint . --max-warnings 0` · `tsc --noEmit` · `vitest run --coverage` (thresholds below) · `npm audit --omit=dev --audit-level=high` |
-| root | each component's `check` · `gitleaks detect --no-banner --redact` (no secrets in history) · `semgrep scan --error --config p/typescript --config p/secrets --config p/nodejsscan` on `off-chain backend frontend` |
+| `off-chain/`, `backend/`, `frontend/` | `npm ci` (from the lockfile; skipped while `node_modules` was installed from the same `package.json` and lockfile, `scripts/npm-ci.sh`), then in parallel (`scripts/par.sh`; backend runs its tests alone first, for its timed test): `prettier --check .` · `eslint . --max-warnings 0` · `tsc --noEmit` · `vitest run --coverage` (thresholds below) · `npm audit --omit=dev --audit-level=high` |
+| root | the blueprint, installs and the SDK build, then backend's tests alone, then each component's `check` and the scans in two parallel lanes (Justfile) · `gitleaks detect --no-banner --redact` (no secrets in history) · `semgrep scan --error --config p/typescript --config p/secrets --config p/nodejsscan` on `off-chain backend frontend` |
 
 **TypeScript settings, the same in every package:**
 - `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride` and `noFallthroughCasesInSwitch` are on; `"module": "NodeNext"` or `"Bundler"`.

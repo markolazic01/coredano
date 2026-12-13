@@ -1,16 +1,20 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
+import { EDGE, useFloating, type Viewport } from "./useFloating";
 
-const EDGE = 8; // keep the tip this far inside the window
+interface Pos {
+  left: number;
+  top: number;
+}
 
 /** Where the tip goes: below the (i), flipped above if it would leave the window, and
  * clamped sideways so it never runs off either edge (owner, 13 Dec: tips were cut off). */
 export function placeTip(
   anchor: { left: number; right: number; top: number; bottom: number },
   tip: { width: number; height: number },
-  view: { width: number; height: number },
+  view: Viewport,
   align: "start" | "end",
-): { left: number; top: number } {
+): Pos {
   const wanted =
     align === "end" ? anchor.right + 10 - tip.width : anchor.left - 10;
   const left = Math.max(EDGE, Math.min(wanted, view.width - tip.width - EDGE));
@@ -42,39 +46,23 @@ export function InfoTooltip({
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const btn = useRef<HTMLButtonElement>(null);
-  const pop = useRef<HTMLSpanElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  // The open tip is mounted in the nearest sheet or <main>, not deep in a card: fixed
-  // positioning escapes the card's clipping, and the tip stays inside a page landmark.
-  const [host, setHost] = useState<Element | null>(null);
-  useLayoutEffect(() => {
-    if (!open) return;
-    setHost(btn.current?.closest('[role="dialog"], main') ?? document.body);
-  }, [open]);
-  useLayoutEffect(() => {
-    if (!open || host === null) return;
-    const place = () => {
-      const b = btn.current;
-      const t = pop.current;
-      if (!b || !t) return;
-      setPos(
-        placeTip(
-          b.getBoundingClientRect(),
-          { width: t.offsetWidth, height: t.offsetHeight },
-          { width: window.innerWidth, height: window.innerHeight },
-          align,
-        ),
-      );
-    };
-    place();
-    window.addEventListener("scroll", place, true);
-    window.addEventListener("resize", place);
-    return () => {
-      window.removeEventListener("scroll", place, true);
-      window.removeEventListener("resize", place);
-    };
-  }, [open, align, host]);
+  // The open tip is mounted in the nearest sheet or <main> (useFloating), not deep in a card.
+  const place = useCallback(
+    (a: DOMRect, t: HTMLSpanElement, view: Viewport) =>
+      placeTip(
+        a,
+        { width: t.offsetWidth, height: t.offsetHeight },
+        view,
+        align,
+      ),
+    [align],
+  );
+  const {
+    anchor: btn,
+    layer: pop,
+    host,
+    pos,
+  } = useFloating<HTMLButtonElement, HTMLSpanElement, Pos>(open, place);
   // Escape closes only the tip. A native listener on the button runs before the sheet's own
   // (components/Sheet.tsx listens on its node, which React's synthetic events reach too late).
   useEffect(() => {
@@ -89,7 +77,7 @@ export function InfoTooltip({
     return () => {
       b.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, btn]);
   return (
     <span
       className="tip"

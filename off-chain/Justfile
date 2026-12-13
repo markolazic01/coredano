@@ -8,13 +8,11 @@ _install:
     @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
 
 # The quality gate (docs/stage1/QUALITY.md). Fails on any warning.
+# npm ci runs only when package.json or the lockfile changed (scripts/npm-ci.sh); the
+# steps after it run in parallel (scripts/par.sh), each one's output printed when it ends.
 check:
-    npm ci --no-fund --no-audit --loglevel=error
-    npx prettier --check .
-    npx eslint . --max-warnings 0
-    npx tsc --noEmit
-    npx vitest run --coverage
-    npm audit --omit=dev --audit-level=high
+    sh ../scripts/npm-ci.sh
+    bash ../scripts/par.sh "npx prettier --check ." "npx eslint . --max-warnings 0" "npx tsc --noEmit" "npx vitest run --coverage" "npm audit --omit=dev --audit-level=high"
 
 build: _install
     @npx tsc -p tsconfig.build.json

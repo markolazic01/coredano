@@ -48,25 +48,11 @@ h2.display {
   font-size: var(--fs-h2);
   line-height: var(--lh-h2);
 }
-.h-page {
-  font-size: var(--fs-display);
-  line-height: var(--lh-display);
-  letter-spacing: var(--ls-display);
-  font-weight: var(--fw-display);
-}
 .hero {
   font-size: 52px;
   line-height: 1.02;
   letter-spacing: -0.025em;
   font-weight: 700;
-}
-.lede {
-  margin: var(--sp-3) 0 0;
-  font-size: 18px;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
 }
 .num {
   font-variant-numeric: tabular-nums;
@@ -80,26 +66,9 @@ h2.display {
 .ink {
   color: var(--ink);
 }
-.strong {
-  font-weight: 600;
-}
 .small {
   font-size: var(--fs-label);
   line-height: var(--lh-label);
-}
-.accent-text {
-  color: var(--accent);
-}
-.warn-text {
-  color: var(--warning);
-}
-.danger-text {
-  color: var(--danger);
-}
-.eyebrow {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
 }
 .sr-only {
   position: absolute;
@@ -157,8 +126,7 @@ button:disabled {
   color: var(--on-accent);
 }
 .btn-primary:disabled,
-.btn-secondary:disabled,
-.btn-danger:disabled {
+.btn-secondary:disabled {
   background: var(--surface-2);
   color: var(--muted);
   border-color: transparent;
@@ -171,24 +139,6 @@ button:disabled {
 .btn-secondary:hover:not(:disabled) {
   box-shadow: var(--sh-2);
   color: var(--ink);
-}
-.btn-quiet {
-  background: transparent;
-  color: var(--accent);
-}
-.btn-danger {
-  background: var(--danger);
-  color: var(--on-accent);
-}
-.btn-on-accent {
-  background: var(--surface);
-  color: var(--accent);
-}
-.btn-lg {
-  min-height: 52px;
-  padding: 0 26px;
-  font-size: 17px;
-  border-radius: var(--r-control);
 }
 .btn-link {
   background: none;
@@ -208,12 +158,6 @@ button:disabled {
   color: var(--ink);
   font-size: 18px;
   flex: none;
-}
-.icon-btn--round {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  font-size: 16px;
-  font-weight: 600;
 }
 .wallet-chip {
   border-radius: var(--r-control);
@@ -407,14 +351,6 @@ button:disabled {
   font-size: 11px;
   color: var(--muted);
 }
-.tag-caps {
-  font-size: var(--fs-caption);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  padding: 4px 10px;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-}
 .empty {
   display: flex;
   flex-direction: column;
@@ -423,17 +359,6 @@ button:disabled {
 }
 .empty p {
   margin: 0;
-}
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-}
-.row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
 }
 .error-card {
   background: var(--danger-soft);
@@ -456,12 +381,6 @@ button:disabled {
   font-family: var(--font-mono);
   font-size: var(--fs-caption);
   color: var(--ink);
-}
-.field-error {
-  margin: 0;
-  color: var(--danger);
-  font-size: var(--fs-label);
-  font-weight: 600;
 }
 
 /* Controls */
@@ -527,38 +446,6 @@ details > summary {
   font-weight: 600;
 }
 
-/* Borrow */
-.stat-line {
-  margin: 0;
-  font-size: var(--fs-label);
-}
-.ask-input {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-control);
-  padding: 6px var(--sp-3);
-  background: var(--bg);
-}
-.ask-input input {
-  width: 110px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.ask-input--wide {
-  padding: 10px 14px;
-}
-.ask-input--wide input {
-  flex: 1;
-  min-width: 0;
-  font-size: 30px;
-}
-
 /* Lend (the redesign's rules are in screens/Lend.css) */
 .field {
   display: flex;
@@ -567,13 +454,6 @@ details > summary {
   font-size: var(--fs-label);
 }
 /* Portfolio */
-.card-title {
-  font-size: var(--fs-h1);
-  font-weight: 700;
-}
-.page-sub {
-  margin-top: calc(var(--sp-3) - 28px);
-}
 .history {
   padding: 18px var(--sp-5);
 }
@@ -592,16 +472,6 @@ details > summary {
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-.before-after {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.before-after .display {
-  font-size: var(--fs-h2);
-  font-weight: 700;
-  margin-top: 4px;
 }
 /* Disclosures in a sheet or readout: hairline above, no box (one card level only). */
 .whatif,
@@ -694,17 +564,6 @@ details > summary {
   flex-wrap: wrap;
   font-size: var(--fs-label);
   font-weight: 400;
-}
-.done-check {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 26px;
 }
 .done h3 {
   font-size: 26px;
@@ -892,27 +751,6 @@ details > summary {
 .block {
   display: block;
 }
-.stack-tight {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-}
-.text-input {
-  min-height: 40px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  padding: 0 12px;
-  font-size: var(--fs-label);
-  color: var(--ink);
-  width: 100%;
-}
-.text-input.short {
-  width: 6em;
-}
-.text-input[aria-invalid="true"] {
-  border-color: var(--danger);
-}
 fieldset {
   border: 0;
   margin: 0;
@@ -922,9 +760,6 @@ fieldset {
 legend {
   padding: 0;
   margin-bottom: var(--sp-2);
-}
-.end-choice .custom-term {
-  margin-top: var(--sp-3);
 }
 .advanced[open] {
   gap: var(--sp-4);
@@ -949,10 +784,6 @@ legend {
   flex-direction: column;
   gap: var(--sp-1);
   max-width: 280px;
-}
-.ask-foot {
-  flex-basis: 100%;
-  margin: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -989,10 +820,6 @@ legend {
   .hero {
     font-size: 32px;
   }
-  .h-page {
-    font-size: var(--fs-h1);
-    line-height: var(--lh-h1);
-  }
   .btn,
   .segmented button,
   .icon-btn {
@@ -1001,7 +828,6 @@ legend {
   .lend-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .form-card,
   .readout {
     padding: 20px;
   }
@@ -1012,87 +838,18 @@ legend {
   .readout {
     position: static;
   }
-  .book-table thead {
-    display: none;
-  }
-  .book-table,
-  .book-table tbody,
-  .book-table tr {
-    display: block;
-  }
-  .book-table tr {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 6px var(--sp-3);
-    padding: 14px var(--sp-4);
-    border-top: 1px solid var(--surface-2);
-  }
-  .book-table td {
-    padding: 0 !important;
-    border: 0;
-  }
-  .book-table td[data-label="Risk"],
-  .book-table td[data-label="Expires"] {
-    display: none;
-  }
-  .book-table td[data-label="You lock"] {
-    align-self: center;
-  }
-  .book-table .status-cell {
-    text-align: right;
-  }
-  .ask-have {
-    margin-left: 0;
-  }
   /* Mobile shows ADA only; tUSDC is in the wallet menu and on Lend. */
-  /* The pin and the countdown line say "today"; the label would collide. */
-  .timeline-today-label,
   .wallet-token {
     display: none;
   }
   .strip {
     display: none;
   }
-  .before-after .display {
-    font-size: 18px;
-    white-space: nowrap;
-  }
-  .ask-bar {
-    padding: var(--sp-4);
-    gap: var(--sp-3);
-  }
-  .ask-bar .segmented {
-    flex: 1 1 100%;
-  }
-  .ask-bar .segmented button {
-    flex: 1;
-    padding: 0;
-  }
   .best {
     padding: 20px;
   }
-  .best-title {
-    font-size: 28px;
-  }
   .best .btn {
     width: 100%;
-  }
-  .book-head {
-    padding: var(--sp-4);
-  }
-  .book-tools {
-    width: 100%;
-    justify-content: space-between;
-    gap: var(--sp-3);
-  }
-  .book-table .usd {
-    display: none;
-  }
-  .book-table td[data-label="Term"] {
-    text-align: right;
-  }
-  .book-table td[data-label="Term"] .badge {
-    margin-left: var(--sp-1);
   }
   .action {
     max-width: none;
@@ -1111,43 +868,9 @@ legend {
   font-size: var(--fs-label);
   padding: 10px 14px;
 }
-.big-yield {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
 
-/* Facts in a strip (market, portfolio totals): label over value, side by side. */
-.rows.stat-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3) var(--sp-6);
-  margin: 0;
-}
-.rows.stat-line div {
-  flex-direction: column;
-  gap: 2px;
-  padding: 0;
-  border: 0;
-}
-.rows.stat-line dd {
-  text-align: start;
-  font-weight: 600;
-  color: var(--ink);
-}
-.headline-row {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
 .card-rows {
   margin: 0;
-}
-.offer-line-facts {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
 }
 
 /* Test funds (components/Faucet.tsx), the approved frame "Test funds · chip, sheet, nudges". */

@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 
 import { quantityOf, readStakeAccount } from "./chain.js";
 import { cborOf } from "./data.js";
-import { YieldLoanError } from "./errors.js";
 import { lenderTokenName, stateTokenName } from "./ids.js";
 import { payoutTag } from "./codec.js";
 import { treasuryShare } from "./money.js";
@@ -23,20 +22,11 @@ import {
 } from "./test/view.js";
 import { buildClose, buildCreate, buildRepay, buildTake } from "./tx/position.js";
 import { buildDelegatePool, buildDelegateVote, buildWithdrawRewards } from "./tx/stake.js";
+import { refused } from "./test/refused.js";
 
 const policy = deployment.loan.policyId;
 const S = (id: string) => policy + stateTokenName(id);
 const L = (id: string) => policy + lenderTokenName(id);
-
-async function refused(promise: Promise<unknown>): Promise<YieldLoanError> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof YieldLoanError) return error;
-    throw error;
-  }
-  throw new Error("expected a refusal");
-}
 
 const without = (view: TxView, unit: string): TxView => ({
   ...view,

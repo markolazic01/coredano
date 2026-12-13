@@ -3,7 +3,7 @@
 
 build:
     @aiken build
-    @cp -f plutus.json ../blueprint/plutus.json
+    @cp -f plutus.json ../blueprint/plutus.json.tmp && mv -f ../blueprint/plutus.json.tmp ../blueprint/plutus.json
 
 test:
     @aiken check --seed 42 --max-success 200

@@ -1,12 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Loadable } from "../app/useApi";
-import type { RiskView } from "../lib/api/schemas";
-import { formatLeft } from "../lib/format";
-import { RISK_TEXT, riskLine } from "../lib/loan";
-import type { Notice, Tone } from "../lib/position";
+import type { Notice } from "../lib/position";
 import { ErrorMessage } from "./ErrorMessage";
 import { InfoTooltip } from "./InfoTooltip";
-import { SegmentedControl } from "./SegmentedControl";
 
 /** Skeletons appear only after 150 ms, so fast loads never flash (UX_SPEC.md section 3). */
 export function Skeleton({
@@ -65,9 +61,6 @@ export function Load<T>({
 
 export type PillTone = "ok" | "warn" | "danger" | "neutral" | "reward";
 
-/** A status tone as a pill tone ("accent" reads as ok). */
-export const pillTone = (t: Tone): PillTone => (t === "accent" ? "ok" : t);
-
 export function Pill({
   tone,
   children,
@@ -82,17 +75,6 @@ export function Pill({
       {children}
     </span>
   );
-}
-
-/** A segmented control: radios on one track with a sliding thumb (components/SegmentedControl). */
-export function Segmented<T extends string | number>(props: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T | null;
-  onChange: (v: T) => void;
-  disabled?: boolean;
-}) {
-  return <SegmentedControl {...props} />;
 }
 
 /** A labelled on/off switch (role="switch"). */
@@ -162,40 +144,6 @@ export function Mark({
   );
 }
 
-const RISK_TONE = {
-  safe: "ok",
-  balanced: "warn",
-  aggressive: "danger",
-} as const;
-
-/** Safe / Balanced / Aggressive, from the back-test (spec/v1.md section 5). */
-export function RiskBadge({ risk }: { risk: RiskView | null }) {
-  if (risk === null) return <Pill tone="neutral">Custom terms</Pill>;
-  return (
-    <Pill tone={RISK_TONE[risk.label]} title={riskLine(risk)}>
-      {RISK_TEXT[risk.label]}
-    </Pill>
-  );
-}
-
-/** "3 d left", re-rendered by the caller's clock. */
-export function Countdown({
-  at,
-  now,
-  label,
-}: {
-  at: number;
-  now: number;
-  label: string;
-}) {
-  return (
-    <span className="countdown num">
-      <span className="muted">{label}</span>{" "}
-      <b>{at <= now ? "now" : `in ${formatLeft(at, now)}`}</b>
-    </span>
-  );
-}
-
 /** The notices of spec 7 as pills; a live region, so a change is announced. */
 export function Notices({ list }: { list: Notice[] }) {
   if (list.length === 0) return null;
@@ -218,9 +166,6 @@ export function Notices({ list }: { list: Notice[] }) {
     </ul>
   );
 }
-
-/** The (i) tooltip (components/InfoTooltip), under its first name. */
-export const InfoTip = InfoTooltip;
 
 /** One fact: a 1-3 word label, a value with its unit, an optional explanation in a tip. */
 export interface Fact {
@@ -251,7 +196,7 @@ export function Facts({
         <div key={r.label} data-testid={r.testId}>
           <dt>
             {r.label}
-            {r.tip && <InfoTip label={r.label}>{r.tip}</InfoTip>}
+            {r.tip && <InfoTooltip label={r.label}>{r.tip}</InfoTooltip>}
           </dt>
           <dd className="num">{r.value}</dd>
         </div>
@@ -273,7 +218,7 @@ export function WarnLine({
   return (
     <p className="well well--warn warn-line">
       <span>{text}</span>
-      {tip && <InfoTip label={tipLabel}>{tip}</InfoTip>}
+      {tip && <InfoTooltip label={tipLabel}>{tip}</InfoTooltip>}
     </p>
   );
 }

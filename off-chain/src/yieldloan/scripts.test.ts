@@ -23,16 +23,7 @@ import { buildCreate } from "./tx/position.js";
 import { buildProposePrice } from "./tx/price.js";
 import { buildTransfer } from "./tx/transfer.js";
 import { terms, POOL, utxo, hash32 } from "./test/fixtures.js";
-
-async function refused(promise: Promise<unknown>): Promise<YieldLoanError> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof YieldLoanError) return error;
-    throw error;
-  }
-  throw new Error("expected a refusal");
-}
+import { refused } from "./test/refused.js";
 
 describe("stake template", () => {
   it("SM-G06 the template reproduces MeshJS's hash for random (policy, id) pairs", () => {

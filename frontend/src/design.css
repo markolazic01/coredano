@@ -146,18 +146,6 @@ body {
   font-weight: 600;
   white-space: nowrap;
 }
-.header-right .icon-btn--round {
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: var(--surface);
-  color: var(--muted);
-  box-shadow: var(--sh-1);
-  font-weight: 600;
-}
-.header-right .icon-btn--round:hover {
-  color: var(--ink);
-}
 .wallet-chip {
   height: 44px;
   border-radius: var(--r-pill);
@@ -588,18 +576,6 @@ body {
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
-}
-.yl-select {
-  height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
 }
 
 /* ---------- Risk: three ink bars and a word ---------- */

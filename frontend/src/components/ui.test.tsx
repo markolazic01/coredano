@@ -1,11 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Facts, InfoTip, WarnLine } from "./ui";
+import { InfoTooltip } from "./InfoTooltip";
+import { Facts, WarnLine } from "./ui";
 
 describe("InfoTip (owner decision, 12 Dec: explanations in a tip, not inline)", () => {
   it("is a labelled button whose explanation is its accessible description", () => {
-    render(<InfoTip label="Risk">Covered unless ADA falls a lot.</InfoTip>);
+    render(
+      <InfoTooltip label="Risk">Covered unless ADA falls a lot.</InfoTooltip>,
+    );
     const btn = screen.getByRole("button", { name: "About Risk" });
     expect(btn).toHaveAccessibleDescription("Covered unless ADA falls a lot.");
     expect(screen.queryByRole("tooltip")).toBeNull();
@@ -14,7 +17,9 @@ describe("InfoTip (owner decision, 12 Dec: explanations in a tip, not inline)", 
   it("opens on keyboard focus and closes on Escape without closing what is around it", async () => {
     // The sheet listens on its own node (components/Sheet.tsx): a tip's Escape must not reach it.
     const outer = vi.fn();
-    const { container } = render(<InfoTip label="Risk">Details.</InfoTip>);
+    const { container } = render(
+      <InfoTooltip label="Risk">Details.</InfoTooltip>,
+    );
     container.addEventListener("keydown", (e) => {
       if (e.key === "Escape") outer();
     });
@@ -30,7 +35,7 @@ describe("InfoTip (owner decision, 12 Dec: explanations in a tip, not inline)", 
   });
 
   it("opens on hover and on tap, and stays open on a click after hover", async () => {
-    render(<InfoTip label="Term">Ninety days.</InfoTip>);
+    render(<InfoTooltip label="Term">Ninety days.</InfoTooltip>);
     const btn = screen.getByRole("button", { name: "About Term" });
     await userEvent.hover(btn);
     expect(screen.getByRole("tooltip")).toBeVisible();

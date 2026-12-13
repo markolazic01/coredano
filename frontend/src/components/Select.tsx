@@ -2,12 +2,11 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
-  useRef,
   useState,
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { EDGE, useFloating, type Viewport } from "./useFloating";
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -16,14 +15,18 @@ export interface SelectOption<T extends string> {
   hint?: string;
 }
 
-const EDGE = 8;
+interface ListPos {
+  left: number;
+  top: number;
+  width: number;
+}
 
 /** Where the list goes: under the trigger and as wide, flipped above when there is no room. */
 export function placeList(
   anchor: { left: number; top: number; bottom: number; width: number },
   listHeight: number,
-  view: { width: number; height: number },
-): { left: number; top: number; width: number } {
+  view: Viewport,
+): ListPos {
   const width = Math.min(anchor.width, view.width - 2 * EDGE);
   const left = Math.max(EDGE, Math.min(anchor.left, view.width - width - EDGE));
   const below = anchor.bottom + 6;
@@ -32,6 +35,9 @@ export function placeList(
     below + listHeight > view.height - EDGE && above >= EDGE ? above : below;
   return { left, top, width };
 }
+
+const placeFromNode = (a: DOMRect, l: HTMLUListElement, view: Viewport) =>
+  placeList(a, l.offsetHeight, view);
 
 /**
  * The app's dropdown (owner, 13 Dec: the native select looked broken). A button with
@@ -61,26 +67,30 @@ export function Select<T extends string>({
   const auto = useId();
   const btnId = id ?? `${auto}-btn`;
   const listId = `${auto}-list`;
-  const btn = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
+  const {
+    anchor: btn,
+    layer: list,
+    host,
+    pos,
+  } = useFloating<HTMLButtonElement, HTMLUListElement, ListPos>(
+    open,
+    placeFromNode,
+  );
   const [active, setActive] = useState(0);
-  const [host, setHost] = useState<Element | null>(null);
-  const [pos, setPos] = useState<{
-    left: number;
-    top: number;
-    width: number;
-  } | null>(null);
   const selected = Math.max(
     0,
     options.findIndex((o) => o.value === value),
   );
   const current = options[selected];
 
-  const close = useCallback((refocus: boolean) => {
-    setOpen(false);
-    if (refocus) btn.current?.focus();
-  }, []);
+  const close = useCallback(
+    (refocus: boolean) => {
+      setOpen(false);
+      if (refocus) btn.current?.focus();
+    },
+    [btn],
+  );
   const openAt = (i: number) => {
     setActive(i);
     setOpen(true);
@@ -91,31 +101,6 @@ export function Select<T extends string>({
     close(true);
   };
 
-  useLayoutEffect(() => {
-    if (!open) return;
-    setHost(btn.current?.closest('[role="dialog"], main') ?? document.body);
-  }, [open]);
-  useLayoutEffect(() => {
-    if (!open || host === null) return;
-    const place = () => {
-      const b = btn.current;
-      const l = list.current;
-      if (!b || !l) return;
-      setPos(
-        placeList(b.getBoundingClientRect(), l.offsetHeight, {
-          width: window.innerWidth,
-          height: window.innerHeight,
-        }),
-      );
-    };
-    place();
-    window.addEventListener("scroll", place, true);
-    window.addEventListener("resize", place);
-    return () => {
-      window.removeEventListener("scroll", place, true);
-      window.removeEventListener("resize", place);
-    };
-  }, [open, host]);
   // A press outside the trigger and the list closes it.
   useEffect(() => {
     if (!open) return;
@@ -128,7 +113,7 @@ export function Select<T extends string>({
     return () => {
       document.removeEventListener("mousedown", onDown);
     };
-  }, [open, close]);
+  }, [open, close, btn, list]);
 
   const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     const last = options.length - 1;

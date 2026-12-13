@@ -53,13 +53,9 @@ e2e-side *args: _install
 report: _install
     npx playwright show-report --port 5332
 
+# npm ci runs only when package.json or the lockfile changed (scripts/npm-ci.sh); the
+# steps after it run in parallel (scripts/par.sh), each one's output printed when it ends.
 check:
-    npm ci --no-fund --no-audit --loglevel=error
-    npx prettier --check .
-    npx eslint . --max-warnings 0
-    npx tsc --noEmit
-    npx tsx --test 'src/**/*.test.ts'
-    npx tsx src/deployments.ts --check
-    npx tsx src/docs.ts --check
+    sh ../scripts/npm-ci.sh
+    bash ../scripts/par.sh "npx prettier --check ." "npx eslint . --max-warnings 0" "npx tsc --noEmit" "npx tsx --test 'src/**/*.test.ts'" "npx tsx src/deployments.ts --check" "npx tsx src/docs.ts --check" "npm audit --omit=dev --audit-level=high"
     @if command -v shellcheck >/dev/null 2>&1; then shellcheck -s sh scripts/*.sh; else echo "· shellcheck not installed, skipped"; fi
-    npm audit --omit=dev --audit-level=high

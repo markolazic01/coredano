@@ -88,10 +88,8 @@ export type Deployment = z.infer<typeof deploymentSchema>;
 
 /** The unit of the position's state token: loan policy + `00` + id (INTERFACES.md 1.3). */
 export const stateUnit = (d: Deployment, id: string) => `${d.loan.policyId}00${id}`;
-export const lenderUnit = (d: Deployment, id: string) => `${d.loan.policyId}01${id}`;
 export const settingsUnit = (d: Deployment) => d.settings.policyId + d.settings.tokenName;
 export const priceUnit = (d: Deployment) => d.price.policyId + d.price.tokenName;
-export const principalUnit = (d: Deployment) => d.principal.policyId + d.principal.assetName;
 
 /** The data a deployment's index belongs to: a redeploy starts the index over (IDX-6, IDX-7). */
 export const deploymentIdentity = (d: Deployment) => `${d.loan.scriptHash}@${d.deployedAt}`;

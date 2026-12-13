@@ -59,24 +59,48 @@ clean:
 # Runs every component's `check` (format, lint, types, tests, audit), then the
 # repo-wide secret and static-analysis scans. A component without a `check`
 # target yet is reported and skipped, so a track never blocks another.
+# What the others read is made first: the blueprint (off-chain's tests), each
+# package's node_modules and the SDK's dist/ (frontend, demo). Backend's tests run
+# next, alone: test/perf.test.ts times a request against a 50 ms budget, which a busy
+# CPU misses. Then two lanes run side by side (scripts/par.sh): the TypeScript
+# components one after another, each running its own steps in parallel, and on-chain,
+# landing and the two scans. More at once oversubscribes the CPU and slows the tests
+# towards their timeouts. Semgrep skips coverage/, the HTML reports vitest writes while
+# it scans. Every check runs even after one fails; the gate fails if any did.
 check:
     #!/usr/bin/env bash
     set -euo pipefail
-    for dir in on-chain off-chain backend frontend demo landing; do
-      if [ -f "$dir/Justfile" ] && just -f "$dir/Justfile" --summary | tr ' ' '\n' | grep -qx check; then
-        echo "▶ $dir · check"
-        just -f "$dir/Justfile" check
-      else
-        echo "· $dir · no check target yet, skipped"
-      fi
-    done
-    echo "▶ secrets · gitleaks"
-    gitleaks detect --no-banner --redact --source .
+    has_check() { [ -f "$1/Justfile" ] && just -f "$1/Justfile" --summary | tr ' ' '\n' | grep -qx check; }
+    lane() { # the components' checks (dir or dir:recipe), one after another; fails if any failed
+      local cmd="rc=0" dir recipe
+      for item in "$@"; do
+        dir=${item%%:*}; recipe=check; [ "$item" = "$dir" ] || recipe=${item#*:}
+        if has_check "$dir"; then cmd+="; echo '▶ $dir · $recipe'; just -f $dir/Justfile $recipe || rc=1"
+        else echo "· $dir · no check target yet, skipped" >&2; fi
+      done
+      echo "$cmd"
+    }
+    echo "▶ blueprint, packages and SDK build"
+    just -f on-chain/Justfile build
+    installs=()
+    for d in off-chain backend frontend demo; do installs+=("cd $d && sh ../scripts/npm-ci.sh"); done
+    bash scripts/par.sh "${installs[@]}"
+    just -f off-chain/Justfile build
+    backend_tests=0
+    if has_check backend; then
+      echo "▶ backend · check-tests (alone)"
+      just -f backend/Justfile check-tests || backend_tests=1
+    fi
+    scans="echo '▶ secrets · gitleaks'; gitleaks detect --no-banner --redact --source . || rc=1"
     existing=$(for d in off-chain backend frontend demo; do if [ -d "$d/src" ]; then echo "$d"; fi; done)
     if [ -n "$existing" ]; then
-      echo "▶ static analysis · semgrep"
-      semgrep scan --quiet --error --metrics=off --config p/typescript --config p/secrets --config p/nodejsscan --exclude node_modules --exclude dist $existing
+      scans+="; echo '▶ static analysis · semgrep'; semgrep scan --quiet --error --metrics=off --config p/typescript --config p/secrets --config p/nodejsscan --exclude node_modules --exclude dist --exclude coverage $(echo $existing) || rc=1"
     fi
+    echo "▶ checks and scans, in two lanes"
+    bash scripts/par.sh \
+      "TypeScript components :: $(lane off-chain frontend demo backend:check-static); exit \$rc" \
+      "on-chain, landing, secrets, static analysis :: $(lane on-chain landing); $scans; exit \$rc"
+    [ "$backend_tests" = 0 ] || { echo "✗ backend tests failed (above)"; exit 1; }
     echo "✓ check passed"
 
 # --- Frontend ---

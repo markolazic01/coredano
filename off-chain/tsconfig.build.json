@@ -6,6 +6,8 @@
     "declarationMap": true,
     "sourceMap": true,
     "outDir": "dist",
+    "incremental": true,
+    "tsBuildInfoFile": "dist/.tsbuildinfo",
     "rootDir": "src"
   },
   "include": ["src"],

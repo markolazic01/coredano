@@ -16,7 +16,6 @@ import {
 } from "./chain.js";
 import { encodePositionDatum } from "./codec.js";
 import { cborOf, con } from "./data.js";
-import { YieldLoanError } from "./errors.js";
 import { lenderTokenName, stateTokenName } from "./ids.js";
 import { positionAddress } from "./scripts.js";
 import { FakeChain } from "./test/chain.js";
@@ -24,6 +23,7 @@ import { deployment, priceAt, settings, terms } from "./test/fixtures.js";
 import { Scenario } from "./test/scenario.js";
 import { withDatum, withValue } from "./test/view.js";
 import type { Ctx } from "./types.js";
+import { refused } from "./test/refused.js";
 
 const genesisFetcher = (genesis: unknown): IFetcher =>
   ({
@@ -35,16 +35,6 @@ function liveUtxo(s: Scenario, ref: { txHash: string; outputIndex: number }): UT
   const found = s.chain.live.get(`${ref.txHash}#${String(ref.outputIndex)}`);
   if (found === undefined) throw new Error("not live");
   return found;
-}
-
-async function refused(promise: Promise<unknown>): Promise<YieldLoanError> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof YieldLoanError) return error;
-    throw error;
-  }
-  throw new Error("expected a refusal");
 }
 
 describe("network and horizon", () => {
