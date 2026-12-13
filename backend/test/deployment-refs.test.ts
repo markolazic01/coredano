@@ -17,6 +17,7 @@ describe("deployment file: reference scripts survive parsing", () => {
       outputIndex: expect.any(Number) as unknown,
     });
     expect(d.settings.referenceScript).toBeDefined();
+    expect(d.settings.applyDelayMs).toEqual(expect.any(Number));
   });
 
   it("still loads an older file without them", () => {

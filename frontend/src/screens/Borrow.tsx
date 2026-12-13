@@ -112,8 +112,13 @@ function BorrowBody({
               if (list.length === 0) {
                 return (
                   <div className="borrow-empty">
-                    <p>No offers yet.</p>
-                    <Link to="/lend">Be the first lender →</Link>
+                    <p className="borrow-empty-title">No offers yet</p>
+                    <p className="borrow-empty-sub">
+                      Lenders post offers here.
+                    </p>
+                    <Link className="borrow-empty-link" to="/lend">
+                      Be the first lender →
+                    </Link>
                   </div>
                 );
               }
@@ -148,8 +153,9 @@ function BorrowBody({
               return (
                 <>
                   {p !== null && !p.fresh && (
-                    <p className="notice borrow-notice" role="status">
-                      Price updating. Try again in a minute.
+                    <p className="borrow-notice" role="status">
+                      <span className="borrow-notice-dot" aria-hidden="true" />
+                      Updating the ADA price · new loans open shortly
                     </p>
                   )}
                   {book.closestShortLovelace !== null && (
@@ -160,15 +166,21 @@ function BorrowBody({
                   )}
                   {book.rows.length === 0 ? (
                     <div className="borrow-empty">
-                      <p>No offers for this term.</p>
-                      <Button
-                        size="sm"
+                      <p className="borrow-empty-title">
+                        No offers for this term
+                      </p>
+                      <p className="borrow-empty-sub">
+                        Try another term, or see every offer.
+                      </p>
+                      <button
+                        type="button"
+                        className="borrow-empty-link"
                         onClick={() => {
                           setTermDays("any");
                         }}
                       >
-                        Show all
-                      </Button>
+                        Show all offers
+                      </button>
                     </div>
                   ) : (
                     <OfferTable

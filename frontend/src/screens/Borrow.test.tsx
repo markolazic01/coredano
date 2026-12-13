@@ -145,9 +145,11 @@ describe("Borrow: the offer book (only waiting offers)", () => {
     expect(await rows()).toHaveLength(1);
     await userEvent.click(screen.getByRole("radio", { name: "30 d" }));
     expect(
-      await screen.findByText("No offers for this term."),
+      await screen.findByText("No offers for this term"),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Show all" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show all offers" }),
+    );
     expect(await rows()).toHaveLength(1);
     expect(screen.getByRole("radio", { name: "All" })).toBeChecked();
   });
@@ -168,7 +170,7 @@ describe("Borrow: the offer book (only waiting offers)", () => {
       ),
     );
     renderApp("/");
-    expect(await screen.findByText("No offers yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No offers yet")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Be the first lender →" }),
     ).toHaveAttribute("href", "/lend");
@@ -188,9 +190,12 @@ describe("Borrow: the offer book (only waiting offers)", () => {
     );
     renderApp("/", { wallet: richWallet(4120) });
     expect(
-      await screen.findByText("Price updating. Try again in a minute.", {
-        selector: "p.notice",
-      }),
+      await screen.findByText(
+        "Updating the ADA price · new loans open shortly",
+        {
+          selector: "p.borrow-notice",
+        },
+      ),
     ).toBeInTheDocument();
     await waitFor(async () => {
       expect((await rows())[0]).toHaveTextContent("Price updating");

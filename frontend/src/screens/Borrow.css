@@ -138,18 +138,83 @@
 .borrow-act .yl-btn {
   text-decoration: none;
 }
+/* The price is being refreshed: a quiet status line, not a paragraph. */
 .borrow-notice {
-  margin: var(--sp-2) var(--sp-2) var(--sp-3);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: var(--sp-1) var(--sp-2) var(--sp-3);
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  color: var(--muted);
 }
+.borrow-notice-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: yl-pulse 1.6s var(--ease) infinite;
+}
+@keyframes yl-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+/* Empty: centred, a title, one line, one quiet link. */
 .borrow-empty {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--sp-3);
-  padding: var(--sp-6) var(--sp-5);
+  align-items: center;
+  gap: 6px;
+  padding: var(--sp-8, 48px) var(--sp-5);
+  text-align: center;
 }
 .borrow-empty p {
   margin: 0;
+}
+.borrow-empty-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.borrow-empty-sub {
+  font-size: var(--fs-caption);
+  color: var(--muted);
+}
+.borrow-empty-link {
+  margin-top: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.borrow-empty-link:hover {
+  background: var(--accent-soft);
+}
+.borrow-empty-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+/* The offers card hugs its content (it stretched to the side column's height). */
+.borrow-offers {
+  align-self: start;
+}
+@media (prefers-reduced-motion: reduce) {
+  .borrow-notice-dot {
+    animation: none;
+  }
 }
 .borrow-foot {
   margin: 0;

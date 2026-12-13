@@ -43,6 +43,7 @@ export const deploymentSchema = z.object({
     policyId: hex(28),
     tokenName: hex(),
     referenceScript: utxoRef.optional(),
+    applyDelayMs: z.number().int().min(0).optional(),
   }),
   price: z.object({
     scriptHash: hex(28),
