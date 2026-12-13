@@ -125,7 +125,7 @@ test('UC1/UC2: both poses, unfolding surface and split have finite vertices and 
 })
 test('UC1/UC2: all referenced local media, pages, scripts and jump targets exist', () => {
   const root = new URL('../public/', import.meta.url)
-  for (const file of ['index.html', 'style.css']) {
+  for (const file of ['index.html', 'style.css', 'alpine.css']) {
     const text = readFileSync(new URL(file, root), 'utf8')
     for (const [, path] of text.matchAll(/(?:src="|href="|url\(['"]?)([^'"\s)]+)/g)) {
       if (path.startsWith('#')) {
@@ -147,7 +147,14 @@ test('UC4/UC5/UC6: one terms step distinguishes reposting from renewal, with det
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
   const chapters = html.match(/<ol class="chapters">([\s\S]*?)<\/ol>/)[1]
   assert.equal(chapters.match(/<li\b/g).length, 3)
-  assert.match(chapters, /<p>Borrowers lock ADA worth more than the loan\. Lenders can get repaid, post a new offer, or let the same loan renew\./)
+  const loan = html.slice(html.indexOf('id="loan-step"'), html.indexOf('id="yield-step"'))
+  assert.match(loan, /borrower locks ADA worth more than the loan/)
+  assert.match(loan, /data-route="once">Pay back/)
+  assert.match(loan, /data-route="repeat">Keep lending/)
+  assert.match(loan, /data-route="renew">Auto-renew/)
+  const routes = readFileSync(new URL('../public/alpine.mjs', import.meta.url), 'utf8')
+  assert.match(routes, /reopens after each repayment until the lender’s end date.*needs a borrower/)
+  assert.match(routes, /same loan continues until either side gives notice/)
   const faq = html.match(/<details name="faq"><summary>Can I keep lending automatically\?[\s\S]*?<\/details>/)[0]
   assert.match(faq, /Pay back<\/strong> ends the loan on repayment/)
   assert.match(faq, /Keep lending<\/strong>.*until your chosen date.*needs a borrower/)

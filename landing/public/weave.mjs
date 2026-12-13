@@ -42,7 +42,8 @@ export function ribbon(n = 360, strands = 14, profile = 0) {
     roll = 0,
     tilt = 0,
     side = 0,
-    trim = 0
+    trim = 0,
+    rewards = 0
   const theta = (u) => (u + (1 - u) * trim) * tau
   function spine(u) {
     let t = theta(u),
@@ -72,11 +73,12 @@ export function ribbon(n = 360, strands = 14, profile = 0) {
     ;[x, y] = spin(x, y, -0.395 + 0.056 * sin(time * 0.45) + 0.31 * side)
     return [
       lerp(x, (u - 0.5) * 1220, mode),
-      lerp(y, 38 * sin(u * tau * 1.25 + p * 0.71), mode),
+      lerp(y, 54 * (1 - ((u - 0.5) * 1220 / 429) ** 2) + 32 * rewards * sin(u * tau * 1.25 + p * 0.71), mode),
       lerp(z, 34 * cos(t + p * 0.82), mode),
     ]
   }
-  function frame(t, spread = 0, rx = 0, ry = 0, borrow = 0, split = 0, rewards = 0) {
+  function frame(t, spread = 0, rx = 0, ry = 0, borrow = 0, split = 0, rewardMix = 0) {
+    rewards = rewardMix
     time = t
     trim = 0.5 * ease(spread / 0.82)
     mode = ease((spread - 0.37) / 0.63)
@@ -118,7 +120,7 @@ export function ribbon(n = 360, strands = 14, profile = 0) {
       ;[c, f] = spin(c, f, angle)
       const size = lerp(
         (profile === 2 ? 208 : profile % 2 ? 334 : 190) + 18 * cos(phi * 3 - t * 0.49),
-        96,
+        24 + 70 * rewards,
         mode,
       )
       const step = size / strands

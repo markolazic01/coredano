@@ -1,3 +1,4 @@
+import { alpine } from './alpine.mjs'
 import { setupTokens } from './tokens.mjs'
 import { setupFilm } from './film.mjs'
 import { estimate, openingPrice, rewardSnapshots } from './loan.mjs'
@@ -39,7 +40,7 @@ const syncPreviews = setupFilm(movie, reduced, () => paused, schedule)
 const claim = $('.claim')
 const lender = claim.innerHTML
 const borrower =
-  '<h1>Borrow USDCx.<br><em>Keep your ADA.</em></h1><p>Your ADA stays locked. Its <strong>staking rewards</strong> pay your lender. You keep your vote.</p>'
+  '<h1>Borrow USDCx<br><em>Keep your vote</em></h1><p>Lock ADA without selling it. Your lender gets a share of its <strong>staking rewards</strong>.</p>'
 for (const b of all('.choose button'))
   b.onclick = () => {
     if (root.dataset.side === b.dataset.role) return
@@ -51,6 +52,7 @@ for (const b of all('.choose button'))
     history.replaceState(history.state, '', url)
     for (const item of all('.choose button')) item.setAttribute('aria-pressed', String(item === b))
     claim.innerHTML = borrow ? borrower : lender
+    journey.chooseSide(borrow)
     $('#start span').textContent = borrow ? 'Borrow USDCx' : 'Lend USDCx'
     $('#start').href = $('[data-app]').href = borrow ? 'app/' : 'app/lend'
     if (!reduced.matches && !paused) {
@@ -189,10 +191,17 @@ update()
 // Banknote line engravings
 for (const [i, seal] of all('.seal').entries()) {
   let lines = ''
-  for (let k = 0; k < 32; k++) {
-    const angle = (k * 180) / 32
-    lines +=
-      '<ellipse rx="' + (i ? 146 : 140) + '" ry="' + (i ? 61 : 54) + '" transform="rotate(' + angle + ')"/>'
+  // Interlaced, phase-shifted petals. The two sides have different engravings.
+  const petals = i ? 10 : 12
+  for (let k = 0; k < 26; k++) {
+    const phase = (k / 26) * 2 * Math.PI
+    let d = ''
+    for (let j = 0; j < 240; j++) {
+      const t = (j / 240) * 2 * Math.PI
+      const radius = 98 + 36 * Math.cos(phase) + 10 * Math.cos(t * petals + phase * 3)
+      d += (j ? 'L' : 'M') + (Math.cos(t) * radius).toFixed(1) + ' ' + (Math.sin(t) * radius).toFixed(1)
+    }
+    lines += '<path d="' + d + 'Z"/>'
   }
   seal.innerHTML = '<svg viewBox="-150 -190 300 380">' + lines + '</svg>'
 }
@@ -207,6 +216,7 @@ const lenderDisc = $('.disc.lender'),
   arc = $('#arc'),
   stageFoot = $('.stage-foot')
 const setTokenScene = setupTokens($('.notes'), stageFoot, reduced, () => paused)
+const journey = alpine(stage, reduced, () => paused, schedule)
 const snapshots = rewardSnapshots.slice(1).map((s) => number(s.net) + ' ADA by day ' + s.days)
 $('#reward-summary').textContent =
   ' Estimated net rewards for this example are ' + snapshots.join(', ') + '.'
@@ -218,7 +228,8 @@ function paintReceipt(seconds) {
   const { pulse, amount, fraction, days, hit } = transferAt(seconds)
   const text = amount.toFixed(2)
   if (balance.textContent !== text) balance.textContent = text
-  const caption = 'Day ' + days + ' of 90 · Estimated net rewards'
+  const caption =
+    hit > 0.0001 ? 'Receiving ADA · Estimated net rewards' : 'Day ' + days + ' of 90 · Estimated net rewards'
   if (stageFoot.textContent !== caption) stageFoot.textContent = caption
   const offset = String(100 * (1 - fraction))
   if (arc.getAttribute('stroke-dashoffset') !== offset) {
@@ -246,20 +257,18 @@ function showStep(index) {
   $('#flow-amount').textContent = step === 1 ? 'ADA staking rewards' : '1,000 USDCx'
   stageFoot.textContent = captions[index]
   setTokenScene(index === 2, steps[index].querySelector('button'))
+  journey.change(index)
   if (!paused && !reduced.matches && index < 2) slideIn($('#flow-amount'), index === 0 ? 1 : -1)
 }
 steps.forEach((li, i) => {
   const button = li.querySelector('button')
   button.setAttribute('aria-expanded', String(i === 0))
-  button.onclick = () => goToStep(i, paused)
+  button.onclick = () => {
+    history.replaceState(history.state, '', ['#mechanism', '#rewards', '#tokens'][i])
+    goToStep(i, paused)
+  }
 })
 function goToStep(i, instant) {
-  if (i === 1 && step === 1) {
-    rewardTime = 0
-    // Keep an explicit replay independent of the prior scroll position.
-    previousProgress = 1
-    if (!manual.matches) instant = true
-  }
   const { top, height } = mech.getBoundingClientRect()
   if (manual.matches) showStep(i)
   if (!manual.matches || instant)
@@ -378,6 +387,7 @@ function tick(now) {
   const arrival = fixed ? 1 : ease((move - 0.68) / 0.32)
   stage.style.setProperty('--arrival', arrival * (manual.matches ? 1 : 1 - ease((p - 0.59) / 0.065)))
   stage.style.setProperty('--caption', arrival)
+  journey.tick(dt, animate, entrance, step === 0 && arrival > 0.3, fixed)
   if (!visible) return
   const speed = animate ? 1 - Math.exp(-dt * 5.2) : 1
   x = mix(x, tx, speed)
@@ -430,12 +440,13 @@ if (new URLSearchParams(location.search).get('side') === 'borrow') {
   $('[data-role="borrow"]').click()
 }
 function openChapter() {
+  if (location.hash === '#mechanism') goToStep(0, true)
   if (location.hash === '#rewards') goToStep(1, true)
   if (location.hash === '#tokens') goToStep(2, true)
 }
 window.addEventListener('hashchange', openChapter)
 window.addEventListener('pageshow', () => {
-  if (['#rewards', '#tokens'].includes(location.hash))
+  if (['#mechanism', '#rewards', '#tokens'].includes(location.hash))
     document.fonts.ready.then(() => requestAnimationFrame(openChapter))
 })
 
