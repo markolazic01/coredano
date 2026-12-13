@@ -248,3 +248,10 @@ the same loan. Verified two lines of copy at 375px and 1280px.
 `just check` ended with `✓ check passed`. After reordering the two sentences,
 `just -f landing/Justfile check` ended with `pass 24`, `fail 0`.
 No interface requests.
+
+## 13 Dec · Lender wording (UC4, UC5, UC6)
+
+The lender sentence now distinguishes a new offer from renewal of the same loan.
+The first step fits in two lines at 1280px and three at 375px. The test checks
+the wording and step count. All 24 landing tests passed and the root
+`just check` ended with `✓ check passed`. No interface requests.

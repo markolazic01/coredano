@@ -147,7 +147,7 @@ test('UC4/UC5/UC6: one terms step distinguishes reposting from renewal, with det
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
   const chapters = html.match(/<ol class="chapters">([\s\S]*?)<\/ol>/)[1]
   assert.equal(chapters.match(/<li\b/g).length, 3)
-  assert.match(chapters, /<p>Borrowers lock ADA worth more than the loan\. Lend once, repeat your offer, or auto-renew\./)
+  assert.match(chapters, /<p>Borrowers lock ADA worth more than the loan\. Lenders can get repaid, post a new offer, or let the same loan renew\./)
   const faq = html.match(/<details name="faq"><summary>Can I keep lending automatically\?[\s\S]*?<\/details>/)[0]
   assert.match(faq, /Pay back<\/strong> ends the loan on repayment/)
   assert.match(faq, /Keep lending<\/strong>.*until your chosen date.*needs a borrower/)
