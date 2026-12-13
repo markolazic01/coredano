@@ -1,0 +1,40 @@
+# The toolchain `just check` and `just deep` need, at the versions the repo builds with:
+# node from the packages' `engines`, aiken from on-chain/aiken.toml, and the versions of just,
+# gitleaks and semgrep the gate was written against (`just doctor` checks the same tools
+# locally). npm's download cache and aiken's package cache are kept between runs.
+name: toolchain
+description: Install the pinned toolchain for the quality gate
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "24" # engines: node >=24 in backend/ and demo/
+        cache: npm
+        cache-dependency-path: |
+          */package-lock.json
+          tools/arch/package-lock.json
+    - uses: aiken-lang/setup-aiken@v1
+      with:
+        version: v1.1.24 # on-chain/aiken.toml, compiler
+    - uses: extractions/setup-just@v3
+      with:
+        just-version: "1.51.0"
+    - name: Cache aiken packages
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/aiken
+          on-chain/build/packages
+        key: aiken-v1.1.24-${{ hashFiles('on-chain/aiken.lock') }}
+    - name: Install gitleaks 8.30.1
+      shell: bash
+      run: |
+        curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+          | tar -xz -C /usr/local/bin gitleaks
+        gitleaks version
+    - name: Install semgrep 1.188.0
+      shell: bash
+      run: |
+        pipx install semgrep==1.188.0
+        semgrep --version

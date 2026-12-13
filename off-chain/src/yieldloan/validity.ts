@@ -1,6 +1,4 @@
-// Validity ranges, in slots, and the times they fix. On-chain the bounds are
-// the POSIX times the slots start at, so every time (opened_at, due) is
-// computed from the rounded slot, never from the wall clock.
+// On-chain bounds are slot start times, so opened_at/due come from the rounded slot, not the wall clock.
 import { slotAt, timeAt, type NetworkInput } from "@meshsdk/core";
 
 import { YieldLoanError } from "./errors.js";
@@ -11,10 +9,7 @@ export const LAG_MS = 30_000;
 /** How long a built transaction stays valid: time to sign and submit. */
 export const TTL_MS = 180_000;
 
-/**
- * The part of the node's forecast horizon a range may use. The horizon is counted from the tip,
- * which lags the wall clock, so a third is kept back.
- */
+/** The tip lags the wall clock, so a third of the forecast horizon is kept back. */
 export const usableHorizonMs = (horizonMs: number): number => Math.floor((horizonMs * 2) / 3);
 
 /** The submit margin, capped at half the usable horizon (a devnet's is only minutes). */

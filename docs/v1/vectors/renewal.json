@@ -1,0 +1,50 @@
+{
+  "rule": "spec/v1.md 4.1 Due date: period k ends at opened_at + k × term_ms; nextPeriodEnd is the next one strictly after now. noticeBy is the last moment a notice given now still reaches: (the due date GiveNotice would set now, spec 12.6) - notice_ms, so once this period's notice point has passed it moves to the next period.",
+  "cases": [
+    {
+      "case": "at opening",
+      "openedAt": 1000,
+      "termMs": 100,
+      "noticeMs": 30,
+      "now": 1000,
+      "nextPeriodEnd": 1100,
+      "noticeBy": 1070
+    },
+    {
+      "case": "just before a period end, notice still possible",
+      "openedAt": 1000,
+      "termMs": 100,
+      "noticeMs": 30,
+      "now": 1070,
+      "nextPeriodEnd": 1100,
+      "noticeBy": 1070
+    },
+    {
+      "case": "exactly on a period end: the next one",
+      "openedAt": 1000,
+      "termMs": 100,
+      "noticeMs": 30,
+      "now": 1100,
+      "nextPeriodEnd": 1200,
+      "noticeBy": 1170
+    },
+    {
+      "case": "several periods in",
+      "openedAt": 1000,
+      "termMs": 100,
+      "noticeMs": 30,
+      "now": 1342,
+      "nextPeriodEnd": 1400,
+      "noticeBy": 1370
+    },
+    {
+      "case": "past this period's notice point: the next period",
+      "openedAt": 1000,
+      "termMs": 100,
+      "noticeMs": 30,
+      "now": 1080,
+      "nextPeriodEnd": 1100,
+      "noticeBy": 1170
+    }
+  ]
+}

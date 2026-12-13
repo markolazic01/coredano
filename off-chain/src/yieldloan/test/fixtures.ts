@@ -1,7 +1,4 @@
-// Test fixtures: a deployment derived from the root blueprint (the stub until
-// the on-chain streams land; swap the blueprint and every test still builds,
-// since unit tests never evaluate scripts), deterministic keys and addresses,
-// Settings and price values from INTERFACES.md section 6 (devnet column).
+// Fixtures from the root blueprint (unit tests never evaluate scripts) and INTERFACES.md 6 (devnet).
 import { customNetwork, serializeData, type UTxO } from "@meshsdk/core";
 
 import blueprintJson from "../../../../blueprint/plutus.json" with { type: "json" };
@@ -146,7 +143,6 @@ export const deployment: Deployment = {
     treasuryShareBps: 1000,
   },
 };
-/** The devnet Settings of INTERFACES.md section 6. */
 export const settings: ProtocolSettings = {
   version: 1,
   principal,

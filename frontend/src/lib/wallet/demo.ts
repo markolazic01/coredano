@@ -1,5 +1,4 @@
-// Devnet demo wallets: funded accounts held in the browser. They must never
-// exist on preprod (QUALITY.md, Security rules: Frontend).
+// Devnet demo wallets held in the browser; never on preprod (QUALITY.md, Security rules: Frontend).
 import type { CreateMeshWalletOptions } from "@meshsdk/wallet";
 import type { UTxO } from "@meshsdk/common";
 import type { Network } from "../env";

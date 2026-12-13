@@ -1,7 +1,4 @@
-// Node-only: the price updater (spec/v1.md section 4.3). Quotes ADA/USD from
-// at least two public sources, takes the median, and proposes or applies the
-// admin price record through the SDK builders. The decision is the pure
-// `priceDecision` (src/yieldloan/updater.ts); this file only does I/O.
+// Node-only price updater I/O (spec/v1.md 4.3); decisions in src/yieldloan/updater.ts.
 import { deserializeAddress, type MeshWallet } from "@meshsdk/core";
 
 import { nowOf, readPrice } from "../yieldloan/chain.js";
@@ -42,10 +39,7 @@ const fetchJson: FetchJson = async (url) => {
   return response.json();
 };
 
-/**
- * The median ADA/USD over `sources`; null when fewer than two answer with a usable number. A
- * failing source is skipped, never fatal.
- */
+/** Median ADA/USD; null when fewer than two sources answer. A failing source is skipped. */
 export async function fetchAdaUsd(
   sources: string[],
   get: FetchJson = fetchJson,

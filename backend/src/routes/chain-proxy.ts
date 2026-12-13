@@ -2,11 +2,7 @@ import type { Context, Hono } from "hono";
 import { ApiError } from "../http/errors.js";
 import { RateLimiter } from "../http/rate-limit.js";
 
-/**
- * Forwards one request to the Blockfrost-compatible indexer, adding the project id server-side.
- * The browser builds transactions with the SDK, which needs fresh chain reads; this keeps the
- * provider key out of the bundle (QUALITY.md, Security rules: Frontend).
- */
+/** Forwards to the indexer, adding the project id server-side (QUALITY.md, Security rules: Frontend). */
 export type ChainForward = (
   path: string,
   init: { method: "GET" | "POST"; body?: ArrayBuffer; contentType?: string },
@@ -43,11 +39,7 @@ const MAX_BODY_BYTES = 32_768;
 export function chainProxyRoutes(app: Hono, deps: ChainProxyDeps): void {
   const perIp = new RateLimiter(600, 60_000, deps.now);
 
-  /**
-   * QA-5: is a transaction on chain? `{ confirmed }` with 200 either way, so polling a pending
-   * transaction does not log a 404 in the browser on every try (the proxied `/txs/<hash>` keeps
-   * Blockfrost's 404 for the SDK).
-   */
+  /** QA-5: `{ confirmed }` with 200 either way, so polling logs no browser 404. */
   app.get(`${PREFIX}/tx-status/:hash`, async (c) => {
     const hash = c.req.param("hash");
     if (!new RegExp(`^${hex(32)}$`).test(hash)) {
@@ -104,7 +96,6 @@ export function chainProxyRoutes(app: Hono, deps: ChainProxyDeps): void {
   });
 }
 
-/** A `ChainForward` over the indexer's base URL. */
 export function indexerForward(
   baseUrl: string,
   projectId: string | undefined,

@@ -1,7 +1,4 @@
-// Chain reads (INTERFACES.md section 3.3): Settings, the price record, a
-// position and its stake account, all through the injected fetcher. Settings
-// and the price record are found by their NFT, never by a stored reference:
-// propose and apply move them.
+// Chain reads (INTERFACES.md 3.3). Settings and price are found by NFT: propose/apply move them.
 import {
   customNetwork,
   YaciProvider,
@@ -31,10 +28,7 @@ import type {
   Unit,
 } from "./types.js";
 
-/**
- * A fetcher over any Blockfrost-compatible base URL with no key in it, such as the backend's
- * `/api/chain` proxy. YaciProvider states no network, so a builder for any network accepts it.
- */
+/** Fetcher over a keyless Blockfrost-compatible URL; YaciProvider states no network. */
 export function chainFetcher(baseUrl: string): IFetcher {
   return new YaciProvider(`${baseUrl.replace(/\/+$/, "")}/`);
 }
@@ -90,7 +84,6 @@ export async function horizonOf(ctx: Ctx): Promise<number> {
   return ctx.network === "devnet" ? devnetHorizonMs(ctx.fetcher) : HORIZON_MS[ctx.network];
 }
 
-/** The network a builder needs: public ones by name, a devnet with its clock read from the chain. */
 export async function networkFor(network: Network, fetcher: IFetcher): Promise<NetworkInput> {
   return network === "devnet" ? devnetConfig(fetcher) : network;
 }
@@ -101,14 +94,12 @@ export async function networkOf(ctx: Ctx): Promise<NetworkInput> {
 
 export const nowOf = (ctx: Ctx): number => (ctx.now ?? Date.now)();
 
-/** The quantity of `unit` in a UTxO. */
 export function quantityOf(utxo: UTxO, unit: Unit): bigint {
   return utxo.output.amount
     .filter((a) => a.unit === unit)
     .reduce((sum, a) => sum + BigInt(a.quantity), 0n);
 }
 
-/** The units under `policyId` a UTxO holds, with their quantities. */
 function tokensUnder(utxo: UTxO, policyId: Hex): { name: Hex; quantity: bigint }[] {
   return utxo.output.amount
     .filter((a) => a.unit !== "lovelace" && a.unit.startsWith(policyId))
@@ -197,7 +188,6 @@ export async function readSettingsProposal(ctx: Ctx): Promise<{
   }
 }
 
-/** The price record, by its NFT, with the pending proposal if any. */
 export async function readPrice(ctx: Ctx): Promise<{
   price: PriceRecord;
   utxo: UTxO;
@@ -219,11 +209,7 @@ export async function readPrice(ctx: Ctx): Promise<{
   }
 }
 
-/**
- * A position from a UTxO, or null for anything that is not an authentic position: exactly one
- * token of the loan policy, a state token, at the address its state requires, with an inline
- * datum that decodes.
- */
+/** A position from a UTxO, or null unless authentic (one loan-policy state token, right address, datum). */
 export function decodePosition(utxo: UTxO, deployment: Deployment): Position | null {
   const policy = deployment.loan.policyId;
   const tokens = tokensUnder(utxo, policy);

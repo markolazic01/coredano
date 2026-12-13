@@ -1,10 +1,4 @@
-// The side-by-side price keeper (`DEMO_PROFILE=side`, the backend's updater off): keeps the
-// price record fresh and applies `<runDir>/price-target.json`, which the e2e specs and
-// `just -f demo/Justfile price <usd>` write. Every price write goes through this one process.
-//
-//   npx tsx src/price-keeper.ts            # loop (started by scripts/up.sh in the side profile)
-//   npx tsx src/price-keeper.ts set 0.52   # write a target and exit
-//   npx tsx src/price-keeper.ts stale      # ask for a stale record (EC-01); `fresh` lifts it
+// Side-profile price keeper, the only price writer: applies `<runDir>/price-target.json`. `npx tsx src/price-keeper.ts [set <usd> | stale | fresh]`
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 

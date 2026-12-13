@@ -32,13 +32,47 @@ A component may have its own short `AGENTS.md` with its commands. Read it when y
 just doctor   # toolchain check; setup from a fresh clone: README.md, Run it locally
 just build    # on-chain first, so the blueprint exists
 just test     # all tests, including the devnet integration test
-just check    # the quality gate: format, lint, types, tests, audit, secrets, semgrep
-just hooks    # install the pre-commit hook
+just check    # the gate, about a minute: format, lint, types, tests, rule ids, architecture, budgets, deployments, audit, secrets, semgrep
+just deep     # slow checks: validator mutation testing, long fuzzing, model-based and formal checks (nightly in CI)
+just verify   # drives the real app on a running devnet stack (VERIFY_URL, default :5351), screenshots in demo/verify-artifacts/
 just demo     # devnet demo on http://localhost:5173 (stop: just demo-down; test: just e2e)
-just -f <dir>/Justfile --list    # a component's own targets (dev, demo, ...)
+just -f <dir>/Justfile --list    # a component's own targets
 ```
 
-Never run `yaci-devkit --version` or any bare `yaci-devkit` command: it kills a running devnet. Use `just demo` / `just demo-down`. While a demo is running, use its devnet only through its APIs with your own wallets, and bind only the ports `docs/v1/INTERFACES.md` section 8 gives your stream.
+CI (`.github/workflows/check.yml`) runs `just check` on every push and pull request to `master`; `deep.yml` runs `just deep` nightly.
+
+## How to work
+
+While working, run the fast checks of the component you touch (`just -f <dir>/Justfile check`, or its lint and the tests you changed). Run root `just check` once before you commit; slow tiers once at the end.
+
+- **Bug fix:** reproduce it, write the failing test named after its rule id, fix, `just check`.
+- **Feature:** spec first (`spec/v1.md`, `docs/v1/STATE_MACHINES.md` rows with ids), then code and tests together.
+- **Contract or transaction change** (`on-chain/`, `off-chain/src/yieldloan/tx/`): spec, then `just deep`, then the `interrogate` skill (`.claude/skills/interrogate/SKILL.md`) on the diff. Each finding it keeps comes with a command and its output and becomes a failing test named after its rule id. Update `on-chain/budgets.json` with `node scripts/check-budgets.mjs --update` only when a cost change is intended.
+- **UI change:** `just verify` against a devnet stack and look at the screenshots.
+- **A mistake that happens twice** gets a check, not a sentence here: architecture first, then a type, then a lint whose message names the fix, then a test. Show the check failing once on the real mistake, then add it to the table below.
+
+## What enforces each rule
+
+| Rule | Enforced by |
+|---|---|
+| Every `SM-`/`NP-`/`EC-`/`UC` id has a test in each layer its row names; named test files exist | `scripts/check-rule-ids.mjs` (just check) |
+| Standard Cardano attacks are refused (`SEC-02`..`SEC-14`) | `on-chain/lib/yieldloan/tests/attacks.ak` |
+| Every validator condition is killed by some test | `scripts/mutate-onchain.mjs`, `on-chain/mutants.allow` (just deep) |
+| Validator cost and size grow at most 5%; script at most 12 KiB | `scripts/check-budgets.mjs` + `on-chain/budgets.json`, `scripts/check-blueprint.mjs` |
+| Deployed script hashes equal the current build | `scripts/check-deployments.mjs` |
+| Our files and requests parse strictly; third-party responses stay tolerant with a reason | backend eslint (`z.object` banned), `backend/test/boundaries.test.ts` |
+| Duplicated pure rules agree with the spec in every component | `docs/v1/vectors/*.json` + `vectors.test.ts` per component |
+| Component boundaries: frontend imports SDK types only, apps never import each other, nothing imports `on-chain/`, no cycles, no test code in product code | dependency-cruiser `.dependency-cruiser.cjs` (`just arch`, self-tested) |
+| Dropdowns use `components/Select`; dates format only in `lib/format.ts`; errors reach the screen through `ErrorMessage`/`userMessage`; effects only in `src/app/` hooks or components | frontend eslint `local/*`, `frontend/src/lint.test.ts` |
+| No dated breadcrumbs in comments | eslint `yieldloan/no-dated-breadcrumbs` |
+| Layout: sheets fit the window, label rows don't wrap, background reaches the bottom | `frontend/src/styles.test.ts` (just check) and `just verify` (real browser) |
+| Never kill the devnet or use a bare `git stash` | `.claude/settings.json` PreToolUse hook `scripts/hooks/guard-bash.sh` (tested by `scripts/guard-bash.test.mjs`) |
+
+Judgment calls nothing enforces: comments only for rule ids, API contracts, external quirks and suppression reasons; plain words in the UI.
+
+## Hard limits
+
+Never run `yaci-devkit --version` or any bare `yaci-devkit` command: it kills a running devnet. Use `just demo` / `just demo-down`. While a demo is running, use its devnet only through its APIs with your own wallets, and bind only the ports `docs/v1/INTERFACES.md` section 8 gives your stream. Never commit secrets or a filled `.env`. Don't use `git stash` (worktrees share it); commit work in progress instead.
 
 ## Cardano knowledge
 

@@ -1,10 +1,4 @@
-// The seeding state machine: from what the backend says about a scenario's position, the
-// next action, a wait, done, or stuck. Pure, so a rerun after any interruption is provably
-// safe (tests: story.test.ts, ids DM-STY-*):
-//   DM-STY-01 a step counts as done from the position alone; a done step is never repeated
-//   DM-STY-02 a step is taken only when spec 4.1 allows it now; otherwise wait or stuck
-//   DM-STY-03 one round acts at most once per wallet (no two transactions race on its UTxOs)
-//   DM-STY-04 interrupted runs converge: every scenario reaches its `expect`, then no-op
+// The seeding state machine: position view -> next action, wait, done or stuck. Pure; rules DM-STY-* (story.test.ts).
 import type { PositionView } from "./api.js";
 import type { Scenario, StepKind } from "./scenarios.js";
 
@@ -161,11 +155,7 @@ export function planRound(
   return round;
 }
 
-/**
- * Whether a found position can still serve the scenario: not off its path, and not moved past
- * its end state by someone else (a visitor took a seeded offer, closed it, ...). An unusable one
- * is left alone and a rerun creates a fresh position for the scenario.
- */
+/** Whether a found position can still serve the scenario; an unusable one is left alone and replaced on rerun. */
 export function usable(
   s: Scenario,
   v: Seen,
@@ -191,11 +181,7 @@ export function meetsExpectation(s: Scenario, v: Seen | null): boolean {
   );
 }
 
-/**
- * Finds the scenario's position among all positions: same lender side (or its buyer), same
- * amount, term, ratio and end option, still usable (see `usable`). Several matches (an earlier
- * interrupted run created two) resolve to the most advanced one; the others are never acted on.
- */
+/** The scenario's usable position (same side, amount, term, ratio, end option); among several, the most advanced. */
 export function findPosition<V extends Seen & Pick<PositionView, "terms" | "id">>(
   s: Scenario,
   all: readonly V[],

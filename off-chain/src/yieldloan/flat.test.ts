@@ -1,7 +1,4 @@
-// Applying parameters to a compiled script (flat.ts). The loan validator takes the stake
-// template, a byte string of about 2.9 KB; MeshJS 2.0.1's applyParamsToScript kept only its first
-// 64 bytes, so the deployed loan script computed the wrong stake hash and every Create failed
-// SM-C05 on the devnet (found at integration).
+// MeshJS 2.0.1's applyParamsToScript truncated the ~2.9 KB stake template to 64 bytes (SM-C05).
 import { parseUPLC } from "@harmoniclabs/uplc";
 import { applyParamsToScript } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";

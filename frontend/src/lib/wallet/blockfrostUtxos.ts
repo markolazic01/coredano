@@ -1,5 +1,4 @@
-// UTxOs of an address from a Blockfrost-compatible API (the Yaci devnet's,
-// docs/stage1/CARDANO.md). Used only by the devnet demo wallets.
+// UTxOs of an address from a Blockfrost-compatible API (Yaci devnet); devnet demo wallets only.
 import type { UTxO } from "@meshsdk/common";
 import { z } from "zod";
 

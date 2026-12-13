@@ -1,5 +1,5 @@
-// Response shapes from docs/v1/INTERFACES.md section 4. Amounts arrive as
-// decimal strings in base units and become bigint; times are POSIX ms numbers.
+// Response shapes (docs/v1/INTERFACES.md 4): base-unit decimal strings become bigint; times are POSIX ms.
+// Not strict on purpose: the backend may add fields and an older app must keep working.
 import { z } from "zod";
 
 const amount = z
@@ -295,10 +295,7 @@ export const riskRowSchema = z.object({
   worstFallPct: z.number(),
 });
 
-/**
- * The deployment file (INTERFACES.md section 2). The app reads only the loan
- * address and the principal; the SDK gets the whole object, so the rest passes through.
- */
+/** The deployment file (INTERFACES.md 2): the app reads the loan address and principal; the rest passes through to the SDK. */
 export const deploymentSchema = z.looseObject({
   network: networkSchema,
   loan: z.looseObject({ address: z.string() }),
@@ -325,7 +322,6 @@ export const configSchema = z
     epochLengthMs: z.number(),
     explorerUrl: z.string().nullable(),
   })
-  // The principal is read everywhere; lift it to the top.
   .transform((c) => ({ ...c, principal: c.deployment.principal }));
 
 export const txHashSchema = z.object({ txHash: z.string() });
@@ -345,7 +341,6 @@ export const faucetStatusSchema = z.object({
 });
 export type FaucetStatus = z.output<typeof faucetStatusSchema>;
 export type FaucetAsset = "usdc" | "ada";
-/** POST /api/faucet */
 export const faucetClaimSchema = z.object({
   asset: z.enum(["usdc", "ada"]),
   txHash: z.string(),

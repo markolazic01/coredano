@@ -24,7 +24,6 @@ import { usePulse, type Loadable } from "./useApi";
 
 interface WalletState {
   machine: WalletMachine;
-  /** the connected wallet, or null */
   wallet: ConnectedWallet | null;
   /** what it can spend; loading until read */
   funds: Loadable<Funds> | null;
@@ -185,7 +184,6 @@ export function WalletProvider({
   return <WalletContext value={value}>{children}</WalletContext>;
 }
 
-/** The wallet's spendable ADA, tUSDC and collateral, re-read after each transaction. */
 function useFunds(
   wallet: ConnectedWallet | null,
   tick: number,

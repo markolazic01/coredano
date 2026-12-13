@@ -1,17 +1,11 @@
-// Stake accounts of the positions (spec 4.2): registration, pool, DRep, withdrawable balance,
-// rewards per epoch and withdrawals with their treasury share. Read from the chain by a job;
-// the API answers from SQLite.
+// Stake accounts of positions (spec 4.2), read by a job; the API answers from SQLite.
 import { DataError, asBytes, decodePlutusData } from "./cardano/plutus-data.js";
 import type { ChainReader, TxPoint, TxUtxos } from "./chain/types.js";
 import type { Deployment } from "./deployment.js";
 import type { JobOutcome } from "./jobs.js";
 import type { PositionRow, Store } from "./store.js";
 
-/**
- * The treasury share of a withdrawal: lovelace paid to the Settings treasury in outputs tagged
- * with this stake script's hash (inline datum `B stake_hash`, INTERFACES.md 1.3). Untagged or
- * other positions' outputs never count (NP-13).
- */
+/** Treasury share of a withdrawal: treasury outputs tagged `B stake_hash` (INTERFACES.md 1.3, NP-13). */
 export function treasuryShareIn(tx: TxUtxos, treasury: string, stakeHash: string): bigint {
   let total = 0n;
   for (const out of tx.outputs) {
@@ -37,10 +31,7 @@ export interface StakeSyncDeps {
   now: () => number;
 }
 
-/**
- * Refreshes stake accounts. Open positions always; a closed one once more after its Close, so the
- * Close's final withdrawal is recorded. One account's failure doesn't stop the others (JOB-1).
- */
+/** JOB-1: refreshes open positions, and a closed one once more for its final withdrawal. */
 export class StakeSync {
   constructor(private readonly deps: StakeSyncDeps) {}
 
@@ -51,7 +42,6 @@ export class StakeSync {
     return this.refresh([...ids]);
   }
 
-  /** Refreshes the given positions (open or just closed). */
   async refresh(ids: string[]): Promise<JobOutcome> {
     const deployment = this.deps.deployment();
     if (deployment === null) return "empty";
@@ -102,8 +92,7 @@ export class StakeSync {
         positionId: row.id,
         stakeHash: scriptHash,
         rewardAddress,
-        // Create registers the stake script and Close deregisters it (SM-C05, SM-X03): when the
-        // provider can't say, the position's existence does.
+        // SM-C05, SM-X03: when the provider can't say, registration follows the position's existence.
         registered: account?.registered ?? row.state !== "closed",
         pool: account?.pool ?? null,
         drep: account?.drep ?? null,

@@ -1,6 +1,4 @@
-// The time and money rules a view needs, straight from spec/v1.md sections 4.1 and 12 and
-// INTERFACES.md section 3.2. Pure: the API computes phases and actions without a chain call.
-// test/sdk-contract.test.ts compares these with the built SDK when it is present.
+// spec/v1.md 4.1, 12 and INTERFACES.md 3.2; test/sdk-contract.test.ts checks these against the SDK.
 import type {
   ActionId,
   ActiveDatum,
@@ -10,11 +8,7 @@ import type {
   PriceRecord,
 } from "./domain.js";
 
-/**
- * The least lovelace an Offer holds (SM-C06; the SDK's `MIN_RESERVE_LOVELACE`, the loan
- * validator's `min_reserve`). An offer holding less could be taken but never repaid: Repay must
- * leave exactly the reserve in the larger Ended output (external review 2, item 1).
- */
+/** Least lovelace an Offer holds (SM-C06; SDK `MIN_RESERVE_LOVELACE`, validator `min_reserve`). */
 export const MIN_RESERVE_LOVELACE = 3_000_000n;
 
 /** An offer the market may list: the loan it opens can always be repaid (SM-C06). */
@@ -50,12 +44,7 @@ export function claimFrom(d: PositionDatum): number | null {
   return repayWindow(d)?.to ?? null;
 }
 
-/**
- * A Renewable loan without notice: the next period end after `now` (period k ends at
- * `opened_at + k × term_ms`, spec 4.1) and the last moment a notice still makes that period end
- * the due date (`period end − notice_ms`, spec 12.6). `noticeBy` in the past means a notice now
- * lands on the following period end.
- */
+/** Renewable without notice: next period end after `now` and its notice deadline (spec 4.1, 12.6). */
 export function renewal(
   d: PositionDatum,
   now: number,
@@ -64,7 +53,7 @@ export function renewal(
   const elapsed = Math.max(0, now - d.openedAt);
   const k = Math.floor(elapsed / d.terms.termMs) + 1;
   const nextPeriodEnd = d.openedAt + k * d.terms.termMs;
-  return { nextPeriodEnd, noticeBy: nextPeriodEnd - d.clock.noticeMs };
+  return { nextPeriodEnd, noticeBy: noticeDue(d, now) - d.clock.noticeMs };
 }
 
 /** What GiveNotice with validity upper bound `upper` sets `due` to (spec 12.6). */
@@ -76,10 +65,7 @@ export function noticeDue(d: ActiveDatum, upper: number): number {
 
 const ceilDiv = (a: bigint, b: bigint) => (a + b - 1n) / b;
 
-/**
- * spec 4.1 Take: `max(min_collateral_lovelace, ceil(principal × ratio_bps × 1e6 × den /
- * (10000 × num)))`. The price is principal units per ADA.
- */
+/** spec 4.1 Take collateral; the price is principal units per ADA. */
 export function collateralFor(terms: LoanTerms, price: Pick<PriceRecord, "num" | "den">): bigint {
   if (price.num <= 0n || price.den <= 0n) throw new RangeError("price must be positive");
   const byPrice = ceilDiv(
@@ -98,14 +84,11 @@ export function termDays(termMs: number, dayMs: number): number | null {
 export interface ActionContext {
   /** Settings `paused`: blocks only Create and Take (SM-G05, EC-13). Null when unknown. */
   paused: boolean | null;
-  /** The stake account's withdrawable balance; a withdrawal is offered only when > 0. */
   withdrawableLovelace: bigint;
 }
 
 export interface Actions {
-  /** What the lender token's holder may do because of that token. */
   lender: ActionId[];
-  /** What the current borrower token's holder may do because of that token. */
   borrower: ActionId[];
   /** What anyone may do, token or not. A holder's buttons are `anyone` plus their side's list. */
   anyone: ActionId[];
@@ -113,10 +96,7 @@ export interface Actions {
 
 const NONE: Actions = { lender: [], borrower: [], anyone: [] };
 
-/**
- * The actions possible now (spec 4.1 transitions, 4.2 stake powers, STATE_MACHINES.md 1.3).
- * `closed` (state token burned) has none.
- */
+/** Actions possible now (spec 4.1, 4.2, STATE_MACHINES.md 1.3); `closed` has none. */
 export function actionsOf(d: PositionDatum | null, now: number, ctx: ActionContext): Actions {
   if (d === null) return NONE;
   const phase = phaseOf(d, now);

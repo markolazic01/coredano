@@ -96,7 +96,6 @@ interface Options {
   wallet?: ConnectedWallet | null;
 }
 
-/** The app's providers around `node`, with test dependencies. */
 export function renderWithProviders(node: ReactNode, opts: Options = {}) {
   return render(
     <DepsProvider deps={testDeps(opts.deps)}>

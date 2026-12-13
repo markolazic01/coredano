@@ -1,5 +1,4 @@
-// What a transaction will do, in plain words, shown before the wallet signs
-// (QUALITY.md, Security rules: Frontend; spec/v1.md sections 7 and 10).
+// What a transaction will do, in plain words, before the wallet signs (QUALITY.md, Security rules: Frontend; spec/v1.md 7, 10).
 import type { AppConfig, OfferRow, PositionView } from "../api/schemas";
 import {
   formatAda,
@@ -19,7 +18,6 @@ export type TxAction =
       kind: "create";
       terms: NewTerms;
       expiresAt: number;
-      /** the protocol's default pool; the app has no pool picker (owner decision, 12 Dec) */
       pool: string;
     }
   | {
@@ -59,7 +57,6 @@ export const TX_KINDS: readonly TxKind[] = [
   "transfer",
 ];
 
-/** One fact of a summary: a 1-3 word label, a value with its unit, an optional tip. */
 export interface SummaryRow {
   label: string;
   value: string;
@@ -69,21 +66,16 @@ export interface SummaryRow {
 export interface TxSummary {
   /** sheet title and the sign button: "Borrow 500 tUSDC" */
   title: string;
-  /** the facts before signing, as label / value rows (about six at most; owner decision, 12 Dec) */
   rows: SummaryRow[];
   /** stepper step 2: what the wallet will show */
   walletHint: string;
   /** the success headline (and toast), only once indexed: one short line */
   doneText: string;
-  /** the facts under it */
   doneRows: SummaryRow[];
-  /** the raw facts behind "Details": amounts, addresses */
   lines: SummaryRow[];
-  /** the repay window this transaction opens, for the calendar */
   repayWindow: { from: number; to: number } | null;
   /** one short warning line that protects money, shown above the sign button */
   warning: string | null;
-  /** its details, in a tip */
   warningTip: string | null;
 }
 
@@ -107,13 +99,8 @@ export const lenderShareText = (treasuryShareBps: number): string =>
 
 export interface SummaryCtx {
   now: number;
-  /** the wallet's address, when connected */
   address: string | null;
-  /**
-   * The built transaction's upper bound, once known (QA-2, QA-3). A Take opens the loan at it
-   * (`opened_at`), and GiveNotice counts the notice from it, so the done text and the toast use
-   * the chain's dates; before building, `now` stands in and the times are "about".
-   */
+  /** The built transaction's upper bound once known (QA-2, QA-3): a Take opens at it, GiveNotice counts from it; before building, `now` stands in. */
   validTo?: number | null;
 }
 

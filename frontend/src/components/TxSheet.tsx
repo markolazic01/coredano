@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useDeps } from "../app/deps";
-import { useTx } from "../app/tx";
+import { useTx } from "../app/txContext";
 import { useApi } from "../app/useApi";
 import { useConfig } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
@@ -33,7 +33,6 @@ export function explorerUrl(network: Network, txHash: string): string | null {
     : `https://${network}.cardanoscan.io/transaction/${txHash}`;
 }
 
-/** The fill / repay / claim / cancel sheet and its stepper (UX_SPEC.md section 7). */
 export function TxSheet() {
   const { state, dispatch } = useTx();
   const sheet = state.sheet;
@@ -202,7 +201,6 @@ export function Stepper({
             >
               {i < at ? "✓" : ""}
             </span>
-            {/* "…" only while a step runs: a finished or queued step is not in progress. */}
             <span>
               {i !== at && label.endsWith("…") ? label.slice(0, -1) : label}
             </span>
@@ -413,7 +411,6 @@ function Review({
   const { wallet, funds, machine, open } = useWallet();
   const { sign, pending } = useTx();
   const offerId = action.kind === "take" ? action.offer.id : null;
-  // Liveness: an offer that left the book while the sheet is open.
   const book = useApi((a) => a.offers(), offerId ? "offers" : null, {
     pollMs: 20_000,
   });
@@ -430,7 +427,6 @@ function Review({
       </Ending>
     );
   }
-  // The latest quote: the book re-reads the price, so what is signed matches what is shown.
   const fresh =
     action.kind === "take" && book.state === "ready"
       ? (book.data.offers.find((o) => o.id === offerId) ?? null)
@@ -543,7 +539,6 @@ function BeforeAfter({
   );
 }
 
-/** The take review's headline: what you get, for how long, and the risk (design "Review loan"). */
 function TakeHero({ offer, config }: { offer: OfferRow; config: AppConfig }) {
   return (
     <div className="txs-hero">

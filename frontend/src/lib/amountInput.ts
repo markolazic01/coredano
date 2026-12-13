@@ -1,12 +1,9 @@
-// The amount field's rules (the approved Lend design): digits with thousands separators, at most
-// 6 decimals (fewer if the token has fewer), a minimum, at most the wallet balance. The field
-// keeps a plain decimal string ("1250.5"), which parseUnits reads; it shows it grouped.
+// The amount field's rules (Lend design): at most 6 decimals, a minimum, at most the balance; the value stays a plain decimal string.
 import { formatUnits, parseUnits } from "./format";
 
 export const MAX_DECIMALS = 6;
 
-/** What a person typed or pasted to a plain decimal string: separators and stray characters
- *  dropped, one point, the fraction cut to `decimals` (max 6), no leading zeros. */
+/** Typed or pasted text to a plain decimal string, the fraction cut to `decimals` (max 6). */
 export function cleanAmount(raw: string, decimals: number): string {
   const places = Math.min(decimals, MAX_DECIMALS);
   const kept = raw.replace(/[^\d.]/g, "");
@@ -24,7 +21,6 @@ export function cleanAmount(raw: string, decimals: number): string {
   return `${whole === "" ? "0" : whole}.${frac}`;
 }
 
-/** "1250.5" to "1,250.5" (display only). */
 export function groupAmount(text: string): string {
   const [whole = "", frac] = text.split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -46,7 +42,6 @@ export function caretAfter(shown: string, significant: number): number {
   return shown.length;
 }
 
-/** How many digits or points come before `caret` in `raw`. */
 export const significantBefore = (raw: string, caret: number): number =>
   raw.slice(0, caret).replace(/[^\d.]/g, "").length;
 
@@ -56,7 +51,6 @@ export type AmountProblem =
   | { kind: "below-min"; min: bigint }
   | { kind: "above-max"; max: bigint };
 
-/** Null when the amount is fine; otherwise why not. */
 export function amountProblem({
   text,
   decimals,
@@ -81,7 +75,6 @@ export function amountProblem({
 const tok = (n: bigint, decimals: number, ticker: string) =>
   `${formatUnits(n, decimals, MAX_DECIMALS)} ${ticker}`;
 
-/** The one-line inline error: "Minimum is 10 tUSDC". */
 export function amountMessage(
   p: AmountProblem,
   decimals: number,
@@ -99,7 +92,6 @@ export function amountMessage(
   }
 }
 
-/** The disabled primary button's label: the reason, short ("Not enough tUSDC"). */
 export function amountBlockedLabel(
   p: AmountProblem,
   decimals: number,

@@ -1,15 +1,12 @@
-// Test funds (README, Test funds): what each faucet row shows, from GET /api/faucet and the
-// last claim made in this tab. Pure, so the hook and the components stay thin.
+// Test funds (README, Test funds): each faucet row's state from GET /api/faucet and this tab's last claim.
 import type { FaucetAsset, FaucetStatus } from "./api/schemas";
 
-/** What this tab did last for an asset. */
 export type FaucetLocal =
   | { kind: "idle" }
   | { kind: "sending" }
   | { kind: "sent"; txHash: string; amount: bigint }
   | { kind: "error"; error: unknown };
 
-/** One faucet row's state: the button, or why there is none. */
 export type FaucetRow =
   | { kind: "get"; amount: bigint }
   | { kind: "sending"; amount: bigint }
@@ -48,7 +45,6 @@ export function faucetShown(status: FaucetStatus | null): boolean {
   return status !== null && (status.enabled || status.ada.externalUrl !== null);
 }
 
-/** "5h 12m", "42m", "under 1m". */
 export function waitLabel(ms: number): string {
   if (ms < 60_000) return "under 1m";
   const minutes = Math.ceil(ms / 60_000);

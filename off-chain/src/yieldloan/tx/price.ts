@@ -1,8 +1,4 @@
-// The price record's transactions (spec/v1.md section 4.3, SM-PR01, SM-PR02):
-// propose a new `PriceRecord`, then apply it at or after `next_apply`. The
-// record is a ContractsLibrary Settings instance governed by the M-of-N admin
-// script through a withdraw-zero; the redeemers and the proposal timing come
-// from `@contracts-library/meshjs`.
+// Price record txs (spec/v1.md 4.3, SM-PR01, SM-PR02), via `@contracts-library/meshjs`.
 import { applyRedeemer, proposalTiming, proposeRedeemer } from "@contracts-library/meshjs";
 import {
   guard,
@@ -34,13 +30,9 @@ import {
 } from "./common.js";
 
 const PRICE_OUTPUT = "price";
-/**
- * How long a proposal stays valid. `next_apply` is at least its upper bound, so a short window
- * lets the updater apply sooner (it still leaves the submit margin).
- */
+/** Proposal validity; short so the updater can apply sooner. */
 export const PROPOSE_TTL_MS = 90_000;
 
-/** The two ContractsLibrary Settings instances the admin governs. */
 export type Instance = "price" | "settings";
 
 function instanceScript(ctx: Ctx, which: Instance) {
@@ -51,10 +43,7 @@ function instanceScript(ctx: Ctx, which: Instance) {
   return { reference: referenceScript, scriptHash, version: "V3" as const };
 }
 
-/**
- * The admin that governs `which`: Settings by the protocol admin, the price record by its own
- * admin (`priceAdmin`; the protocol admin in deployments made before it existed).
- */
+/** The admin governing `which`: price record by `priceAdmin` (else the protocol admin). */
 export function adminOf(ctx: Ctx, which: Instance): AdminScript {
   return which === "price"
     ? (ctx.deployment.priceAdmin ?? ctx.deployment.admin)
@@ -83,7 +72,6 @@ export function adminParts(ctx: Ctx, signers: Hex[], which: Instance = "settings
   ];
 }
 
-/** Spend an instance with a propose or apply redeemer. */
 export function spendInstance(
   ctx: Ctx,
   which: Instance,
@@ -102,11 +90,7 @@ export function spendInstance(
 const spendPrice = (ctx: Ctx, utxo: UTxO, data: (tx: RedeemerContext) => Data): TxPart =>
   spendInstance(ctx, "price", utxo, data);
 
-/**
- * The continuing record: same address, its value topped up to the min-ADA of the new datum (a
- * proposal carries two records and a time, so it needs more than the settled record; the
- * ContractsLibrary rule only asks for at least the input's value).
- */
+/** The continuing record, topped up to the new datum's min-ADA (a proposal is larger). */
 export async function instanceOutput(
   ctx: Ctx,
   utxo: UTxO,
@@ -132,10 +116,7 @@ const priceOutput = (
   datum: ReturnType<typeof encodeSettingsDatum>,
 ): Promise<TxPart> => instanceOutput(ctx, utxo, datum, PRICE_OUTPUT);
 
-/**
- * Propose (SM-PR02): keep `current`, set `next = record` and `next_apply` to the range's end plus
- * the instance's apply delay (the validator requires `next_apply >= upper + apply_delay_ms`).
- */
+/** Propose (SM-PR02): `next_apply >= upper + apply_delay_ms`. */
 export async function buildProposePrice(
   ctx: Ctx,
   w: WalletInput & { record: PriceRecord; signers: Hex[] },

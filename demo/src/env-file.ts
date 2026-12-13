@@ -1,5 +1,4 @@
-// Sets keys in the root .env in place, keeping every other line (the same
-// approach as devnet/scripts/set-env.mjs).
+// Sets keys in the root .env in place, keeping every other line (as devnet/scripts/set-env.mjs).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 export function setEnvKeys(path: string, updates: Record<string, string>): void {

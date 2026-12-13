@@ -1,5 +1,4 @@
-// The slice of Node's `crypto` that Mesh calls in the browser: the PBKDF2 of a
-// wallet's root key (core-cst) and nanoid's random fill. Aliased in vite.config.ts.
+// The slice of Node's `crypto` Mesh calls in the browser (PBKDF2 and nanoid's random fill); aliased in vite.config.ts.
 import { Buffer } from "buffer";
 import { pbkdf2 } from "@noble/hashes/pbkdf2";
 import { sha256, sha512 } from "@noble/hashes/sha2";

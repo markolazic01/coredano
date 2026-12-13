@@ -1,7 +1,5 @@
-// Codecs for every datum and redeemer of on-chain/lib/yieldloan/types.ak and the
-// ContractsLibrary Settings datum: INTERFACES.md section 1.2 (constructor
-// indexes and field order frozen). Encoders produce Plutus JSON; decoders take
-// it and throw `DataError` on any other shape.
+// Codecs for types.ak and ContractsLibrary Settings (INTERFACES.md 1.2: indexes and field order frozen).
+// Decoders throw `DataError` on any other shape.
 import {
   anyConstr,
   b,
@@ -40,7 +38,6 @@ import type {
 
 const NETWORKS: readonly Network[] = ["devnet", "preview", "preprod"];
 
-/** Addresses are test-network (id 0) on every network the SDK serves. */
 function checkNetwork(network: Network): void {
   if (!NETWORKS.includes(network)) throw new DataError(`unknown network ${network}`);
 }

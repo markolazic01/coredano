@@ -1,6 +1,4 @@
-// The price updater's decisions (spec/v1.md section 4.3, SM-PR04), as pure
-// functions: the median of at least two sources, and when to propose or
-// apply. The node side (src/deploy/price.ts) fetches quotes and submits.
+// Price updater decisions (spec/v1.md 4.3, SM-PR04), pure; I/O in src/deploy/price.ts.
 import type { PriceRecord } from "./types.js";
 
 /** The median of the quotes, or null with fewer than two (one source is never enough). */
@@ -28,10 +26,7 @@ export function moveBps(current: PriceRecord, next: PriceRecord): number {
 export type PriceAction =
   { action: "none" } | { action: "apply" } | { action: "propose"; record: PriceRecord };
 
-/**
- * A pending proposal is applied once `next_apply` has passed; otherwise a fresh quote is proposed
- * when it moved more than `moveBps` or the record is `refreshMs` old.
- */
+/** Apply once `next_apply` passed; else propose if moved > `moveBps` or older than `refreshMs`. */
 export function priceDecision(
   state: { price: PriceRecord; next: PriceRecord | null; nextApply: number | null },
   quote: PriceRecord | null,

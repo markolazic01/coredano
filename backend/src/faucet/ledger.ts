@@ -6,12 +6,7 @@ export interface ClaimKey {
   key: string;
 }
 
-/**
- * Faucet claims, persisted in SQLite so a restart does not reset the limits (FAU-RATE). A claim
- * is reserved before the transaction is sent and released if it fails, so two requests for one
- * address never both pass the check (node:sqlite is synchronous: check and insert do not
- * interleave).
- */
+/** Claims in SQLite (FAU-RATE); reserved before sending, released on failure (node:sqlite is synchronous). */
 export class FaucetLedger {
   private readonly db: DatabaseSync;
 
@@ -29,7 +24,6 @@ export class FaucetLedger {
     CREATE INDEX IF NOT EXISTS faucet_claims_by_key ON faucet_claims (asset, kind, key, at);`);
   }
 
-  /** Claim times of `key` for `asset` since `since`, oldest first. */
   private times(asset: FaucetAsset, k: ClaimKey, since: number): number[] {
     const rows = this.db
       .prepare(
@@ -39,10 +33,7 @@ export class FaucetLedger {
     return rows.map((r) => r.at);
   }
 
-  /**
-   * When `key` may claim `asset` again: null if it may now. At most `limit` claims in any
-   * `windowMs`.
-   */
+  /** When `key` may claim `asset` again (null: now); at most `limit` per `windowMs`. */
   nextAt(
     asset: FaucetAsset,
     k: ClaimKey,
@@ -55,10 +46,7 @@ export class FaucetLedger {
     return (times[times.length - limit] ?? now) + windowMs;
   }
 
-  /**
-   * Reserves one claim for every key, or none: returns the latest time any key may claim again
-   * when one is over its limit, else the reservation ids.
-   */
+  /** Reserves a claim for every key or none: the latest retry time if one is over, else the ids. */
   reserve(
     asset: FaucetAsset,
     keys: { key: ClaimKey; limit: number }[],
@@ -77,7 +65,6 @@ export class FaucetLedger {
     const ids = keys.map(({ key }) =>
       Number(insert.run(asset, key.kind, key.key, now).lastInsertRowid),
     );
-    // Rows far outside any window are no longer needed.
     this.db.prepare("DELETE FROM faucet_claims WHERE at < ?").run(now - 2 * windowMs);
     return { ok: true, ids };
   }

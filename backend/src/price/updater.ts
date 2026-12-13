@@ -1,6 +1,4 @@
-// The price updater job (spec 4.3, SM-PR04): read the ADA price, and propose then apply a new
-// protocol price record when it moved more than PRICE_MOVE_BPS or the record is older than
-// PRICE_REFRESH_MS. The SDK builds the transactions; the admin member key signs them.
+// Price updater job (spec 4.3, SM-PR04).
 import { existsSync, readFileSync } from "node:fs";
 import type { PriceRecord } from "../domain.js";
 import type { JobOutcome } from "../jobs.js";
@@ -25,11 +23,7 @@ export function movedMoreThan(
   return diff * 10_000n > BigInt(moveBps) * c;
 }
 
-/**
- * What to do now. A pending proposal is applied once `next_apply` is reached (SM-PR02); else a
- * new record is proposed when the price moved more than `moveBps` or the record is at least
- * `refreshMs` old; else nothing.
- */
+/** Apply a pending proposal at `next_apply` (SM-PR02); else propose on a move over `moveBps` or age >= `refreshMs`. */
 export function decide(opts: {
   state: PriceState | null;
   quote: PriceRecord;
@@ -52,7 +46,6 @@ export function decide(opts: {
   return { action: "none", reason: "fresh" };
 }
 
-/** Builds, signs and submits the admin transactions (the SDK's propose and apply builders). */
 export interface PricePublisher {
   propose(record: PriceRecord): Promise<string>;
   apply(): Promise<string>;
@@ -67,11 +60,8 @@ export interface UpdaterStatus {
 export interface PriceUpdaterDeps {
   enabled: boolean;
   publisher: PricePublisher | null;
-  /** The record on chain, from the index. */
   state: () => PriceState | null;
-  /** The ADA price as a record at `asOf` (the median of the sources, or the fixed price). */
   quote: (asOf: number) => Promise<PriceRecord>;
-  /** The ledger clock. */
   now: () => number;
   moveBps: number;
   refreshMs: number;
@@ -138,7 +128,6 @@ export class PriceUpdater {
     }
   }
 
-  /** For `every()`: a failed run is retried sooner. */
   async job(): Promise<JobOutcome> {
     await this.runOnce();
     return this.lastError === null ? "ok" : "empty";
@@ -152,10 +141,7 @@ function sameState(a: PriceState | null, b: PriceState | null): boolean {
   return same(a.current, b.current) && same(a.next, b.next) && a.nextApply === b.nextApply;
 }
 
-/**
- * The devnet's deterministic source switch: a number in `path` (USD per ADA) overrides the
- * configured fixed price without a restart, so a demo can move the price (UC5 re-pricing).
- */
+/** Devnet: a number in `path` (USD per ADA) overrides the fixed price without a restart (UC5). */
 export function fixedUsdSource(path: string, configured: number | null): () => number | null {
   return () => {
     if (!existsSync(path)) return configured;

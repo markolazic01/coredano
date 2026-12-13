@@ -3,7 +3,6 @@ import type { AdaHistory } from "../lib/adaHistory";
 import { useDeps } from "./deps";
 import type { Loadable } from "./useApi";
 
-// One load per loader: the wallet card's sparkline and the price sheet share it.
 const cache = new WeakMap<() => Promise<AdaHistory>, Promise<AdaHistory>>();
 
 function load(loader: () => Promise<AdaHistory>): Promise<AdaHistory> {
@@ -19,7 +18,6 @@ function load(loader: () => Promise<AdaHistory>): Promise<AdaHistory> {
   return p;
 }
 
-/** The ADA close history (static asset), loaded once; `enabled: false` skips it. */
 export function useAdaHistory(enabled = true): Loadable<AdaHistory> {
   const { adaHistory } = useDeps();
   const [attempt, setAttempt] = useState(0);

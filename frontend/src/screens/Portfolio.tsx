@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { useTx } from "../app/tx";
+import { useTx } from "../app/txContext";
 import { useApi } from "../app/useApi";
 import { useConfig } from "../app/useMarket";
 import { useNow } from "../app/useNow";
@@ -203,7 +203,6 @@ function PortfolioBody({
   );
 }
 
-/** Needs you: one row per token to act on, its one solid action (Repay; Claim the ADA in ink). */
 function NeedsYou({ cards, ctx }: { cards: Card[]; ctx: PortfolioCtx }) {
   const { pending } = useTx();
   if (cards.length === 0) return null;
@@ -335,7 +334,6 @@ function Positions({ cards, ctx }: { cards: Card[]; ctx: PortfolioCtx }) {
   );
 }
 
-/** One token held (frame Portfolio): side, reference, chip, one big figure, two rows. */
 export function PositionCard({ card, ctx }: { card: Card; ctx: PortfolioCtx }) {
   const { item } = card;
   const v = item.position;

@@ -1,13 +1,4 @@
-// What `just demo` puts on the devnet: offers for every end-of-term option and every risk
-// label, and loans in every state of spec 4.1, each told as a one-line story the presenter
-// can point at (DEMO.md, "What is on the devnet"). Each scenario is a path of actions; the
-// runner (story.ts, seed.ts) walks it and a rerun resumes where the last run stopped.
-//
-// Rules (tests: scenarios.test.ts, ids DM-SCN-*):
-//   DM-SCN-01 every scenario's terms fit the devnet Settings (ratio, term, amount)
-//   DM-SCN-02 the catalogue covers every end option among open offers, every risk label,
-//             and every position state and phase the demo can hold still
-//   DM-SCN-03 a scenario's amount identifies it (unique), and each path is a legal walk of 4.1
+// The `just demo` catalogue (DEMO.md "What is on the devnet"), each a path a rerun resumes; rules DM-SCN-* (scenarios.test.ts).
 import { DEVNET_SETTINGS, MINUTE_MS, termMsForDays } from "./clock.js";
 import type { EndKind, Holds, Outcome, Phase, PositionState } from "./api.js";
 import type { LoanTerms } from "./sdk.js";
@@ -17,7 +8,6 @@ export type StepKind =
 
 export interface Scenario {
   id: string;
-  /** What the presenter says about it. */
   story: string;
   lender: string;
   borrower: string | null;
@@ -64,7 +54,7 @@ const base = {
 } as const;
 
 export const SCENARIOS: readonly Scenario[] = [
-  // Open offers: one per end-of-term option, and every risk label (docs/v1/backtest/risk.json).
+  // Open offers; risk labels from docs/v1/backtest/risk.json.
   {
     ...base,
     id: "offer-pay-back",
@@ -129,7 +119,6 @@ export const SCENARIOS: readonly Scenario[] = [
     path: ["create"],
     expect: { state: "offer", phases: ["waiting"], cycle: 0 },
   },
-  // Running loans.
   {
     ...base,
     id: "loan-before-window",
@@ -236,7 +225,6 @@ export const SCENARIOS: readonly Scenario[] = [
     path: ["create", "take", "transfer-lender"],
     expect: { state: "active", phases: ["before-window"], cycle: 0 },
   },
-  // Finished loans.
   {
     ...base,
     id: "ended-repaid",
@@ -311,8 +299,7 @@ export const SCENARIOS: readonly Scenario[] = [
   },
 ];
 
-/** Not seeded: `just -f demo/Justfile quick-offer` posts it on demand, so a presenter can take a
- * loan in the app and repay it a minute later (the presets are 30 minutes and up). */
+/** Not seeded: `just -f demo/Justfile quick-offer` posts it on demand for a live take-and-repay. */
 export const QUICK_OFFER: Scenario = {
   ...base,
   id: "quick-offer",
@@ -386,7 +373,6 @@ export function scenario(id: string): Scenario {
   return s;
 }
 
-/** Wallet labels that act in a scenario. */
 export function actorsOf(s: Scenario): string[] {
   return [s.lender, s.borrower, s.buyer].filter((x): x is string => x !== null);
 }

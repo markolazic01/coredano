@@ -15,6 +15,13 @@ check:
     aiken check -D --seed 42 --max-success 200
     just build
     node ../scripts/check-blueprint.mjs
+    node ../scripts/check-budgets.mjs
+
+# The slow gate: mutation testing of every validator condition (about 15 to 30
+# minutes). Fails on a surviving mutant not listed in mutants.allow.
+deep:
+    aiken check -s
+    node ../scripts/mutate-onchain.mjs
 
 clean:
     @rm -rf build/

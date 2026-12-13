@@ -25,7 +25,6 @@ export interface IndexerDeps {
   decodeSettings: DecodeSettings | null;
   logger: Logger;
   status: IndexerStatus;
-  /** Called after a sync that changed positions, with their ids (holders, stake refresh). */
   afterSync?: (changed: string[]) => Promise<void>;
 }
 
@@ -35,13 +34,11 @@ export interface SyncResult {
   rolledBack: boolean;
   /** UTxOs at the script that are not valid positions (QUALITY.md: skipped and counted). */
   skipped: number;
-  /** Positions whose state changed in this sync. */
   changed: string[];
 }
 
 /** A tip that moves while the script is read is re-read this many times before giving up. */
 const TIP_RETRIES = 3;
-/** The longest history walked for one position in one sync (offer, take, repost, ... ). */
 export const MAX_HOPS = 30;
 
 const IDLE: SyncResult = { scanned: false, rolledBack: false, skipped: 0, changed: [] };
@@ -59,11 +56,7 @@ const sameRef = (a: UtxoRef, b: UtxoRef) =>
 const holds = (utxo: ChainUtxo, unit: string) =>
   utxo.output.amount.some((a) => a.unit === unit && a.quantity === "1");
 
-/**
- * Follows the YieldLoan positions: one read of the loan script's UTxOs per new block, diffed
- * against SQLite by state token. A changed position's history is walked transaction by
- * transaction (each one is an event); a rollback is detected from block hashes and unwound.
- */
+/** Follows positions: one script read per new block, diffed against SQLite by state token. */
 export class Indexer {
   private timer: NodeJS.Timeout | undefined;
   private running = false;
@@ -71,7 +64,7 @@ export class Indexer {
 
   constructor(private readonly deps: IndexerDeps) {}
 
-  /** One sync, with its outcome recorded in the status (API-1). */
+  /** One sync, recorded in the status (API-1). */
   async tick(): Promise<SyncResult> {
     const { status } = this.deps;
     try {
@@ -113,8 +106,7 @@ export class Indexer {
     const scriptHash = deployment.loan.scriptHash;
     const { stakes, cursor } = await chain.scriptStakes(scriptHash, store.meta("stake_cursor"));
 
-    // Read until the tip is the same before and after the read, so the stored tip describes
-    // exactly the UTxO set that was reconciled (IDX-8).
+    // IDX-8: re-read until the tip is unchanged across the read.
     let read: { utxos: ChainUtxo[]; settings: ChainUtxo[]; price: ChainUtxo[] };
     for (let attempt = 0; ; attempt++) {
       read = {
@@ -240,10 +232,7 @@ export class Indexer {
     return { live, skipped, undecodable };
   }
 
-  /**
-   * Never trust the datum alone (SM-G02): the UTxO must hold exactly one state token, the one
-   * named after the position the SDK decoded.
-   */
+  /** SM-G02: the UTxO must hold exactly the one state token named by the decoded position. */
   decodeHeld(utxo: ChainUtxo, deployment: Deployment): Position | null {
     let position: Position | null;
     try {
@@ -318,15 +307,10 @@ export class Indexer {
 
   private upsert(position: Position, hops: Hop[]): void {
     const last = hops.at(-1)?.at ?? { txHash: position.utxo.txHash, slot: 0, time: 0 };
-    // first_slot / created_at keep the earliest point the walk reached.
     this.deps.store.upsertLive(position, last, hops[0]?.at ?? last);
   }
 
-  /**
-   * Walks back from the live UTxO, transaction by transaction, through the input that held the
-   * state token, until the stored UTxO (`stopAt`), the Create (no input holds it), or MAX_HOPS.
-   * Oldest hop first.
-   */
+  /** Walks back through the state-token input until `stopAt`, the Create, or MAX_HOPS; oldest first. */
   async walkBack(live: Position, stopAt: UtxoRef | null, deployment: Deployment): Promise<Hop[]> {
     const { chain } = this.deps;
     const unit = stateUnit(deployment, live.id);
@@ -342,8 +326,7 @@ export class Indexer {
       }
       const prev = this.decodeHeld(input, deployment);
       if (prev === null) {
-        // The spent input held the state token but does not decode: what this transaction did
-        // is unknown, so no event is guessed for it (IDX-3).
+        // IDX-3: an undecodable input means no event is guessed.
         this.deps.logger.warn(
           { id: live.id, txHash: at.txHash },
           "an earlier state does not decode",
@@ -358,11 +341,7 @@ export class Indexer {
     return hops;
   }
 
-  /**
-   * Walks forward from a stored position no longer in the live set: the transaction that spent
-   * it, the output that holds the state token (none: Close burned it), and on. Without a known
-   * spender nothing is guessed: the row waits for the next block (indexer lag).
-   */
+  /** Walks forward from a stored position no longer live; with no known spender it waits (indexer lag). */
   async walkForward(row: PositionRow, deployment: Deployment): Promise<{ hops: Hop[] }> {
     const { chain } = this.deps;
     const unit = stateUnit(deployment, row.id);
@@ -391,7 +370,6 @@ export class Indexer {
     return { hops };
   }
 
-  /** Records each hop as an event, the borrower tokens minted, and who received the tokens. */
   private applyHops(id: string, hops: Hop[]): void {
     const { store, logger } = this.deps;
     for (const hop of hops) {
@@ -408,7 +386,6 @@ export class Indexer {
       if (next?.datum.state === "active" && next.units.borrower !== null) {
         store.addBorrowerToken(next.units.borrower, id, next.datum.cycle, hop.at.slot);
       }
-      // Where the transaction left the side tokens (minted to, returned to, or burned).
       const units = new Map<string, "lender" | "borrower">();
       for (const p of [hop.prev, hop.next]) {
         if (p === null) continue;

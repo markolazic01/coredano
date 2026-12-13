@@ -1,6 +1,4 @@
-// The stake script's actions (spec/v1.md section 4.2): withdraw rewards, change
-// the pool, change the vote. Each position's stake script is its own script,
-// so it is carried inline in every transaction that runs it.
+// Stake script actions (spec/v1.md 4.2); each position's script is carried inline.
 import { certificate, output, referenceInput, spend, withdrawal, type TxPart } from "@meshsdk/core";
 
 import { nowOf, readSettings, readStakeAccount } from "../chain.js";
@@ -27,7 +25,6 @@ import {
 /** The least a tagged payee output holds; the builder's wallet covers the difference. */
 export const MIN_PAYEE_LOVELACE = 1_500_000n;
 
-/** The stake script as a certificate or withdrawal witness. */
 export function stakeWitness(ctx: Ctx, id: Hex, action: "certify" | "withdraw") {
   const script = stakeScript(ctx.deployment, id);
   return {
@@ -36,12 +33,7 @@ export function stakeWitness(ctx: Ctx, id: Hex, action: "certify" | "withdraw") 
   };
 }
 
-/**
- * The parts that withdraw a position's whole reward balance (SM-S06 to SM-S08): the withdrawal, the
- * treasury share tagged with the stake hash (none when 0, EC-08), and with `rewards_to = Some(a)`
- * the payee output tagged with the position id (at least `amount` minus the on-chain minimum share).
- * With `rewards_to = None` and a `to`, the lender's rest (`amount` minus the share paid) goes there.
- */
+/** Withdraw parts (SM-S06 to SM-S08): treasury share tagged (none when 0, EC-08), payee tagged with the id. */
 export async function withdrawParts(
   ctx: Ctx,
   position: Position,
@@ -90,11 +82,7 @@ export async function withdrawParts(
   return parts;
 }
 
-/**
- * Withdraw the whole reward balance (SM-S06, SM-S07, SM-S08). `rewards_to = None`: the lender token
- * is spent from the wallet and the rest goes to `to` (default: the wallet, as change). `Some(a)`:
- * anyone may build it (a keeper); `a` gets its share, tagged.
- */
+/** SM-S06 to SM-S08. `rewards_to = None`: lender token, rest to `to`; `Some(a)`: anyone (a keeper). */
 export async function buildWithdrawRewards(
   ctx: Ctx,
   w: WalletInput & { positionId: Hex; to?: string },

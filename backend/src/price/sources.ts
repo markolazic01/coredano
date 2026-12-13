@@ -1,5 +1,4 @@
-// ADA/USD quotes for the price updater (spec 4.3): the median of at least two public sources,
-// or, on the devnet and offline, a fixed price (PRICE_FIXED_USD) so runs are deterministic.
+// ADA/USD quotes for the price updater (spec 4.3).
 import { z } from "zod";
 import type { Fetch } from "../chain/blockfrost.js";
 import type { PriceRecord } from "../domain.js";
@@ -12,7 +11,6 @@ export interface Quote {
 
 const positive = z.coerce.number().positive();
 
-/** Each source: its URL and how to read the ADA price in USD (USDT for Binance) from its answer. */
 export const SOURCES: Record<SourceName, { url: string; read: (json: unknown) => number }> = {
   coingecko: {
     url: "https://api.coingecko.com/api/v3/simple/price?ids=cardano&vs_currencies=usd",
@@ -48,10 +46,7 @@ export function median(values: number[]): number {
 
 export const MIN_SOURCES = 2;
 
-/**
- * The ADA price in USD: `fixedUsd` when set (devnet switch), else the median of the sources that
- * answered, refused unless at least two did (SM-PR04: one source only must fail).
- */
+/** `fixedUsd` when set, else the median of the sources; refused with fewer than two (SM-PR04). */
 export async function quoteAdaUsd(opts: {
   sources: SourceName[];
   fixedUsd: number | null;
@@ -83,10 +78,7 @@ export async function quoteAdaUsd(opts: {
 
 const gcd = (a: bigint, b: bigint): bigint => (b === 0n ? a : gcd(b, a % b));
 
-/**
- * A price record from a USD price: 1 ADA = `usd` whole principal units (a dollar stablecoin), so
- * `num / den` smallest units, to a micro-dollar, reduced.
- */
+/** A price record for 1 ADA = `usd` whole principal units, to a micro-dollar, reduced. */
 export function recordFromUsd(usd: number, decimals: number, asOf: number): PriceRecord {
   const micro = BigInt(Math.round(usd * 1_000_000));
   if (micro <= 0n) throw new RangeError("price must be positive");

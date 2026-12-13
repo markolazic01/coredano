@@ -1,6 +1,7 @@
 // @ts-check
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
+import { yieldloan } from "../scripts/eslint/yieldloan.js";
 
 export default tseslint.config(
   { ignores: ["dist", "coverage", "node_modules", ".cache"] },
@@ -8,6 +9,7 @@ export default tseslint.config(
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,
   {
+    plugins: { yieldloan },
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
@@ -17,6 +19,21 @@ export default tseslint.config(
       "@typescript-eslint/switch-exhaustiveness-check": "error",
       eqeqeq: "error",
       "no-console": "error",
+      "yieldloan/no-dated-breadcrumbs": "error",
+    },
+  },
+  {
+    files: ["src/**/*.ts"],
+    ignores: ["src/chain/blockfrost.ts", "src/price/sources.ts", "src/config.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.object.name='z'][callee.property.name='object']",
+          message:
+            "Use z.strictObject: an unknown field in our files and requests must fail, not be dropped (deployments/preview.json lost price.referenceScript). Third-party responses only: z.object with an eslint-disable reason.",
+        },
+      ],
     },
   },
   { files: ["**/*.js"], extends: [tseslint.configs.disableTypeChecked] },

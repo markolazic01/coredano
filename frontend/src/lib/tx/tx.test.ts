@@ -101,7 +101,6 @@ const hooks = (steps: string[] = [], alive = () => true) => ({
 
 const ctx = { now: MOCK_NOW, address: null };
 
-/** The value of the row with this label, in the rows or the done rows. */
 const row = (rows: { label: string; value: string }[], label: string) =>
   rows.find((r) => r.label === label)?.value;
 const allText = (d: ReturnType<typeof describeTx>) =>
@@ -126,7 +125,6 @@ describe("describeTx: what the user signs, as label / value rows (spec 7, UC1-UC
       expect(d.rows.length, a.kind).toBeLessThanOrEqual(6);
       expect(d.walletHint).toMatch(/Check your wallet/);
       expect(d.doneText.length).toBeGreaterThan(0);
-      // Owner decision (12 Dec): labels of 1-3 words, no facts strung together with dots.
       for (const r of [...d.rows, ...d.doneRows, ...d.lines]) {
         expect(r.label.split(" ").length, r.label).toBeLessThanOrEqual(3);
         expect(r.value, r.label).not.toMatch(/ · /);
@@ -231,7 +229,6 @@ describe("describeTx: what the user signs, as label / value rows (spec 7, UC1-UC
     );
     expect(d.repayWindow).toEqual({ from: w.from, to: w.to });
     expect(d.rows[3]?.tip).not.toMatch(/may shift/);
-    // Before building, the same summary is from the sheet's clock.
     const before = describeTx({ kind: "take", offer }, config, ctx);
     expect(row(before.doneRows, "Repay window")).not.toBe(
       row(d.doneRows, "Repay window"),
@@ -353,8 +350,7 @@ describe("describeTx: what the user signs, as label / value rows (spec 7, UC1-UC
 
   it("UC9: transferring warns about custom payouts, and only then", () => {
     const custom = describeTx(ACTIONS[8]!, config, ctx); // eslint-disable-line @typescript-eslint/no-non-null-assertion -- fixed list
-    // spec/v1.md section 5 (Transfer): a custom payout keeps paying the old address until the
-    // new holder changes it; sending to a wrong address is permanent.
+    // spec/v1.md 5 (Transfer): a custom payout keeps paying the old address until the new holder changes it.
     const payouts = custom.rows.find((r) => r.label === "Custom payouts");
     expect(payouts?.value).toBe("Keeps paying the old address");
     expect(payouts?.tip).toMatch(/until the new holder changes/i);

@@ -18,8 +18,7 @@ import {
 
 void describe("demo wallets", () => {
   void it("DM-WAL-01 passes: the default namespace keeps the stage 1 addresses", () => {
-    // Stage 1 derived sha256("yieldloan-demo:" + label); the live demo depends on it.
-    // The first words below were produced by the stage 1 code (master:demo/src/wallets.ts).
+    // The live demo depends on these stage 1 words (sha256("yieldloan-demo:" + label)).
     const stage1: Record<string, string> = {
       Borrower: "bubble garment tuition above",
       "Lender A": "law orient small hire",

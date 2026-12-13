@@ -137,7 +137,6 @@ describe("health bar (DATA-2)", () => {
     );
     renderApp("/");
     await screen.findByRole("heading", { level: 1 });
-    // Owner, 13 Dec: no banner for an indexer that is catching up; the data just updates.
     expect(screen.queryByText(/Catching up with the chain/)).toBeNull();
   });
 
@@ -154,7 +153,6 @@ describe("health bar (DATA-2)", () => {
     );
     renderApp("/");
     await screen.findByRole("heading", { level: 1 });
-    // Owner, 13 Dec: no banner for an indexer that is catching up; the data just updates.
     expect(screen.queryByText(/Catching up with the chain/)).toBeNull();
   });
 });

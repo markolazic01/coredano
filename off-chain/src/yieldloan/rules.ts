@@ -1,17 +1,10 @@
-// The validators' preconditions the SDK checks before building, as pure
-// functions (STATE_MACHINES.md sections 3 and 4). Each returns the problem in
-// words, or null; builders turn a problem into a `YieldLoanError`.
+// Validator preconditions (STATE_MACHINES.md 3, 4): each returns a problem string or null.
 import { addressCredentials } from "./data.js";
 import { YieldLoanError } from "./errors.js";
 import { fractionLte } from "./money.js";
 import type { Hex, LoanTerms, PriceRecord, ProtocolSettings } from "./types.js";
 
-/**
- * The least lovelace an Offer holds (SM-C06, the loan validator's `min_reserve`). The reserve is
- * fixed for life and Repay must leave exactly that much in the Ended output, which sits at the
- * staked address and may carry both payout addresses: 3 ADA covers the largest one at the ledger's
- * 4,310 lovelace per byte, so a taken loan can always be repaid.
- */
+/** SM-C06 `min_reserve`: covers the largest Ended output at 4,310 lovelace per byte. */
 export const MIN_RESERVE_LOVELACE = 3_000_000n;
 
 /** The shortest notice Settings admits (`validators/settings.ak` `min_notice_ms`, review 2). */
@@ -89,10 +82,7 @@ export function termsProblem(
   return null;
 }
 
-/**
- * SM-T04 / EC-01 / EC-02: the price record a Take with validity lower bound `lower` reads. Throws
- * `price-out-of-bounds` or `price-stale` (with `retryAt`, the next update estimate).
- */
+/** SM-T04 / EC-01 / EC-02: throws `price-out-of-bounds` or `price-stale` (with `retryAt`). */
 export function checkPrice(
   price: PriceRecord,
   settings: ProtocolSettings,
@@ -122,11 +112,7 @@ export function priceRecordProblem(p: PriceRecord): string | null {
   return null;
 }
 
-/**
- * SM-ST01 / SM-ST02: the values the Settings validator admits (`validators/settings.ak` and
- * INTERFACES.md section 1.2, "Settings admissibility"); checked before deploy so a bad value fails
- * here and not on chain.
- */
+/** SM-ST01 / SM-ST02: Settings admissibility (INTERFACES.md 1.2), checked before deploy. */
 export function settingsProblem(s: ProtocolSettings): string | null {
   const rules: [boolean, string][] = [
     [s.minPrincipal > 0n, "min_principal must be positive"],

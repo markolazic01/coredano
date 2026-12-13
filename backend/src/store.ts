@@ -14,7 +14,6 @@ export interface PositionRow {
   position: Position;
   /** Insertion order: the list cursor. */
   seq: number;
-  /** When the indexer first saw the position: its Create, when the walk reached it. */
   createdAt: number;
   updatedAt: number;
   closedAt: number | null;
@@ -68,11 +67,8 @@ export interface WithdrawalRow {
 export interface ViewData {
   events: Map<string, EventRow[]>;
   accounts: Map<string, StakeAccountRow>;
-  /** Sum of rewards per stake script hash. */
   earned: Map<string, bigint>;
-  /** Sum of withdrawals per stake script hash. */
   withdrawn: Map<string, bigint>;
-  /** Holder address per token unit. */
   holders: Map<string, string>;
 }
 
@@ -212,7 +208,6 @@ const TABLES = [
   "loan_stakes",
   "pools",
   "meta",
-  // stage 1 tables, dropped on upgrade
   "rewards",
   "lender_stakes",
 ] as const;
@@ -240,13 +235,9 @@ function toPositionRow(r: Row, position: Position): PositionRow {
   };
 }
 
-/** SQLite persistence for the indexer and the API. Every API response reads from here. */
 export class Store {
   private readonly db: DatabaseSync;
-  /**
-   * Parsed positions by id, kept while their stored JSON is unchanged: parsing is most of the
-   * cost of a list (QUALITY.md, Performance). Callers treat positions as read-only.
-   */
+  /** Parsed positions by id, reused while their JSON is unchanged; callers treat them as read-only. */
   private readonly parsed = new Map<string, { json: string; position: Position }>();
   /** Read results kept until the next write (SQLite's total_changes() moves on every write). */
   private readCache: { version: number; entries: Map<string, unknown> } = {
@@ -259,15 +250,12 @@ export class Store {
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
     this.db.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
     if (this.meta("schema_version") !== SCHEMA_VERSION) {
-      // An older layout: its rows can't be trusted, so start over (the chain is the source).
       for (const table of TABLES) this.db.exec(`DROP TABLE IF EXISTS ${table}`);
       this.db.exec(SCHEMA);
       this.setMeta("schema_version", SCHEMA_VERSION);
     }
     this.db.exec(SCHEMA);
   }
-
-  // --- meta ---
 
   meta(key: string): string | null {
     return str(this.db.prepare("SELECT value FROM meta WHERE key = ?").get(key)?.value);
@@ -278,10 +266,7 @@ export class Store {
     else this.db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)").run(key, value);
   }
 
-  /**
-   * Ties the data to one deployment (IDX-6, IDX-7): when `identity` differs from the one stored,
-   * every chain-derived row belongs to another deployment or chain and is cleared. True if it was.
-   */
+  /** IDX-6, IDX-7: clears every chain-derived row when `identity` changes. True if it did. */
   bindDeployment(identity: string): boolean {
     const before = this.meta("deployment");
     if (before === identity) return false;
@@ -328,8 +313,6 @@ export class Store {
     }
   }
 
-  // --- blocks ---
-
   tip(): Block | null {
     return this.recentBlocks(1)[0] ?? null;
   }
@@ -353,10 +336,7 @@ export class Store {
     this.db.prepare("DELETE FROM blocks WHERE height <= ?").run(b.height - KEPT_BLOCKS);
   }
 
-  /**
-   * Undoes everything after `slot` (a rollback). Positions first seen after it are deleted;
-   * positions closed after it are live again; the next scan reconciles the rest from the chain.
-   */
+  /** Rollback to `slot`: positions first seen later are deleted, later closes reopened. */
   rollbackAfter(slot: number): void {
     this.transaction(() => {
       for (const table of ["events", "blocks", "withdrawals", "borrower_tokens"]) {
@@ -379,8 +359,6 @@ export class Store {
     });
   }
 
-  // --- positions ---
-
   private toRow(r: Row): PositionRow {
     const id = str(r.id) ?? "";
     const json = str(r.position_json) ?? "{}";
@@ -397,7 +375,6 @@ export class Store {
     return row ? this.toRow(row) : null;
   }
 
-  /** Positions whose state token still exists, in creation order. */
   openPositions(): PositionRow[] {
     return this.db
       .prepare("SELECT * FROM positions WHERE state != 'closed' ORDER BY seq")
@@ -424,7 +401,6 @@ export class Store {
       .map((r) => this.toRow(r));
   }
 
-  /** Writes the live state of a position decoded from the chain, as of the transaction `at`. */
   upsertLive(p: Position, at: TxPoint, first: TxPoint = at): void {
     const d = p.datum;
     this.db
@@ -478,7 +454,6 @@ export class Store {
       .run(at.slot, at.time, at.slot, at.time, id);
   }
 
-  /** Every Offer row (expired ones included; the caller filters by phase). */
   offers(): PositionRow[] {
     return this.cached("offers", () =>
       this.db
@@ -488,13 +463,9 @@ export class Store {
     );
   }
 
-  /**
-   * `read()` once per write: the offers book is read on every page view and changes only when
-   * the indexer writes. Results are shared, so callers treat them as read-only.
-   */
+  /** Cached until the next write; results are shared, so callers treat them as read-only. */
   private cached<T>(key: string, read: () => T): T {
     const version = num(this.db.prepare("SELECT total_changes() AS v").get()?.v) ?? 0;
-    // Bounded: many distinct reads between two writes start over rather than grow.
     if (this.readCache.version !== version || this.readCache.entries.size >= 64) {
       this.readCache = { version, entries: new Map() };
     }
@@ -514,10 +485,7 @@ export class Store {
       .map((r) => this.toRow(r));
   }
 
-  /**
-   * Position stake credentials seen: in a position, or in a script output found by the stake
-   * scan (IDX-1). The scan's table survives rollbacks, so a loan never becomes unfindable.
-   */
+  /** Position stake credentials seen (IDX-1); the scan's table survives rollbacks. */
   loanStakes(): Credential[] {
     return this.db
       .prepare(
@@ -555,7 +523,6 @@ export class Store {
     };
   }
 
-  /** The view data of `rows`, in one query per table. */
   viewData(rows: PositionRow[]): ViewData {
     return this.cached(`view:${rows.map((r) => r.id).join(",")}`, () => this.readViewData(rows));
   }
@@ -610,8 +577,6 @@ export class Store {
     return data;
   }
 
-  // --- events ---
-
   /** Every event names a real transaction (IDX-3): a guessed or empty hash is refused. */
   addEvent(id: string, type: EventType, at: TxPoint, cycle: number, detail: EventDetail): void {
     if (!/^[0-9a-f]{64}$/.test(at.txHash)) throw new Error(`event ${type}: not a tx hash`);
@@ -629,7 +594,6 @@ export class Store {
       .map(toEvent);
   }
 
-  /** True when some event of the position already names this transaction. */
   hasEventTx(id: string, txHash: string): boolean {
     return (
       this.db.prepare("SELECT 1 AS x FROM events WHERE id = ? AND tx_hash = ?").get(id, txHash) !==
@@ -637,7 +601,7 @@ export class Store {
     );
   }
 
-  // --- borrower tokens (INTERFACES.md 4.2: borrower name -> (position id, cycle)) ---
+  // INTERFACES.md 4.2: borrower name -> (position id, cycle)
 
   addBorrowerToken(unit: string, positionId: string, cycle: number, slot: number): void {
     this.db
@@ -656,10 +620,7 @@ export class Store {
       : null;
   }
 
-  /**
-   * Units whose holder is followed: every open position's lender token, and every borrower token
-   * not burned by a repay (a current loan's, and the orphans a default leaves).
-   */
+  /** Units whose holder is followed: open lender tokens and unburned borrower tokens. */
   trackedUnits(): { unit: string; positionId: string; side: Side }[] {
     const lenders = this.db
       .prepare("SELECT id, position_json FROM positions WHERE state != 'closed' ORDER BY seq")
@@ -684,8 +645,6 @@ export class Store {
       }));
     return [...lenders, ...borrowers];
   }
-
-  // --- holders ---
 
   /** Records who holds `unit`; `address` null means burned or not held: the row is removed. */
   setHolder(
@@ -712,7 +671,6 @@ export class Store {
     return r ? toHolder(r) : null;
   }
 
-  /** Tokens held at any address with one of these payment credentials. */
   holdingsOf(paymentHashes: string[]): HolderRow[] {
     if (paymentHashes.length === 0) return [];
     const marks = paymentHashes.map(() => "?").join(", ");
@@ -721,8 +679,6 @@ export class Store {
       .all(...paymentHashes)
       .map(toHolder);
   }
-
-  // --- stake accounts ---
 
   putStakeAccount(a: StakeAccountRow): void {
     this.db
@@ -792,8 +748,6 @@ export class Store {
       }));
   }
 
-  // --- snapshots of single chain values (Settings, the price record) ---
-
   setSnapshot(key: "settings" | "price", value: unknown, seenAt: number): void {
     this.db
       .prepare("INSERT OR REPLACE INTO snapshots (key, json, seen_at) VALUES (?, ?, ?)")
@@ -819,8 +773,6 @@ export class Store {
     return this.snapshot("price") as PriceState | null;
   }
 
-  // --- pools ---
-
   putPools(pools: PoolInfo[]): void {
     this.transaction(() => {
       this.db.exec("DELETE FROM pools");
@@ -837,8 +789,6 @@ export class Store {
       .all()
       .map((r) => ({ id: str(r.id) ?? "", hex: str(r.hex) ?? "", ticker: str(r.ticker) }));
   }
-
-  // --- market data ---
 
   putEpochYields(rows: { epoch: number; rewards: bigint; activeStake: bigint }[]): void {
     const stmt = this.db.prepare(

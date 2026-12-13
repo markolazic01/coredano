@@ -1,10 +1,5 @@
-// The real transaction builders: an adapter from the app to the v1 SDK
-// (docs/v1/INTERFACES.md section 3). The SDK and Mesh load on first use, so
-// they stay out of the main chunk (QUALITY.md, Performance: Frontend).
-//
-// `SdkV1` below is the part of the SDK the app calls (INTERFACES.md 3.3-3.4);
-// the loaded module is cast to it, and ./sdk-conformance.ts proves at compile
-// time that it fits the real `coredano-off-chain` types.
+// Adapter from the app to the v1 SDK (INTERFACES.md 3); the SDK and Mesh load lazily, out of the main chunk.
+// `SdkV1` is the part of the SDK the app calls; ./sdk-conformance.ts checks it against the real types.
 import type { UTxO } from "@meshsdk/common";
 import type { AppConfig, Network } from "../api/schemas";
 import type {
@@ -33,7 +28,6 @@ interface SdkWallet {
 
 type B<A> = (ctx: SdkCtx, w: SdkWallet & A) => Promise<BuiltTx>;
 
-/** The part of the v1 SDK the app uses (INTERFACES.md 3.4). */
 export interface SdkV1 {
   /** stage 1's keyless Blockfrost-compatible fetcher (Interface request 1 in docs/v1/status/frontend.md) */
   chainFetcher: (url: string) => unknown;

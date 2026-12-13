@@ -19,7 +19,6 @@ export interface PriceServiceOptions {
   now?: () => number;
   ttlMs?: number;
   baseUrl?: string;
-  /** Give up on CoinGecko after this long; the cached series is served instead. */
   timeoutMs?: number;
 }
 
@@ -38,23 +37,20 @@ export interface PriceSeries {
 const COINGECKO = "https://api.coingecko.com/api/v3";
 const FIVE_MINUTES = 5 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
-/**
- * The only two series fetched from CoinGecko (PRICE-2): a day at fine grain, and a year that any
- * longer window is cut from. Arbitrary `days` never cost an upstream call of their own.
- */
+/** The only two series fetched from CoinGecko (PRICE-2); every window is cut from them. */
 export const SERIES = [1, 365] as const;
 type Series = (typeof SERIES)[number];
 const seriesFor = (days: number): Series => (days <= 1 ? 1 : 365);
 
+// eslint-disable-next-line no-restricted-syntax -- CoinGecko's response: extra fields are theirs to add
 const marketChartSchema = z.object({
   prices: z.array(z.tuple([z.number(), z.number().nonnegative()])).min(1),
 });
-const entrySchema = z.object({
+const entrySchema = z.strictObject({
   fetchedAt: z.number(),
-  points: z.array(z.object({ t: z.number(), usd: z.number() })),
+  points: z.array(z.strictObject({ t: z.number(), usd: z.number() })),
 });
 
-/** ADA/USD from CoinGecko: cached in memory for five minutes and on disk indefinitely. */
 export class PriceService {
   private readonly memory = new Map<number, Entry>();
   private readonly inflight = new Map<number, Promise<PriceSeries>>();
@@ -69,17 +65,14 @@ export class PriceService {
     this.baseUrl = options.baseUrl ?? COINGECKO;
   }
 
-  /** The most recent price seen, from any series, with when it was fetched; never blocks. */
   latest(): { usd: number; at: number } | null {
     return this.latestUsd;
   }
 
-  /** Loads saved series so `latest()` answers before the first fetch. */
   warm(): void {
     for (const d of SERIES) this.fromDisk(d);
   }
 
-  /** The last `days` days of prices, cut from the series that covers them. */
   async history(days: number): Promise<PriceSeries> {
     const series = await this.series(seriesFor(days));
     const end = series.points.at(-1)?.t ?? 0;

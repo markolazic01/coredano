@@ -1,7 +1,4 @@
-// Node-only: deploy(network) in the order of INTERFACES.md section 1.1: admin
-// (registered, reference script) → principal token policy → price record
-// (admin) → Settings (admin, price NFT) → stake template → loan validator
-// (reference script). Writes deployments/<network>.json (section 2).
+// Node-only deploy in INTERFACES.md 1.1 order; writes deployments/<network>.json (section 2).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
@@ -97,15 +94,11 @@ export async function connectDeployer(env: Env = loadEnv()): Promise<Deployer> {
   return connectWallet(env, env.deployerMnemonic);
 }
 
-/** The chain provider for a wallet: a hosted testnet one retries reads of just-confirmed txs. */
 export const walletProvider = (env: Env): ChainProvider =>
   // A hosted testnet provider may answer "not found" for a transaction it just confirmed.
   env.network === "devnet" ? createProvider(env) : withReadRetry(createProvider(env));
 
-/**
- * A mnemonic wallet with a builder on the configured chain (the deployer, the faucet). Pass the
- * `provider` of another wallet to share it: a submit through it then clears both UTxO caches.
- */
+/** A mnemonic wallet on the configured chain; pass another wallet's `provider` to share UTxO caches. */
 export async function connectWallet(
   env: Env,
   words: string[],
@@ -128,10 +121,7 @@ export async function connectWallet(
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/**
- * Wait until the indexer serves the transaction's outputs. Yaci Store does not report
- * `validContract`, which `BuiltTx.awaitInclusion` needs.
- */
+/** Wait for the indexer: Yaci Store omits `validContract`, which `BuiltTx.awaitInclusion` needs. */
 export async function confirmed(
   provider: Pick<ChainProvider, "fetchUTxOs">,
   txHash: string,
@@ -146,7 +136,6 @@ export async function confirmed(
   throw new Error(`transaction ${txHash} was not confirmed`);
 }
 
-/** Sign with the deployer, submit and wait until the indexer sees the transaction. */
 export async function submit(
   deployer: Deployer,
   built: BuiltTx,
@@ -168,7 +157,6 @@ const lovelaceIn = (utxos: { output: { amount: { unit: string; quantity: string 
     return sum + BigInt(ada?.quantity ?? "0");
   }, 0n);
 
-/** On a devnet, fund the deployer from the Yaci faucet when it runs low. */
 export async function fundOnDevnet(
   deployer: Pick<Deployer, "env" | "provider" | "address">,
   pollMs = 1_000,
@@ -184,7 +172,6 @@ export async function fundOnDevnet(
   throw new Error("the devnet faucet did not fund the deployer");
 }
 
-/** A ref to the output with `label` of a submitted transaction. */
 function refOf(built: BuiltTx, label: string): UtxoRef {
   const outputIndex = built.outputs.findIndex((o) => o.label === label);
   if (outputIndex < 0) throw new Error(`no output ${label}`);
@@ -208,12 +195,7 @@ export const INSTANCE_LOVELACE = 5_000_000n;
 
 const plutus = (cbor: Hex): PlutusScript => ({ code: cbor, version: "V3" });
 
-/**
- * The apply delay of each ContractsLibrary instance, per network (external review 2, item 2): a
- * Settings change proposed on a testnet applies a day later, so lenders see it coming; a price
- * five minutes later (the record may be an hour old, so the updater still keeps it fresh). The
- * devnet applies at once, so end-to-end tests run in minutes.
- */
+/** Apply delays per network (external review 2, item 2); the devnet applies at once. */
 export const APPLY_DELAY_MS: Record<Network, { settings: number; price: number }> = {
   devnet: { settings: 0, price: 0 },
   preview: { settings: 86_400_000, price: 300_000 },
@@ -231,7 +213,6 @@ interface Admin {
   signers: { wallet: MeshWallet; keyHash: Hex }[];
 }
 
-/** The admin's approval: its withdraw-zero (by reference) and its signers' signatures. */
 function adminApproval(admin: Admin): TxPart[] {
   return [
     withdrawal.plutus({
@@ -245,7 +226,6 @@ function adminApproval(admin: Admin): TxPart[] {
   ];
 }
 
-/** Whether a stake address is registered; an account the indexer does not know is not. */
 export async function isRegistered(
   provider: Pick<ChainProvider, "fetchAccountInfo">,
   rewardAddress: string,
@@ -257,12 +237,7 @@ export async function isRegistered(
   }
 }
 
-/**
- * Runs `attempt` with the registration certificate unless the account is known to be registered.
- * When the node refuses it because the account is registered after all (a redeploy with the same
- * admin on a devnet, whose provider can't tell), it runs once more without the certificate. A
- * refused transaction never landed, so building another one is safe.
- */
+/** Retry without the registration certificate if the node says the account is already registered. */
 export async function withRegistration<T>(
   registered: boolean,
   attempt: (register: boolean) => Promise<T>,
@@ -275,11 +250,7 @@ export async function withRegistration<T>(
   }
 }
 
-/**
- * Whether an account is registered, as far as the provider can tell. Yaci Store (the devnet)
- * answers every stake address, registered or not, and MeshJS then reports it active, so on a
- * devnet the answer is always "no" and `withRegistration` handles an account that is.
- */
+/** Yaci Store answers every stake address and MeshJS reports it active, so on devnet this is "no". */
 export async function knownRegistered(
   deployer: Pick<Deployer, "env" | "provider">,
   rewardAddress: string,
@@ -288,10 +259,7 @@ export async function knownRegistered(
   return isRegistered(deployer.provider, rewardAddress);
 }
 
-/**
- * An error and its causes, one per line: MeshJS puts the node's reason for a refused transaction
- * in `cause` (and in `details`), so printing the message alone hides why a deploy failed.
- */
+/** MeshJS puts the node's refusal reason in `cause` (and `details`): print the whole chain. */
 export function describeError(error: unknown): string {
   const lines: string[] = [];
   let at: unknown = error;
@@ -314,7 +282,6 @@ export function describeError(error: unknown): string {
   return lines.join("\n");
 }
 
-/** Step 1: the M-of-N admin, registered (its `publish` accepts registration) and published. */
 async function deployAdmin(
   deployer: Deployer,
   blueprint: Blueprint,
@@ -328,7 +295,6 @@ async function deployAdmin(
   );
   const rewardAddress = rewardAddressOf(hash);
   const holder = deployer.builder.scriptAddress(referenceHolder(deployer.keyHash));
-  // The admin's hash depends only on its members and threshold: a redeploy reuses it.
   const registered = await knownRegistered(deployer, rewardAddress);
   const built = await withRegistration(registered, async (register) => {
     const tx = await deployer.builder.build(
@@ -359,10 +325,7 @@ async function deployAdmin(
   };
 }
 
-/**
- * Steps 3 and 4: a ContractsLibrary Settings instance (the price record or Settings): one-shot on a
- * deployer UTxO, governed by the admin, its script published for later propose / apply.
- */
+/** Steps 3 and 4: a one-shot ContractsLibrary Settings instance, governed by the admin. */
 async function launchInstance(
   deployer: Deployer,
   blueprint: Blueprint,
@@ -391,7 +354,6 @@ async function launchInstance(
       }),
       output({
         address,
-        // Enough for a pending proposal's larger datum, so propose rarely needs a top-up.
         value: { lovelace: INSTANCE_LOVELACE, [hash + tokenName]: 1n },
         datum: { type: "inline", data: builderData(encodeSettingsDatum(current)) },
         label: "instance",
@@ -416,7 +378,6 @@ async function launchInstance(
   };
 }
 
-/** Step 6: the loan validator's reference script. */
 async function publishLoan(deployer: Deployer, cbor: Hex): Promise<UtxoRef> {
   const holder = deployer.builder.scriptAddress(referenceHolder(deployer.keyHash));
   const built = await deployer.builder.build(
@@ -431,17 +392,13 @@ export interface DeployOptions {
   env?: Env;
   /** Admin members (key hashes) and threshold; default: the deployer key, 1-of-1. */
   admin?: { members: Hex[]; threshold: number };
-  /**
-   * The price record's own admin key (1-of-1), which signs its launch here and every propose and
-   * apply later; default: PRICE_SIGNER_MNEMONIC. It must not be a protocol admin member.
-   */
+  /** The price record's 1-of-1 admin; default PRICE_SIGNER_MNEMONIC; not a protocol admin member. */
   priceSigner?: MeshWallet;
   /** Apply delays; default: `APPLY_DELAY_MS[network]`. */
   applyDelayMs?: { settings: number; price: number };
   params?: Partial<DeploymentParams>;
   /** The first price record; required (the CLI fetches it or reads PRICE_FIXED_USD). */
   price: PriceRecord;
-  /** The blueprint; default: `loadBlueprint()`. */
   blueprint?: Blueprint;
   /** Where the treasury share goes; default: the deployer. */
   treasury?: string;
@@ -449,10 +406,7 @@ export interface DeployOptions {
   write?: boolean;
 }
 
-/**
- * `deployments/<network>.json`, or `DEPLOYMENT_FILE` (absolute, or relative to the repo root) when set, so a
- * second deployment on one devnet keeps its own file (demo IR-1; the backend reads the same key).
- */
+/** `deployments/<network>.json`, or `DEPLOYMENT_FILE` (absolute or repo-relative) when set (demo IR-1). */
 export function deploymentPath(
   network: Network,
   source: Record<string, string | undefined> = process.env,
@@ -478,7 +432,6 @@ export async function deploy(network: Network, options: DeployOptions): Promise<
     policyId: resolveNativeScriptHash(tusdcPolicy(deployer.keyHash)),
     ...TUSDC,
   };
-  // Check Settings before spending anything: the price NFT is not known yet, so a placeholder.
   const draft = settingsFromParams(params, {
     principal,
     priceNft: { policyId: "00".repeat(28), assetName: PRICE_TOKEN_NAME },

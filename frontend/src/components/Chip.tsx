@@ -5,10 +5,7 @@ export function Dot() {
   return <span className="yl-dot" aria-hidden="true" />;
 }
 
-/**
- * A status chip: always a word and a mark, never colour alone.
- * active = accent, repay = warning (needs you), claim = success, offer = waiting, ended = outline.
- */
+/** A status chip: always a word and a mark, never colour alone. */
 export type ChipTone = "active" | "repay" | "claim" | "offer" | "ended";
 
 export function StatusChip({
@@ -21,7 +18,6 @@ export function StatusChip({
   return <span className={`yl-chip yl-chip--${tone}`}>{children}</span>;
 }
 
-/** A quiet filter chip that is pressed when chosen; an optional count. */
 export function FilterChip({
   pressed,
   onClick,

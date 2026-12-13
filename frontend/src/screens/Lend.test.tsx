@@ -1,6 +1,4 @@
-// Lend (spec/v1.md 7; UC1, UC5, UC6; the approved redesign, frames "Lend" and "Lend amount
-// error"): the amount field, selectors with a live risk line from the back-test, the
-// end-of-term choice, Advanced payouts, and the summary card whose one button says why not.
+// Lend (spec/v1.md 7; UC1, UC5, UC6; redesign frames "Lend" and "Lend amount error").
 import { choose } from "../test/select";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,11 +22,9 @@ setupMockServer();
 const DAY = 86_400_000;
 const readout = () => screen.getByRole("region", { name: "Your offer" });
 const risk = () => screen.getByTestId("risk-line");
-/** The summary's one solid button: "Post offer", "Connect wallet", or why it cannot post. */
 const postButton = () => within(readout()).getByTestId("post-offer");
 const msg = () => within(readout()).getByRole("status");
 const amountField = () => screen.getByRole("textbox", { name: "Amount" });
-/** Opens Advanced · payouts and sets one payout to a fixed address; returns its input. */
 async function fixedPayout(which: "Rewards go to" | "Repayment goes to") {
   const adv = screen.getByText(/^Advanced/);
   if (!adv.closest("details")?.open) await userEvent.click(adv);
@@ -37,8 +33,7 @@ async function fixedPayout(which: "Rewards go to" | "Repayment goes to") {
     name: which === "Rewards go to" ? "Send rewards to" : "Send repayments to",
   });
 }
-/** Long addresses are pasted, not typed key by key: typing ~110 keys outgrows the 5 s test
- * timeout on a loaded machine with coverage on. */
+/** Long addresses are pasted, not typed: ~110 keystrokes outgrow the 5 s test timeout. */
 const paste = async (field: HTMLElement, text: string) => {
   await userEvent.click(field);
   await userEvent.paste(text);
@@ -130,7 +125,6 @@ describe("Lend: the readout", () => {
     expect(tip()).toHaveAccessibleDescription(
       /^Covered unless ADA falls more than 66\.7% in the term\. Back-test since Apr 2018: [\d.]+% defaulted, worst fall [\d.]+%\.$/,
     );
-    // The one helper line in the summary says the same, without the (i).
     expect(readout()).toHaveTextContent(
       "Covered unless ADA falls more than 66.7% in the term.",
     );
@@ -205,12 +199,10 @@ describe("Lend: the end of the term (UC1, UC5, UC6)", () => {
     expect(screen.getByTestId("end-hint")).toHaveTextContent(
       "Repayments go back on offer until the date you pick.",
     );
-    // No date yet: the button asks for one, and nothing is wrong yet.
     const form = screen.getByRole("form", { name: "New offer" });
     expect(postButton()).toBeDisabled();
     expect(postButton()).toHaveTextContent(/^Pick a date$/);
     expect(within(form).queryByRole("status")).toBeNull();
-    // Too early: the reason sits under the date; the button says it short.
     const date = screen.getByLabelText("Keep lending until");
     await userEvent.type(date, "2027-01-15");
     expect(await within(form).findByRole("status")).toHaveTextContent(
@@ -247,7 +239,6 @@ describe("Lend: Advanced (SM-C03)", () => {
     );
     expect(postButton()).toBeDisabled();
     expect(postButton()).toHaveTextContent(/^Check the payout address$/);
-    // the quote keeps the typed amount while another field blocks posting
     expect(screen.getByTestId("lock")).toHaveTextContent("~2,419 ADA");
     await userEvent.clear(rewards);
     const repay = await fixedPayout("Repayment goes to");
@@ -322,7 +313,6 @@ describe("Lend: the form states", () => {
     expect(postButton()).toBeDisabled();
     await userEvent.clear(amount);
     await userEvent.type(amount, "2500");
-    // The design's error state: one line under the field, the button says why.
     expect(amount).toHaveValue("2,500");
     expect(screen.getByRole("alert")).toHaveTextContent(
       /^More than your wallet \(2,000 tUSDC\)$/,
@@ -335,7 +325,7 @@ describe("Lend: the form states", () => {
     expect(amount).toHaveValue("");
     expect(screen.getByRole("alert")).toHaveTextContent(/^Enter an amount$/);
     expect(postButton()).toHaveTextContent(/^Enter an amount$/);
-    // Regression: an empty amount shows no lock (it read "~5 ADA", the floor).
+    // Regression: an empty amount shows no lock.
     expect(screen.getByTestId("lock")).toHaveTextContent(/—/);
     await userEvent.click(
       screen.getByRole("button", { name: /^Max, 2,000(\.0+)? tUSDC$/ }),

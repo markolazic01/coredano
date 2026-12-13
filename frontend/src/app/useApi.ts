@@ -32,12 +32,8 @@ export function usePulse(pollMs: number | undefined): number {
   return pulse;
 }
 
-/**
- * Loads `fetch(api)` and reloads when `key`, the app's refresh key (a confirmed
- * transaction), a retry or the poll pulse changes. Pass `null` as key to skip.
- * A background reload keeps showing the last data, even if it fails: the
- * health banner says when data is stale (DATA-1, DATA-2).
- */
+/** Loads `fetch(api)` and reloads when `key`, a retry or the poll pulse changes (`null` skips).
+ * A failed background reload keeps the last data; the health banner says it is stale (DATA-1, DATA-2). */
 export function useApi<T>(
   fetch: (api: ApiClient) => Promise<T>,
   key: string | null,

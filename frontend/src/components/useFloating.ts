@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-/** keep a floating layer this far inside the window */
 export const EDGE = 8;
 
 export interface Viewport {
@@ -8,16 +7,7 @@ export interface Viewport {
   height: number;
 }
 
-/**
- * A layer that floats next to an anchor (InfoTooltip's tip, Select's list). While `open`, it
- * finds a host, the nearest sheet or <main> (document.body otherwise): the layer is portalled
- * there with fixed positioning, so it escapes a card's clipping and stays inside a page
- * landmark. `place` turns the anchor's rect, the layer's node and the window into a position;
- * it runs on open and again on every scroll (capture: any scroller) and resize. Keep `place`
- * stable (module function or useCallback), or it re-subscribes every render.
- * Returns the refs to attach to the anchor and the layer, the host (null until known) and
- * the position (null until first placed).
- */
+/** A layer portalled into the nearest sheet or <main> with fixed positioning, re-placed on scroll and resize. Keep `place` stable, or it re-subscribes every render. */
 export function useFloating<A extends HTMLElement, L extends HTMLElement, P>(
   open: boolean,
   place: (anchor: DOMRect, layer: L, view: Viewport) => P,

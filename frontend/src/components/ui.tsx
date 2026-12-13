@@ -39,7 +39,6 @@ export function Skeleton({
   );
 }
 
-/** Renders `children(data)` once loaded; a skeleton while loading; the error with Retry otherwise. */
 export function Load<T>({
   value,
   children,
@@ -77,7 +76,6 @@ export function Pill({
   );
 }
 
-/** A labelled on/off switch (role="switch"). */
 export function Switch({
   checked,
   onChange,
@@ -108,7 +106,6 @@ export function Switch({
   );
 }
 
-/** The kept seed (brand-mark.svg); the leaf sways on the Borrow page. */
 export function Mark({
   size = 28,
   sway = false,
@@ -167,7 +164,6 @@ export function Notices({ list }: { list: Notice[] }) {
   );
 }
 
-/** One fact: a 1-3 word label, a value with its unit, an optional explanation in a tip. */
 export interface Fact {
   label: string;
   value: ReactNode;
@@ -176,7 +172,6 @@ export interface Fact {
   testId?: string | undefined;
 }
 
-/** Facts as label / value rows (owner decision, 12 Dec: a few rows, not sentences). */
 export function Facts({
   rows,
   className = "",

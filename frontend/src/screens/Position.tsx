@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
-import { useTx } from "../app/tx";
+import { useTx } from "../app/txContext";
 import { useApi } from "../app/useApi";
 import { useConfig, usePrice } from "../app/useMarket";
 import { useNow } from "../app/useNow";
@@ -338,10 +338,8 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
   );
 }
 
-/** The hero cards carry these; the actions card lists the rest. */
 const HERO: ReadonlySet<ActionId> = new Set<ActionId>(["withdraw", "repay"]);
 
-/** A notice the chip already says in its own word. */
 const CHIP_SAYS: Partial<Record<Notice["kind"], string>> = {
   reposted: "Repaid and reposted",
   "still-waiting": "Still waiting",
@@ -369,7 +367,6 @@ function Notices({ list }: { list: Notice[] }) {
   );
 }
 
-/** Rewards so far, with the one light loop while rewards accrue (frame Position lender). */
 function LenderHero({
   p,
   accruing,
@@ -431,7 +428,6 @@ function LenderHero({
   );
 }
 
-/** You repay / you get back, the one warning line and the one solid Repay (frame Position borrower). */
 function BorrowerHero({
   p,
   tok,
@@ -523,7 +519,6 @@ function WarnIcon() {
   );
 }
 
-/** The facts of the loan: about five label / value rows for the viewer's side. */
 function Details({
   p,
   config,
@@ -622,7 +617,6 @@ const payoutsTip = (rewardsTo: string | null, proceedsTo: string | null) =>
     `repayments to ${proceedsTo === null ? "the lender token holder" : shortAddress(proceedsTo)}`,
   ].join("; ") + ".";
 
-/** Terms and history (the facts behind the card, every event). */
 function History({
   p,
   config,
@@ -719,7 +713,6 @@ export function eventText(e: EventView): string {
   return `${EVENT_TEXT[e.type]}${e.cycle > 0 ? ` (loan ${String(e.cycle + 1)})` : ""}`;
 }
 
-/** Offer posted → taken → repay window → claim (frame Position); renewable: the period and the notice. */
 function LoanClock({
   p,
   now,
@@ -957,7 +950,6 @@ function ActionButton({
 
 const NOTE: Partial<Record<ActionId, string>> = { transfer: "send or sell" };
 
-/** The run of each action: a sheet for the transaction, or a small form first. */
 function useRun(
   p: PositionDetail,
   side: Side | null,
@@ -1002,13 +994,12 @@ function useRun(
         return;
       case "changePool":
       case "changeVote":
-        // Not offered in the app (owner decision, 12 Dec): the SDK keeps them.
+        // Not offered in the app: the SDK keeps them.
         return;
     }
   };
 }
 
-/** A side's buttons: the one solid action first, the rest quiet; forms open in a sheet. */
 function ActionList({
   side,
   acts,
@@ -1029,7 +1020,6 @@ function ActionList({
   const busy = pending.has(p.id);
   const run = useRun(p, side, price, setForm);
   const solid = primaryAction(acts);
-  // The solid one first, then what can run now, then the disabled ones with their reason.
   const rank = (a: ActionState) => (a.id === solid ? 0 : a.enabled ? 1 : 2);
   const sorted = [...acts].sort((a, b) => rank(a) - rank(b));
   return (
@@ -1219,7 +1209,6 @@ function AddressField({
   );
 }
 
-/** Transfer (frame Transfer): the token, the address, what moves with it, one warning. */
 function TransferForm({
   p,
   side,

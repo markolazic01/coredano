@@ -18,13 +18,6 @@ function page(node: ReactNode): ReactNode {
   );
 }
 
-/** UX_SPEC.md section 2: three tabs (no Earn item: owner decision, 12 Dec). */
-export const NAV = [
-  { to: "/", label: "Borrow" },
-  { to: "/lend", label: "Lend" },
-  { to: "/portfolio", label: "Portfolio" },
-] as const;
-
 const redirect = (to: string) => <Navigate to={to} replace />;
 
 export const routes: RouteObject[] = [
@@ -36,7 +29,6 @@ export const routes: RouteObject[] = [
       { path: "lend", element: page(<Lend />) },
       { path: "portfolio", element: page(<Portfolio />) },
       { path: "positions/:name", element: page(<Position />) },
-      // Old routes (stage 1 D4) land on the page that absorbed them.
       { path: "borrow", element: redirect("/") },
       { path: "market", element: redirect("/") },
       { path: "loans", element: redirect("/portfolio") },

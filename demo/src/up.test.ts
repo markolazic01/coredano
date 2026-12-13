@@ -1,7 +1,4 @@
 // DM-UP-*: scripts/up.sh preflight, run for real in dry-run mode on ports 5345..5349.
-//   DM-UP-01 attach mode uses a healthy devnet and never starts one when there is none
-//   DM-UP-02 a busy backend or frontend port stops the run before anything starts
-//   DM-UP-03 attach mode refuses `fresh` (it never restarts a devnet)
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, writeFileSync } from "node:fs";

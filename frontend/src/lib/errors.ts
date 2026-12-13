@@ -104,10 +104,7 @@ function detailOf(e: unknown): string {
 const textOf = (e: unknown): string =>
   e instanceof Error ? e.message : typeof e === "string" ? e : "";
 
-/**
- * ERR-1: builder and SDK errors a retry cannot fix, mapped to plain sentences.
- * The SDK's own wording first, then the ledger's.
- */
+/** ERR-1: builder and SDK errors a retry cannot fix, as plain sentences (SDK wording first, then the ledger's). */
 const KNOWN: [RegExp, string][] = [
   [
     /stake key/i,
@@ -143,6 +140,8 @@ export function friendlyError(e: unknown): FriendlyError {
   }
   return { message, detail: detailOf(e) };
 }
+
+export const userMessage = (e: unknown): string => friendlyError(e).message;
 
 /** How a failed sign-and-send ended (UX_SPEC.md section 7, Tx stepper). */
 export type FailureKind =

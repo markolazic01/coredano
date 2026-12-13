@@ -1,6 +1,4 @@
-// The SDK's transaction builders (docs/v1/INTERFACES.md section 3.4), as the
-// app sees them. Injected: `sdkTxBuilders` (./sdk.ts) at runtime,
-// `mockTxBuilders` in tests and `just dev-mock`.
+// The SDK's transaction builders (docs/v1/INTERFACES.md 3.4): `sdkTxBuilders` at runtime, `mockTxBuilders` in tests and dev-mock.
 import type { UTxO } from "@meshsdk/common";
 import type { EndOfTerm } from "../api/schemas";
 
@@ -23,7 +21,6 @@ export interface BuiltTx {
 export type DRepChoice =
   { kind: "abstain" } | { kind: "noConfidence" } | { kind: "drep"; id: string };
 
-/** The terms a lender picks; the principal asset comes from the deployment. */
 export interface NewTerms {
   principalAmount: bigint;
   ratioBps: number;
@@ -72,7 +69,6 @@ export interface TxBuilders {
 
 export type TxBuilderName = keyof TxBuilders;
 
-/** Stand-in builders: each returns a recognisable fake CBOR string. */
 export function mockTxBuilders(newPositionId = "00".repeat(28)): TxBuilders {
   const fake =
     (name: TxBuilderName) =>

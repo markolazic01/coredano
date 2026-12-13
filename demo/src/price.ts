@@ -1,9 +1,4 @@
-// The price record in the demo (spec 4.3): seeded when the backend has none, kept fresh, and
-// set to a chosen value when a demo or an e2e spec needs one (re-pricing, a stale price).
-// Tests: price.test.ts, ids DM-PRC-*.
-//   DM-PRC-01 a USD price becomes `1 ADA = num/den` principal units, inside Settings bounds
-//   DM-PRC-02 the keeper seeds, sets, refreshes or does nothing, never twice for one state
-//   DM-PRC-03 collateral follows spec 4.1 exactly (the e2e oracle for SM-T05 and UC5)
+// The demo's price record (spec 4.3): seeded, kept fresh, or set on demand; rules DM-PRC-* (price.test.ts).
 import type { PriceView } from "./api.js";
 import { DEVNET_SETTINGS } from "./clock.js";
 
@@ -56,10 +51,7 @@ export type PriceAction =
   | { kind: "refresh"; record: PriceRecord }
   | { kind: "none" };
 
-/**
- * What the demo's price keeper does now (DM-PRC-02). `target`: a value someone asked for
- * (null: keep the current one). The chain's value is read through `GET /api/price`.
- */
+/** The keeper's next action (DM-PRC-02); `target` null keeps the current value. */
 export function priceAction(
   current: Pick<PriceView, "num" | "den" | "asOf"> | null,
   now: number,
@@ -118,11 +110,7 @@ export function parseTarget(raw: unknown): KeeperTarget {
   return { usd, stale: r.stale === true };
 }
 
-/**
- * The side-by-side price keeper (DM-PRC-04): every price write goes through it, so the e2e
- * specs and the refresh never race on the price UTxO. Stale requested: publish one stale record
- * and then leave it alone; otherwise `priceAction`.
- */
+/** The side-by-side price keeper (DM-PRC-04): the only price writer, so e2e specs and refresh never race on the price UTxO. */
 export function keeperAction(
   current: Pick<PriceView, "num" | "den" | "asOf"> | null,
   now: number,
@@ -144,7 +132,6 @@ export function keeperAction(
       : { kind: "set", record: staleRecord(value, now, maxAgeMs) };
   }
   if (current !== null && now - current.asOf > maxAgeMs) {
-    // Coming back from a stale test record: fresh again at once.
     return {
       kind: "refresh",
       record: { ...(wanted ?? { num: BigInt(current.num), den: BigInt(current.den) }), asOf: now },

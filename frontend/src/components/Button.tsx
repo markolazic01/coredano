@@ -1,11 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-/**
- * Buttons by importance: one solid action per card.
- * - "primary": solid ultramarine, the card's commitment (Sign and borrow, Post offer, Repay)
- * - "ink": solid ink, a final settling action (Claim the ADA)
- * - "quiet": porcelain with a hairline, everything else (Review, Done, Transfer)
- */
+/** Buttons by importance: one solid action per card (primary; ink for a final settle; quiet for the rest). */
 export type Importance = "primary" | "ink" | "quiet";
 
 export function Button({
@@ -27,10 +22,7 @@ export function Button({
   /** waiting on the wallet: disabled, the label says so */
   busy?: boolean;
   busyLabel?: string;
-  /**
-   * Why the action can't run now ("Not enough tUSDC"): the button is disabled and shows the
-   * reason in place of its label, so a disabled button always says why.
-   */
+  /** Why the action can't run now: disables the button and replaces its label. */
   disabledReason?: string | null | undefined;
   children: ReactNode;
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -57,12 +49,10 @@ export function Button({
   );
 }
 
-/** The quiet round close (x) of a sheet or a dismissible card. */
 export function CloseButton({
   label,
   onClick,
 }: {
-  /** the accessible name, e.g. "Close Review loan" */
   label: string;
   onClick: () => void;
 }) {

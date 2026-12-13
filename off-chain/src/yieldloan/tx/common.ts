@@ -1,6 +1,3 @@
-// What every builder shares: the wallet, the script witnesses, the redeemers'
-// budgets, the build itself and the mapping of MeshJS failures to
-// `YieldLoanError`.
 import {
   collateral,
   minCoin,
@@ -40,10 +37,7 @@ export interface BuiltTx {
   validTo: number | null;
   /** MeshJS's built transaction: outputs with labels, `sign`, `submit` (node and tests). */
   built: MeshBuiltTx;
-  /**
-   * Additive (dn/neg): the parts the transaction was built from, collateral included. `rebuild`
-   * takes them back, so a devnet test can change one part and let the node judge the result.
-   */
+  /** Additive (dn/neg): the parts built from, collateral included, for `rebuild`. */
   parts?: TxPart[];
 }
 
@@ -61,7 +55,6 @@ export function redeemer(ctx: Ctx, data: PlutusJson): RedeemerInput {
     : { data: builderData(data) };
 }
 
-/** The loan validator, read from the deployment's reference script. */
 export function loanRef(ctx: Ctx): PlutusScriptInput {
   const { referenceScript, scriptHash } = ctx.deployment.loan;
   return { reference: referenceScript, scriptHash, version: "V3" };
@@ -79,7 +72,6 @@ export function drepInput(drep: DRep): string {
 const sameRef = (a: UTxO, b: UTxO): boolean =>
   a.input.txHash === b.input.txHash && a.input.outputIndex === b.input.outputIndex;
 
-/** The wallet's UTxOs other than its collateral. */
 export const spendable = (w: WalletInput): UTxO[] =>
   w.walletUtxos.filter((u) => !sameRef(u, w.collateralUtxo));
 
@@ -90,10 +82,7 @@ export function checkCollateral(w: WalletInput): void {
   }
 }
 
-/**
- * The smallest pure-ADA UTxO of at least 5 ADA, for a wallet without a set collateral;
- * `no-collateral-utxo` without one.
- */
+/** The smallest pure-ADA UTxO of at least 5 ADA; `no-collateral-utxo` without one. */
 export function pickCollateral(utxos: UTxO[]): UTxO {
   const pure = utxos
     .filter((u) => u.output.amount.every((a) => a.unit === "lovelace"))
@@ -153,7 +142,6 @@ export function validityPart(range: Range): TxPart[] {
   ];
 }
 
-/** The least lovelace an output needs (the ledger's min-ADA). */
 export async function minLovelace(ctx: Ctx, params: OutputParams): Promise<bigint> {
   const { coinsPerUtxoSize } = await ctx.fetcher.fetchProtocolParameters(Number.NaN);
   return minCoin(output(params), { coinsPerUtxoSize });
@@ -186,9 +174,7 @@ export async function build(
     positionId: Hex;
     range?: Range;
     network?: NetworkInput;
-    /** false: no script runs, so no collateral is put up. */
     scripts?: boolean;
-    /** Wallet UTxOs that must be spent (a token to transfer). */
     extraInputs?: UTxO[];
   },
 ): Promise<BuiltTx> {
@@ -200,10 +186,7 @@ export async function build(
   return rebuild(ctx, w, all, meta);
 }
 
-/**
- * Build from complete parts (collateral included), as `build` does. Exported for dn/neg, which
- * changes one part of an honest transaction; builders call `build`.
- */
+/** Build from complete parts (collateral included); exported for dn/neg. */
 export async function rebuild(
   ctx: Ctx,
   w: WalletInput,
@@ -220,8 +203,7 @@ export async function rebuild(
     const isCollateral = (u: { txHash: string; outputIndex: number }) =>
       u.txHash === w.collateralUtxo.input.txHash &&
       u.outputIndex === w.collateralUtxo.input.outputIndex;
-    // Keep the collateral out of coin selection; a wallet whose only funds are that UTxO may
-    // spend it too (the ledger allows a collateral input to be a spent input as well).
+    // The ledger allows a collateral input to also be a spent input.
     const built = await builder
       .build(all, { payer, canSelect: (u) => !isCollateral(u) })
       .catch(async (error: unknown) => {

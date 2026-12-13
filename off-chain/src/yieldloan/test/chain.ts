@@ -1,8 +1,4 @@
-// An in-memory chain for builder tests: a fetcher over a mutable UTxO set and
-// stake accounts, a clock, and `apply` to play a built transaction onto it
-// (spend its inputs, add its outputs, register / delegate / withdraw). Builders
-// run with `evaluator: null`, so they check shapes and guards; the scripts are
-// judged by the devnet tests (test/v1/).
+// In-memory chain for builder tests (`evaluator: null`); scripts are judged by devnet tests (test/v1/).
 import {
   DEFAULT_PROTOCOL_PARAMETERS,
   DEFAULT_V1_COST_MODEL_LIST,
@@ -67,7 +63,6 @@ export class FakeChain {
   readonly spent = new Map<string, UTxO>();
   readonly accounts = new Map<string, Account>();
   now: number;
-  /** Every transaction applied, in order. */
   readonly history: BuiltTx[] = [];
   private nextTx = 0;
 
@@ -90,7 +85,6 @@ export class FakeChain {
     return u;
   }
 
-  /** A fresh transaction hash for UTxOs the test makes up. */
   freshRef(): { txHash: string; outputIndex: number } {
     this.nextTx += 1;
     return { txHash: this.nextTx.toString(16).padStart(64, "f"), outputIndex: 0 };
@@ -153,10 +147,7 @@ export class FakeChain {
     return found;
   }
 
-  /**
-   * A wallet: every live UTxO at `address`; its collateral is the first pure-ADA UTxO of 5 to 20
-   * ADA (one of 10 ADA is created when there is none).
-   */
+  /** Collateral: the first pure-ADA UTxO of 5 to 20 ADA (one of 10 ADA is created if none). */
   wallet(address: string): WalletInput {
     const mine = this.utxosAt(address);
     let coll = mine.find(
@@ -270,7 +261,6 @@ export class FakeChain {
     if (value.drep !== undefined) a.drep = JSON.stringify(value.drep);
   }
 
-  /** The live UTxO with `unit`, if any. */
   holder(unit: string): UTxO | undefined {
     return [...this.live.values()].find((u) => holds(u, unit));
   }

@@ -1,6 +1,4 @@
-// Who holds each side's token (spec 1, "Each side of a loan is a token"). The indexer records
-// where a position transaction left the tokens; this job follows plain transfers between
-// position transactions (UC9) and records each one as a `transferred` event.
+// Follows plain token transfers between position transactions (spec 1, UC9) as `transferred` events.
 import type { ChainReader } from "./chain/types.js";
 import type { JobOutcome } from "./jobs.js";
 import type { Side, Store } from "./store.js";
@@ -13,7 +11,6 @@ export interface HolderSyncDeps {
 export class HolderSync {
   constructor(private readonly deps: HolderSyncDeps) {}
 
-  /** Re-reads the holder of every tracked token, or only those of `positionIds`. */
   async refresh(positionIds?: string[]): Promise<JobOutcome> {
     const { store } = this.deps;
     const only = positionIds === undefined ? null : new Set(positionIds);
@@ -40,14 +37,12 @@ export class HolderSync {
       store.setHolder(unit, positionId, side, null, null);
       return;
     }
-    // The transaction that put the token where it is now: the holder's UTxO carrying it.
     const [utxo] = await chain.utxosWith(holder, unit);
     const txHash = utxo?.input.txHash ?? null;
     const at = txHash === null ? null : await chain.txPoint(txHash);
     store.transaction(() => {
       store.setHolder(unit, positionId, side, holder, txHash);
-      // A move by a position transaction is already that transaction's event; only a plain
-      // payment of the token is a transfer.
+      // A position transaction's move is already its event; only a plain payment is a transfer.
       if (before !== null && at !== null && !store.hasEventTx(positionId, at.txHash)) {
         const cycle =
           side === "borrower"

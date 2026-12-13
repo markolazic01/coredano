@@ -1,8 +1,4 @@
-// The devnet demo wallets: mnemonics derived from a namespace and a fixed label, so every
-// run of one namespace has the same addresses. The default namespace gives the stage 1
-// addresses (Borrower, Lender A to C); a side-by-side run uses another namespace, so it
-// never spends the live demo's UTxOs (DM-WAL-02). Devnet only: anyone can derive these
-// words, so they must never hold real funds.
+// Devnet-only demo wallets from namespace + label; a side run's namespace never spends the live demo's UTxOs (DM-WAL-02).
 import { createHash } from "node:crypto";
 
 import { entropyToMnemonic } from "bip39";
@@ -17,7 +13,6 @@ export interface DemoWallet {
   words: string;
 }
 
-/** The people of the demo story (DEMO.md): two borrowers, three lenders, a buyer of positions. */
 const PEOPLE: Omit<DemoWallet, "words">[] = [
   { label: "Borrower", role: "borrower" },
   { label: "Borrower B", role: "borrower" },

@@ -2,11 +2,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 
 type CardTag = "section" | "aside" | "article" | "div";
 
-/**
- * A porcelain card: 22px radius, a light rim, a contact shadow and a wide soft penumbra.
- * `lift` raises it on hover and presses it on click (for a card that is itself the target);
- * `raised` is the brought-forward card of a screen (the one to act on).
- */
+/** A card; `lift` for a card that is itself the target, `raised` for the one to act on. */
 export function Card({
   as: Tag = "section",
   lift = false,
@@ -19,7 +15,6 @@ export function Card({
   as?: CardTag;
   lift?: boolean;
   raised?: boolean;
-  /** no inner padding (a table that runs to the card's edge) */
   flush?: boolean;
   className?: string;
   children: ReactNode;

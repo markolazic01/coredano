@@ -5,7 +5,6 @@ export const prefersReducedMotion = (): boolean =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Cubic ease-out, 0..1 to 0..1. */
 export const easeOut = (p: number): number => 1 - Math.pow(1 - p, 3);
 
 /** The value `p` (0..1, eased) of the way from `from` to `to`; bigint stays bigint. */
@@ -21,11 +20,41 @@ export function between<T extends number | bigint>(
   return ((from as number) + ((to as number) - (from as number)) * p) as T;
 }
 
-/**
- * A number that counts to its new value (ease-out, 600ms by default) whenever it changes:
- * the summary updating in place, a confirmed amount arriving. The final value is what a screen
- * reader hears (the moving digits are hidden from it); reduced motion shows it at once.
- */
+/** A summary figure that eases to its new value (220ms); reduced motion shows it at once. */
+export function useTween(value: number | null, ms = 220): number | null {
+  const [shown, setShown] = useState(value);
+  const last = useRef(value);
+  useEffect(() => {
+    const from = last.current;
+    last.current = value;
+    if (
+      value === null ||
+      from === null ||
+      from === value ||
+      prefersReducedMotion() ||
+      typeof requestAnimationFrame !== "function"
+    ) {
+      setShown(value);
+      return;
+    }
+    // Timed from the first frame's own clock (a test DOM's frame clock is not performance.now).
+    let t0: number | null = null;
+    let raf = 0;
+    const step = (t: number) => {
+      t0 ??= t;
+      const p = Math.min(1, Math.max(0, (t - t0) / ms));
+      setShown(p >= 1 ? value : between(from, value, easeOut(p)));
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+    };
+  }, [value, ms]);
+  return shown;
+}
+
+/** A number that counts to its new value (600ms ease-out); screen readers hear only the final value. */
 export function CountUp<T extends number | bigint>({
   value,
   format,

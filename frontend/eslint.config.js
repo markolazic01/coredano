@@ -4,6 +4,40 @@ import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import globals from "globals";
+import { banSyntax, yieldloan } from "../scripts/eslint/yieldloan.js";
+
+const SDK = "coredano-off-chain";
+const local = {
+  rules: {
+    "use-select": banSyntax(
+      ["JSXOpeningElement[name.name='select']"],
+      "Native <select>: use components/Select.",
+    ),
+    "use-format": banSyntax(
+      [
+        "CallExpression[callee.property.name=/^(toLocaleDateString|toLocaleTimeString|toISOString|getUTCHours|getUTCMinutes)$/]",
+        "CallExpression[callee.property.name='toLocaleString'][callee.object.type='NewExpression'][callee.object.callee.name='Date']",
+        "MemberExpression[object.name='Intl'][property.name='DateTimeFormat']",
+      ],
+      "Raw date or clock formatting: use formatWhen / formatSpan / formatDate (or add a formatter) in lib/format.ts.",
+    ),
+    "use-error-message": banSyntax(
+      ["JSXExpressionContainer MemberExpression[property.name='message']"],
+      "An error's .message rendered in JSX: use <ErrorMessage error={e} /> or userMessage(e) from lib/errors.ts.",
+    ),
+    "sdk-types-only": banSyntax(
+      [`ImportExpression[source.value='${SDK}']`],
+      `Runtime import of ${SDK}: load the SDK only through lib/tx/sdk.ts and build against its interface (AGENTS.md rule 2).`,
+    ),
+    "effects-in-hooks": banSyntax(
+      [
+        "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name=/^use(Layout)?Effect$/]",
+        "MemberExpression[object.name='React'][property.name=/^use(Layout)?Effect$/]",
+      ],
+      "useEffect outside a hook module: move it into a hook in src/app/ (or into a component in src/components/) and call that hook here.",
+    ),
+  },
+};
 
 export default defineConfig(
   { ignores: ["dist", "coverage", "public/mockServiceWorker.js"] },
@@ -26,6 +60,59 @@ export default defineConfig(
       "@typescript-eslint/switch-exhaustiveness-check": "error",
       eqeqeq: "error",
       "no-console": "error",
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: SDK,
+              allowTypeImports: true,
+              message: `Value import of ${SDK}: use \`import type\` and load the SDK through lib/tx/sdk.ts (AGENTS.md rule 2).`,
+            },
+          ],
+        },
+      ],
+      "yieldloan/no-dated-breadcrumbs": "error",
+    },
+  },
+  {
+    plugins: { local, yieldloan },
+    rules: {
+      "local/use-select": "error",
+      "local/use-format": "error",
+      "local/use-error-message": "error",
+      "local/sdk-types-only": "error",
+      "local/effects-in-hooks": "error",
+    },
+  },
+  // Where each rule's fix lives, and test code (fixtures build dates, tests import freely).
+  {
+    files: ["src/components/Select.tsx"],
+    rules: { "local/use-select": "off" },
+  },
+  { files: ["src/lib/format.ts"], rules: { "local/use-format": "off" } },
+  {
+    files: ["src/components/ErrorMessage.tsx", "src/lib/errors.ts"],
+    rules: { "local/use-error-message": "off" },
+  },
+  { files: ["src/lib/tx/sdk.ts"], rules: { "local/sdk-types-only": "off" } },
+  {
+    files: ["src/app/**", "src/components/**"],
+    rules: { "local/effects-in-hooks": "off" },
+  },
+  {
+    files: [
+      "**/*.test.{ts,tsx}",
+      "src/test/**",
+      "src/mocks/**",
+      "src/lib/api/mocks/**",
+      "e2e/**",
+    ],
+    rules: {
+      "local/use-select": "off",
+      "local/use-format": "off",
+      "local/use-error-message": "off",
+      "local/effects-in-hooks": "off",
     },
   },
   // This file is plain JS and jsx-a11y ships no types, so type-aware rules cannot apply here.

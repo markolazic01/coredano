@@ -1,0 +1,53 @@
+{
+  "rule": "spec/v1.md 12.6, SM-N03: GiveNotice sets due = opened_at + k × term_ms, the least k >= 1 with due >= upper + notice_ms",
+  "cases": [
+    {
+      "case": "notice well before the first period end",
+      "openedAt": 1000,
+      "termMs": 100,
+      "noticeMs": 30,
+      "upper": 1000,
+      "due": 1100
+    },
+    {
+      "case": "upper + notice exactly on a period end",
+      "openedAt": 1000,
+      "termMs": 100,
+      "noticeMs": 30,
+      "upper": 1070,
+      "due": 1100
+    },
+    {
+      "case": "1 ms too late lands on the next period end (EC-06)",
+      "openedAt": 1000,
+      "termMs": 100,
+      "noticeMs": 30,
+      "upper": 1071,
+      "due": 1200
+    },
+    {
+      "case": "several periods in",
+      "openedAt": 1000,
+      "termMs": 100,
+      "noticeMs": 30,
+      "upper": 1500,
+      "due": 1600
+    },
+    {
+      "case": "upper before opened_at still gives k = 1",
+      "openedAt": 1000,
+      "termMs": 100,
+      "noticeMs": 30,
+      "upper": 900,
+      "due": 1100
+    },
+    {
+      "case": "30-day term, 1-day notice",
+      "openedAt": 1765000000000,
+      "termMs": 2592000000,
+      "noticeMs": 86400000,
+      "upper": 1767500000000,
+      "due": 1767592000000
+    }
+  ]
+}

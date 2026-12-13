@@ -10,13 +10,7 @@ import {
   significantBefore,
 } from "../lib/amountInput";
 
-/**
- * The amount field: a big numeric input with separators, its unit, a Max chip, and one line
- * under it: the hint, or the error (vermilion ring, a short shake, role="alert"). The value is
- * a plain decimal string ("1250.5") for parseUnits. The error shows once the person has typed
- * or left the field, never on an untouched empty field. `error` overrides the built-in rules
- * (a screen's own check, e.g. lendMessage).
- */
+/** The amount field; the error shows only once the person typed or left the field. `error` overrides the built-in rules. */
 export function AmountInput({
   label,
   value,
@@ -123,7 +117,6 @@ export function AmountInput({
         )}
       </div>
       {showError ? (
-        // The key restarts the shake when the message changes.
         <p key={message} id={lineId} className="yl-errline" role="alert">
           {message}
         </p>

@@ -12,6 +12,8 @@ Each component's `Justfile` has a `check` target. The root `check` runs them all
 | `off-chain/`, `backend/`, `frontend/` | `npm ci` (from the lockfile; skipped while `node_modules` was installed from the same `package.json` and lockfile, `scripts/npm-ci.sh`), then in parallel (`scripts/par.sh`; backend runs its tests alone first, for its timed test): `prettier --check .` · `eslint . --max-warnings 0` · `tsc --noEmit` · `vitest run --coverage` (thresholds below) · `npm audit --omit=dev --audit-level=high` |
 | root | the blueprint, installs and the SDK build, then backend's tests alone, then each component's `check` and the scans in two parallel lanes (Justfile) · `gitleaks detect --no-banner --redact` (no secrets in history) · `semgrep scan --error --config p/typescript --config p/secrets --config p/nodejsscan` on `off-chain backend frontend` |
 
+**Two tiers.** `just check` is the fast gate (about 75 s): it runs on every push and pull request to `master` in CI (`.github/workflows/check.yml`, the toolchain pinned in `.github/actions/toolchain`). `just deep` holds what is too slow for it, such as long fuzz runs: it runs each component's `deep` recipe (on-chain falls back to `aiken check --max-success 10000` until it has one), nightly and on demand in CI (`.github/workflows/deep.yml`).
+
 **TypeScript settings, the same in every package:**
 - `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride` and `noFallthroughCasesInSwitch` are on; `"module": "NodeNext"` or `"Bundler"`.
 - Every dependency is pinned to an exact version, and the lockfile is committed.
@@ -34,6 +36,10 @@ Each component's `Justfile` has a `check` target. The root `check` runs them all
 **After every edit (Claude Code hook):** `scripts/hooks/after-edit.sh` runs on each file an agent writes. Every edit gets format and lint on that file, which takes about a second. The related tests (Aiken: a quick `check`; TypeScript: `vitest related`) run at most once every 5 minutes per component (`AFTER_EDIT_THROTTLE`). A failure goes straight back to the agent. The exhaustive run is `just check`, once per ticket.
 
 **Pre-commit hook** (`scripts/hooks/pre-commit`, installed by `just hooks`): Prettier and Aiken format checks on staged files, and `gitleaks protect --staged`. It is fast, so it never blocks for long; the full gate runs before a ticket closes.
+
+## Architecture
+
+`just arch` (part of the root `just check`) runs dependency-cruiser with the root `.dependency-cruiser.cjs` over every package's source and tests. It fails on: a value import of the SDK in the frontend (types only; the runtime SDK loads lazily in `frontend/src/lib/tx/sdk.ts`); frontend, backend and demo importing each other's files, or the SDK importing theirs; any import of `on-chain/`; `blueprint/plutus.json` imported outside the SDK; an import cycle; product code importing test code. Each error names the allowed path. `tools/arch/selftest.mjs` then proves each rule still fires on its planted import in `tools/arch/fixture/`.
 
 ## Rules for readable code
 

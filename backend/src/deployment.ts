@@ -10,11 +10,11 @@ const hex = (bytes?: number) =>
       `expected ${String(bytes)} bytes`,
     );
 
-const utxoRef = z.object({ txHash: hex(32), outputIndex: z.number().int().min(0) });
+const utxoRef = z.strictObject({ txHash: hex(32), outputIndex: z.number().int().min(0) });
 /** Integers that can exceed 2^53 are decimal strings (INTERFACES.md section 2). */
 const bigString = z.string().regex(/^\d+$/);
-const fraction = z.object({ num: bigString, den: bigString });
-const adminScript = z.object({
+const fraction = z.strictObject({ num: bigString, den: bigString });
+const adminScript = z.strictObject({
   scriptHash: hex(28),
   rewardAddress: z.string().min(1),
   members: z.array(hex(28)),
@@ -23,21 +23,21 @@ const adminScript = z.object({
 });
 
 /** INTERFACES.md section 2: `deployments/<network>.json`. */
-export const deploymentSchema = z.object({
+export const deploymentSchema = z.strictObject({
   version: z.literal(1),
   network: z.enum(["devnet", "preview", "preprod"]),
   deployedAt: z.string(),
   dayMs: z.number().int().positive(),
-  loan: z.object({
+  loan: z.strictObject({
     scriptHash: hex(28),
     policyId: hex(28),
     address: z.string().min(1),
     referenceScript: utxoRef,
   }),
-  stake: z.object({ template: z.object({ prefix: hex(), middle: hex(), suffix: hex() }) }),
-  // referenceScript is kept: the price updater and Settings updates spend these instances
-  // (z.object drops unknown keys, so leaving it out silently broke the backend's updater).
-  settings: z.object({
+  stake: z.strictObject({
+    template: z.strictObject({ prefix: hex(), middle: hex(), suffix: hex() }),
+  }),
+  settings: z.strictObject({
     scriptHash: hex(28),
     address: z.string().min(1),
     policyId: hex(28),
@@ -45,7 +45,7 @@ export const deploymentSchema = z.object({
     referenceScript: utxoRef.optional(),
     applyDelayMs: z.number().int().min(0).optional(),
   }),
-  price: z.object({
+  price: z.strictObject({
     scriptHash: hex(28),
     address: z.string().min(1),
     policyId: hex(28),
@@ -56,14 +56,14 @@ export const deploymentSchema = z.object({
   admin: adminScript,
   // The price record's own admin (external review 2); absent in older deployment files.
   priceAdmin: adminScript.optional(),
-  principal: z.object({
+  principal: z.strictObject({
     policyId: hex(28),
     assetName: hex(),
     ticker: z.string(),
     decimals: z.number().int().min(0).max(18),
   }),
   treasury: z.string().min(1),
-  params: z.object({
+  params: z.strictObject({
     minPrincipal: bigString,
     minDurationMs: z.number().int(),
     maxDurationMs: z.number().int(),

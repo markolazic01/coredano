@@ -13,7 +13,6 @@ export interface WalletAdapter {
   isEnabled?: () => Promise<boolean>;
 }
 
-/** What the app needs from a connected wallet, whatever its kind. */
 export interface ConnectedWallet {
   id: string;
   name: string;
@@ -65,11 +64,7 @@ export class WalletError extends Error {
 
 const MIN_COLLATERAL = 5_000_000n;
 
-/**
- * The smallest ADA-only UTxO big enough to be collateral, if the wallet set none. The SDK
- * never spends the collateral UTxO, so picking the wallet's main ADA UTxO would leave it
- * "not enough" ADA to lock (the SDK's own rule, `pickCollateral`, is the same).
- */
+/** The smallest ADA-only UTxO big enough for collateral, so the main ADA UTxO stays spendable (as the SDK's `pickCollateral`). */
 export function pickCollateral(utxos: UTxO[]): UTxO | undefined {
   let best: UTxO | undefined;
   let bestAda = 0n;

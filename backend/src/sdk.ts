@@ -28,7 +28,6 @@ export interface BuiltTx {
 /** A backend-held wallet (price signer, keeper): build with its inputs, sign, submit. */
 export interface WalletSession {
   address: string;
-  /** The payment key hash: an admin member when it signs price updates. */
   keyHash: string;
   run(build: (w: WalletInput) => Promise<BuiltTx>): Promise<string>;
 }
@@ -43,9 +42,7 @@ export interface SdkBuilders {
 export interface Sdk {
   decodePosition: DecodePosition | null;
   decodeSettings: DecodeSettings | null;
-  /** Null without the SDK or FAUCET_MNEMONIC: the faucet then reports itself disabled. */
   openFaucet: OpenFaucet | null;
-  /** Opens a mnemonic wallet and the builders on the configured chain; null without the SDK. */
   connect:
     | ((deployment: Deployment) => {
         builders: SdkBuilders;
@@ -62,11 +59,7 @@ async function importIfPresent(path: string): Promise<Record<string, unknown> | 
   return (await import(pathToFileURL(path).href)) as Record<string, unknown>;
 }
 
-/**
- * The faucet signs with its own key (FAUCET_MNEMONIC), never the deployer's; without one every
- * call would fail, so the faucet is reported disabled instead (FAU-1). An SDK without `loadEnv`
- * can't be asked: assume the key is there and let a failing call say so.
- */
+/** FAU-1: without FAUCET_MNEMONIC the faucet reports disabled; an SDK without `loadEnv` is assumed to have it. */
 function hasFaucetKey(loadEnv: unknown, logger: Logger): boolean {
   if (!isFunction(loadEnv)) return true;
   try {
@@ -94,10 +87,7 @@ export interface ChainEnv {
   blockfrostProjectId: string | undefined;
 }
 
-/**
- * Wraps the SDK node entry's `createProvider`, `walletFrom` and builders into the backend's
- * `connect`. Exported for tests: `node` is the imported module.
- */
+/** Wraps the SDK node entry into `connect`; exported for tests. */
 export function connectWith(node: Record<string, unknown>, env: ChainEnv): Sdk["connect"] {
   const { createProvider, walletFrom } = node;
   const builders = {
@@ -157,10 +147,7 @@ export function connectWith(node: Record<string, unknown>, env: ChainEnv): Sdk["
   };
 }
 
-/**
- * Loads the built SDK (`off-chain/dist`) at runtime, so the backend builds and tests without it.
- * A missing export disables its feature instead of crashing (AGENTS.md rule 4).
- */
+/** Loads the built SDK at runtime; a missing export disables its feature (AGENTS.md rule 4). */
 export async function loadSdk(distDir: string, logger: Logger, env?: ChainEnv): Promise<Sdk> {
   const sdk: Sdk = {
     decodePosition: null,

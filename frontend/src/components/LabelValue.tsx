@@ -1,10 +1,7 @@
 import type { ReactNode } from "react";
 import { InfoTooltip } from "./InfoTooltip";
 
-/**
- * One label / value row: a 1-3 word label that never wraps ("Max borrow"), an optional (i),
- * and the value right-aligned in tabular figures. Rows sit in a <dl> (`LabelValues`).
- */
+/** One label / value row; rows sit in a <dl> (`LabelValues`). */
 export function LabelValue({
   label,
   value,
@@ -38,7 +35,6 @@ export interface LabelValueRow {
   tone?: "accent" | "err" | undefined;
 }
 
-/** About five label / value rows: the facts of a card, hairlines between them. */
 export function LabelValues({
   rows,
   label,
@@ -48,7 +44,6 @@ export function LabelValues({
   rows: LabelValueRow[];
   /** an accessible name for the list, when the card has none */
   label?: string;
-  /** a hairline under the last row too */
   closed?: boolean;
   className?: string;
 }) {

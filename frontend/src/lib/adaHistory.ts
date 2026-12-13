@@ -1,12 +1,9 @@
-// The ADA price history behind the price sheet and the wallet sparkline. It is context only:
-// the app's current price is always the protocol price from the API (spec/v1.md).
-// Data: docs/v1/backtest/ada_daily.json (Binance daily closes), shipped downsampled as the
-// static asset public/data/ada-daily.json (regenerate: WRITE_ADA_ASSET=1 npx vitest run adaHistory, then
-// npx prettier --write public/data).
+// ADA price history, context only: the app's price is always the protocol price (spec/v1.md).
+// Asset public/data/ada-daily.json; regenerate: WRITE_ADA_ASSET=1 npx vitest run adaHistory, then npx prettier --write public/data.
 import { z } from "zod";
+import { formatDate, formatDayMonth, formatYear } from "./format";
 
 export const ADA_SOURCE = "Binance daily close, ADA/USDT";
-/** Served from public/, fetched only when a screen shows the history. */
 export const ADA_ASSET_PATH = "data/ada-daily.json";
 const DAY_MS = 86_400_000;
 
@@ -35,11 +32,7 @@ export function parseAdaHistory(json: unknown): AdaHistory {
   return { source, points };
 }
 
-/**
- * The shipped asset from the raw daily closes: every day of the last `dailyDays`, every
- * `step`-th day before that (counted back from the last day, so the joins line up), closes
- * rounded to 4 decimals. The first day is always kept, so "All" starts where the data does.
- */
+/** The shipped asset: every day of the last `dailyDays`, every `step`-th day before (counted back from the last day); the first day is always kept. */
 export function downsample(
   raw: readonly (readonly [number, number])[],
   dailyDays = 400,
@@ -83,13 +76,12 @@ export function formatDay(
   day: number,
   style: "long" | "short" | "year",
 ): string {
-  const opts: Intl.DateTimeFormatOptions =
-    style === "long"
-      ? { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }
-      : style === "year"
-        ? { year: "numeric", timeZone: "UTC" }
-        : { day: "numeric", month: "short", timeZone: "UTC" };
-  return new Date(dayToMs(day)).toLocaleDateString("en-GB", opts);
+  const ms = dayToMs(day);
+  return style === "long"
+    ? formatDate(ms)
+    : style === "year"
+      ? formatYear(ms)
+      : formatDayMonth(ms);
 }
 
 /** "$0.4512": closes under $10 get 4 decimals, the rest 2. */
@@ -115,16 +107,11 @@ export interface ChartGeometry {
   y: (close: number) => number;
   line: string;
   area: string;
-  /** four horizontal gridlines with their price labels */
   grid: { y: number; label: string }[];
-  /** four date ticks along the bottom: start, two inner, end */
   ticks: { x: number; label: string; anchor: "start" | "middle" | "end" }[];
 }
 
-/**
- * Pure geometry for a line chart of closes: an 8% padded price scale (never below 0), the
- * path, the area under it, gridlines and date ticks. One axis only (dataviz skill).
- */
+/** Line-chart geometry: 8% padded price scale (never below 0), one axis. */
 export function chartGeometry(
   points: DayClose[],
   frame: ChartFrame,
@@ -206,7 +193,6 @@ export function sample(points: DayClose[], n: number): DayClose[] {
   return out;
 }
 
-/** Fetches and parses the shipped asset. */
 export async function loadAdaHistory(
   base: string = import.meta.env.BASE_URL,
 ): Promise<AdaHistory> {

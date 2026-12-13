@@ -122,11 +122,10 @@ describe("v1 helpers", () => {
     const from = Date.parse("2026-12-12T21:41:30Z");
     const to = Date.parse("2026-12-12T21:44:50Z");
     expect(formatSpan(from, to, 60_000)).toBe("12 Dec, 21:41–21:44 UTC");
-    // Regression: the same moment reads the same in a span and alone (13:07 vs 13:08).
+    // Regression: the same moment reads the same in a span and alone.
     expect(formatSpan(from, to, 60_000)).toContain(
       formatWhen(from, 60_000).split(", ")[1]?.replace(" UTC", "") ?? "x",
     );
-    // Across midnight: both ends with their day.
     expect(
       formatSpan(
         Date.parse("2026-12-12T23:59:00Z"),

@@ -9,10 +9,8 @@ export const useConfig = (): Loadable<AppConfig> =>
 export const usePrice = (): Loadable<PriceView | null> =>
   useApi((a) => a.price(), "price", { pollMs: 30_000, keepStale: false });
 
-/** Stake pools for the Lend form's Advanced section and "Change pool". */
 export const usePools = (): Loadable<{ pools: Pool[] }> =>
   useApi((a) => a.pools(), "pools");
 
-/** The principal token's Mesh unit: policy id + asset name. */
 export const principalUnit = (c: AppConfig): string =>
   `${c.principal.policyId}${c.principal.assetName}`;

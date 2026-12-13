@@ -1,5 +1,4 @@
-// Terms in the network's days (INTERFACES.md section 6): presets come from
-// GET /api/config; on the devnet a "day" is one minute.
+// Terms in the network's days (INTERFACES.md 6); on the devnet a "day" is one minute.
 import type { EndOfTerm } from "./api/schemas";
 
 export const DAY_MS = 86_400_000;
@@ -8,7 +7,6 @@ export const DEVNET_DAY_MS = 60_000;
 /** True when the network compresses days (devnet): screens then say so. */
 export const compressedDays = (dayMs: number): boolean => dayMs !== DAY_MS;
 
-/** "30 days" (or "1 day"). */
 export function daysWords(days: number): string {
   return `${String(days)} day${days === 1 ? "" : "s"}`;
 }
@@ -26,7 +24,6 @@ export function termWords(termMs: number, dayMs: number): string {
   return `${String(m)} minute${m === 1 ? "" : "s"}`;
 }
 
-/** Chip label: "30 d". */
 export function termChip(termMs: number, dayMs: number): string {
   const days = termMs / dayMs;
   return Number.isInteger(days)
@@ -34,7 +31,6 @@ export function termChip(termMs: number, dayMs: number): string {
     : termWords(termMs, dayMs);
 }
 
-/** Whole network days of a term, or null. */
 export function termDaysOf(termMs: number, dayMs: number): number | null {
   const d = termMs / dayMs;
   return Number.isInteger(d) ? d : null;
@@ -48,6 +44,7 @@ export const END_TEXT: Record<EndOfTerm["kind"], string> = {
 
 /** yyyy-mm-dd of a moment, for date inputs (UTC). */
 export function isoDay(ms: number): string {
+  // eslint-disable-next-line local/use-format -- an <input type="date"> value, not display
   return new Date(ms).toISOString().slice(0, 10);
 }
 

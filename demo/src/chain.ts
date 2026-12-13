@@ -1,6 +1,4 @@
-// Devnet plumbing for the demo and the e2e fixtures: provider, wallets, top-ups, signing.
-// Only the running devnet's APIs are used (INTERFACES.md section 8); nothing here starts,
-// stops or resets a devnet. Pure helpers are tested in chain.test.ts (ids DM-CHN-*).
+// Devnet plumbing (provider, wallets, top-ups, signing); only uses a running devnet (INTERFACES.md 8, DM-CHN-*).
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -39,10 +37,7 @@ export function parseDotenv(text: string): Record<string, string> {
   return out;
 }
 
-/**
- * The price admin's member key that signs price updates: PRICE_SIGNER_MNEMONIC only. It is never
- * the deployer's key, which is the protocol admin (external review 2).
- */
+/** The price admin's signing key: PRICE_SIGNER_MNEMONIC only, never the deployer's (the protocol admin). */
 export function signerWords(
   env: Readonly<Record<string, string | undefined>> = process.env,
   file = resolve(ROOT, "off-chain", ".env"),
@@ -108,10 +103,7 @@ export async function waitForTx(
   throw new Error(`transaction ${hash} was not confirmed in ${String(timeoutMs / 1000)} s`);
 }
 
-/**
- * Yaci's admin top-up (http://localhost:10000): new ADA for a demo wallet. Top-ups sent at the
- * same time spend the same faucet UTxO, so a 5xx is retried a few times before it fails.
- */
+/** Yaci admin top-up (localhost:10000); concurrent top-ups share a faucet UTxO, so a 5xx is retried. */
 export async function topup(
   adminUrl: string,
   address: string,
@@ -132,10 +124,7 @@ export async function topup(
   }
 }
 
-/**
- * The price signer is the deployer, whose ADA sits in one large UTxO, so it has no 5 to 100 ADA
- * collateral. Tops it up with 20 ADA on the devnet and waits for it (DM-CHN-05).
- */
+/** Gives the price signer a 20 ADA collateral UTxO on the devnet and waits for it (DM-CHN-05). */
 export async function ensureCollateral(
   provider: Pick<YaciProvider, "fetchAddressUTxOs" | "addressTopup">,
   address: string,
@@ -155,10 +144,7 @@ export async function ensureCollateral(
   }
 }
 
-/**
- * Runs `attempt`, and when the SDK refuses with `too-early` and a `retryAt` (a price proposal
- * not yet applicable), waits until then and tries again, at most `tries` times (DM-CHN-06).
- */
+/** Retries `attempt` at the SDK's `retryAt` after a `too-early` refusal, at most `tries` times (DM-CHN-06). */
 export async function whenDue<T>(
   attempt: () => Promise<T>,
   opts: {

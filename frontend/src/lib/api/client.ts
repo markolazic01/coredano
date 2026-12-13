@@ -1,5 +1,4 @@
-// Typed client for the backend REST API (docs/v1/INTERFACES.md section 4).
-// Every response is parsed, so a shape drift fails loudly here, not in a screen.
+// Typed client for the backend REST API (docs/v1/INTERFACES.md 4); every response is parsed.
 import type { z } from "zod";
 import {
   configSchema,
@@ -117,8 +116,7 @@ export function createApiClient(
   return {
     health: () => request(healthSchema, "/api/health"),
     config: () => request(configSchema, "/api/config"),
-    // null: no price record indexed yet. A normal state (the app treats it like a stale
-    // price), so an older backend's 503 price_unavailable is read the same way.
+    // null: no price record indexed yet; treated like a stale price, as is a 503 price_unavailable.
     price: () =>
       request(priceViewSchema.nullable(), "/api/price").catch((e: unknown) => {
         if (e instanceof ApiError && e.code === "price_unavailable")
@@ -147,15 +145,12 @@ export function createApiClient(
     /** Test funds on this network; with an address, when it may claim again. */
     faucetStatus: (address?: string) =>
       request(faucetStatusSchema, `/api/faucet${query({ address })}`),
-    /** One claim of a test asset (tUSDC by default, as stage 1 posted it). */
+    /** One claim of a test asset (tUSDC by default). */
     faucet: (address: string, asset: FaucetAsset = "usdc") =>
       request(faucetClaimSchema, "/api/faucet", post({ address, asset })),
     submit: (cbor: string) =>
       request(txHashSchema, "/api/submit", post({ cbor })),
-    /**
-     * SUB-3: is the transaction on chain? QA-5: `/api/chain/tx-status` answers 200
-     * `{ confirmed }` either way, so polling a pending transaction logs no 404.
-     */
+    /** SUB-3: is the transaction on chain? QA-5: tx-status answers 200 `{ confirmed }` either way. */
     chainTx: async (hash: string): Promise<boolean> =>
       (
         await request(

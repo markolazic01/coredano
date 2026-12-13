@@ -1,7 +1,4 @@
-// Scripts and addresses: the stake template (INTERFACES.md section 1.4), the
-// per-position stake script, the loan script and the position addresses. The
-// blueprint is passed in (browser-safe); builders never read it, they spend
-// through the deployment's reference script.
+// The blueprint is passed in (browser-safe); builders spend through the reference script.
 import { resolveScriptHash, serializeRewardAddress } from "@meshsdk/core";
 
 import { encodeOutputReference, encodeStakeTemplate } from "./codec.js";
@@ -30,11 +27,7 @@ export function compiledCode(blueprint: Blueprint, title: string): Hex {
   return validator.compiledCode;
 }
 
-/**
- * A script applied to Plutus JSON parameters, in MeshJS's (double CBOR) form, and its hash. Not
- * MeshJS's `applyParamsToScript`: it cuts byte strings over 64 bytes (flat.ts), and the loan
- * validator's stake template is about 2.9 KB.
- */
+/** Applies Plutus JSON params (double CBOR) and hashes; not MeshJS's, which truncates (flat.ts). */
 export function applyParams(code: Hex, params: PlutusJson[]): { cbor: Hex; hash: Hex } {
   const cbor = applyDataParams(
     code,
@@ -73,11 +66,7 @@ export function templateScript(template: StakeTemplate, loanPolicy: Hex, id: Hex
   return template.prefix.slice(2) + loanPolicy + template.middle + id + template.suffix;
 }
 
-/**
- * The stake template (INTERFACES.md section 1.4): the stake validator applied to the Settings NFT
- * and two sentinels, cut around them. Self-checking: the template's hash must equal MeshJS's hash
- * of the script applied to real values, for `checks` random pairs.
- */
+/** Stake template (INTERFACES.md 1.4); self-checks its hash against MeshJS's for `checks` random pairs. */
 export function stakeTemplateOf(
   blueprint: Blueprint,
   settingsNft: AssetId,
@@ -122,7 +111,6 @@ function randomHash(): Hex {
 export const rewardAddressOf = (scriptHash: Hex): string =>
   String(serializeRewardAddress(scriptHash, true, 0));
 
-/** This position's stake script: its CBOR (carried inline), hash and reward address. */
 export function stakeScript(
   deployment: Pick<Deployment, "loan" | "stake">,
   id: Hex,
@@ -147,15 +135,11 @@ export function positionAddress(
   return bech32Address(payment, { type: "script", hash: stakeScript(deployment, id).hash });
 }
 
-/** The loan validator's parameters: the Settings NFT and the stake template. */
 export function loanParams(settingsNft: AssetId, template: StakeTemplate): PlutusJson[] {
   return [b(settingsNft.policyId), b(settingsNft.assetName), encodeStakeTemplate(template)];
 }
 
-/**
- * The loan script. `cbor` needs the blueprint (deploy, tests); builders use the reference script,
- * so without one it is null.
- */
+/** The loan script; `cbor` is null without the blueprint. */
 export function loanScript(
   deployment: Pick<Deployment, "loan" | "settings" | "stake">,
   blueprint?: Blueprint,
@@ -169,7 +153,6 @@ export function loanScript(
       deployment.stake.template,
     ),
   );
-  // A public script hash, not a secret: compared as data.
   if (applied.hash !== deployment.loan.scriptHash) {
     throw new DataError("the blueprint's loan script is not the deployed one");
   }
@@ -191,7 +174,6 @@ export function settingsLikeParams(
   ];
 }
 
-/** The admin script's parameters: `(members, threshold)`. */
 export function adminParams(members: Hex[], threshold: number): PlutusJson[] {
   return [{ list: members.map(b) }, i(threshold)];
 }

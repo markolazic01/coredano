@@ -88,7 +88,6 @@ void describe("demo clock", () => {
     assert.equal(noticeDue(opened, term, 600_000, 120_000), 1_800_000);
     // Exactly notice_ms before a period end still makes it.
     assert.equal(noticeDue(opened, term, 1_680_000, 120_000), 1_800_000);
-    // Before the first period end is reached, k is at least 1.
     assert.equal(noticeDue(opened, term, -10_000_000, 120_000), 1_800_000);
   });
 
@@ -102,7 +101,6 @@ void describe("demo clock", () => {
       nextPeriodEnd: 1_800_000,
       noticeBy: 1_680_000,
     });
-    // At a period end the next one is a whole term away.
     assert.equal(renewal(0, 1_800_000, 1_800_000, 120_000).nextPeriodEnd, 3_600_000);
   });
 

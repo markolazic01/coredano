@@ -4,7 +4,6 @@ import type { Store } from "../store.js";
 
 /** Epochs per year on Cardano (365 days / 5-day epochs). */
 export const EPOCHS_PER_YEAR = 73;
-/** How many epochs the refresher keeps; the API serves any suffix of them. */
 export const KEPT_EPOCHS = 30;
 
 export interface YieldPoint {

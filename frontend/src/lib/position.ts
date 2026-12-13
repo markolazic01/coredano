@@ -1,7 +1,4 @@
-// A position's state as the screens show it (spec/v1.md 4.1 and 7;
-// INTERFACES.md 3.1 and 5). The phase is recomputed from the clock, so a
-// countdown that reaches the repay window enables Repay without a refetch.
-// Everything here is pure: screens render what these functions answer.
+// A position's state as the screens show it (spec/v1.md 4.1, 7; INTERFACES.md 3.1, 5); the phase comes from the clock, so no refetch is needed.
 import type { ActionId, EventView, Phase, PositionView } from "./api/schemas";
 import { formatSpan, formatWhen } from "./format";
 
@@ -68,7 +65,6 @@ const off = (id: ActionId, reason: string): ActionState => ({
 export interface Ctx {
   now: number;
   dayMs: number;
-  /** the wallet's address, to refuse taking one's own offer */
   address?: string | null;
   /** Settings `paused`: new loans (Take) are refused; nothing else is (spec 4.4, F5). */
   paused?: boolean;
@@ -133,7 +129,6 @@ export function lenderActions(
     v.state === "active" &&
     v.repayFrom !== null &&
     ctx.now >= v.repayFrom - SUBMIT_MARGIN_MS;
-  // No pool picker in the app (owner decision, 12 Dec): offers use the protocol's default pool.
   list.push(
     frozen
       ? off(
@@ -195,7 +190,7 @@ export function borrowerActions(
     case "closed":
       break;
   }
-  // The vote is the borrower side's on chain, but the app does not show it (owner decision, 12 Dec).
+  // The vote is the borrower side's on chain, but the app does not show it.
   list.push(on("transfer"));
   return list;
 }
@@ -241,8 +236,7 @@ export function actionsFor(
 ): PositionActions {
   const phase = phaseAt(v, ctx.now);
   const lender = viewer.lender ? lenderActions(v, phase, ctx) : [];
-  // A button the lender side already shows is not repeated under "Anyone can";
-  // with a custom rewards_to the lender has no own Withdraw, so it stays there.
+  // A button the lender side already shows is not repeated under "Anyone can".
   const anyone = anyoneActions(v, phase, ctx).filter(
     (a) => !lender.some((l) => l.id === a.id),
   );
@@ -253,11 +247,9 @@ export function actionsFor(
   };
 }
 
-/** Enabled action ids, for checks and tests. */
 export const enabledIds = (list: ActionState[]): ActionId[] =>
   list.filter((a) => a.enabled).map((a) => a.id);
 
-// ---------------------------------------------------------------------------
 // Renewable loans (spec 4.1 Due date; UC6)
 
 /** The first period end strictly after `now`: "Renews on …". */
@@ -282,9 +274,7 @@ export function noticeDue(
   return openedAt + k * termMs;
 }
 
-// ---------------------------------------------------------------------------
-// What a card says (spec 7: every state has a screen state, never blank). Owner decision
-// (12 Dec): one short headline, then facts as label / value rows; explanations in a tip.
+// What a card says (spec 7: every state has a screen state, never blank).
 
 export type Tone = "ok" | "warn" | "danger" | "neutral" | "reward" | "accent";
 
@@ -296,16 +286,12 @@ export interface StatusRow {
 }
 
 export interface Status {
-  /** the short pill: "Waiting for a borrower" */
   pill: string;
   tone: Tone;
-  /** the card's one short line: "Repay 620 tUSDC" */
   headline: string;
-  /** the explanation behind the headline, for an info tip */
   tip: string | null;
   /** the facts, at most three */
   rows: StatusRow[];
-  /** the next date that matters, for the countdown */
   next: { label: string; at: number } | null;
   /** needs this holder to act now */
   urgent: boolean;
@@ -316,7 +302,6 @@ interface StatusCtx {
   dayMs: number;
   ticker: string;
   decimals: number;
-  /** formats base units of the principal */
   tok: (n: bigint) => string;
   ada: (n: bigint) => string;
 }
@@ -394,8 +379,7 @@ export function statusOf(
         ? noticeDue(opened, v.terms.termMs, v.clock.noticeMs, c.now)
         : next;
       // Spec 4.1 (Renewable): "Renews on [next period end]; give notice by [period end - notice]".
-      // Once this period's notice date has passed, the date shown is the one for the period
-      // end that notice can still reach.
+      // After this period's notice date, the date shown is the next period end notice can still reach.
       const reachableBy =
         noticeBy > c.now ? noticeBy : dueIfNow - (next - noticeBy);
       return {
@@ -591,7 +575,6 @@ function endedStatus(
   }
 }
 
-// ---------------------------------------------------------------------------
 // Notices (spec 7; INTERFACES.md 5)
 
 export type NoticeKind =
@@ -638,7 +621,6 @@ export function noticesOf(
   if (v.outcome === "defaulted")
     out.push({ kind: "defaulted", text: "Defaulted" });
   if (phase === "waiting") {
-    // The time it has been waiting: the creation (or repost) event, else the last change.
     const since =
       events
         ?.filter((e) => e.type === "created" || e.type === "reposted")
@@ -655,7 +637,6 @@ export function noticesOf(
   return out;
 }
 
-// ---------------------------------------------------------------------------
 // Timeline (spec 4.1 diagram: opened → window → due → grace → claimable)
 
 export interface Timeline {
@@ -667,7 +648,6 @@ export interface Timeline {
   due: number;
 }
 
-/** Where today, the window and the due date sit between opening and the end of grace. */
 export function timelineOf(v: PositionView, now: number): Timeline | null {
   const { openedAt, repayFrom, due, claimFrom } = v;
   if (
@@ -688,10 +668,6 @@ export function timelineOf(v: PositionView, now: number): Timeline | null {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Buttons
-
-/** A button's words for each action. */
 export const ACTION_LABEL: Record<ActionId, string> = {
   take: "Borrow",
   repay: "Repay",
@@ -700,13 +676,12 @@ export const ACTION_LABEL: Record<ActionId, string> = {
   setPayouts: "Change payouts",
   close: "Close",
   withdraw: "Withdraw rewards",
-  // Not offered in the app (owner decision, 12 Dec); kept for the API's action ids.
+  // Not offered in the app; kept for the API's action ids.
   changePool: "Change pool",
   changeVote: "Change vote",
   transfer: "Transfer",
 };
 
-/** Actions that need a small form first (an address). */
 export const NEEDS_FORM: ReadonlySet<ActionId> = new Set<ActionId>([
   "setPayouts",
   "transfer",
@@ -718,7 +693,6 @@ export function primaryAction(list: ActionState[]): ActionId | null {
   return order.find((id) => list.some((a) => a.id === id && a.enabled)) ?? null;
 }
 
-/** Who the wallet is for a position, from its portfolio items for that position. */
 export function viewerOf(items: { side: Side; current: boolean }[]): Viewer {
   return {
     lender: items.some((i) => i.side === "lender"),
@@ -727,9 +701,7 @@ export function viewerOf(items: { side: Side; current: boolean }[]): Viewer {
   };
 }
 
-// ---------------------------------------------------------------------------
-// The redesign (docs/v1/design/README.md, frames Portfolio and Position): a status chip,
-// the short reference, the four-step timeline.
+// Redesign (docs/v1/design/README.md, frames Portfolio and Position).
 
 /** The chip tones of components/Chip.tsx: active, repay (needs you), claim, offer, ended. */
 export type ChipTone = "active" | "repay" | "claim" | "offer" | "ended";
@@ -739,12 +711,7 @@ export interface ChipView {
   tone: ChipTone;
 }
 
-/**
- * The status chip of a token: a few words ("Repay open", "Claimable", "Waiting for a borrower").
- * An offer's words are the pill's (Lend, Your offers), so every screen says one status one way
- * (UC1, UC5). The tone is "repay" only when this holder must act; a lender's collect or claim
- * is "claim".
- */
+/** A token's status chip; an offer's words match the pill's (UC1, UC5). Tone "repay" only when this holder must act. */
 export function chipOf(
   v: PositionView,
   side: Side | null,
@@ -808,7 +775,6 @@ export function refOf(v: Pick<PositionView, "id" | "state">): string {
 
 export interface Step {
   label: string;
-  /** a date, or a span for the repay window */
   when: string;
   done: boolean;
 }
@@ -819,10 +785,7 @@ export interface Steps {
   today: number;
 }
 
-/**
- * The four steps of a dated loan (frame Position): offer posted, taken, the repay window, the
- * claim. Today sits between the steps it falls between, so the bar reads like the steps.
- */
+/** The four steps of a dated loan (frame Position). */
 export function stepsOf(
   v: PositionView,
   events: EventView[],

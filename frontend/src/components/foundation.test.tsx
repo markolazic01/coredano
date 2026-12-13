@@ -1,5 +1,4 @@
-// The redesign's small shared components: Card, LabelValue(s), InfoTooltip, Button, Chip,
-// RiskMeter, Ribbon, Logo, Sparkline, ConfirmMoment; and axe on all of them together.
+// The redesign's small shared components, and axe on all of them together.
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";

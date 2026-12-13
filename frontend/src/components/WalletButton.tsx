@@ -103,8 +103,7 @@ function WalletMenu({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
-    // A click outside closes the menu. The chip (it toggles) and an open sheet (test funds,
-    // portalled to <body>) are not "outside".
+    // A click outside closes the menu; the chip and a portalled sheet are not "outside".
     const onDown = (e: MouseEvent) => {
       const t = e.target as Element | null;
       const anchor = ref.current?.parentElement;

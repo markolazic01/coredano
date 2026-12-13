@@ -8,7 +8,7 @@ import { keygen } from "./keygen.js";
 const fresh = () => join(mkdtempSync(join(tmpdir(), "keygen-")), ".env");
 const value = (text: string, key: string) => new RegExp(`^${key}=(.+)$`, "m").exec(text)?.[1];
 
-describe("keygen (review 2: the price record has its own admin key)", () => {
+describe("SM-PR05 keygen (review 2: the price record has its own admin key)", () => {
   it("writes a deployer key, a price signer key and a faucet key, all different", () => {
     const file = fresh();
     expect(keygen(file)).toEqual(["DEPLOYER_MNEMONIC", "PRICE_SIGNER_MNEMONIC", "FAUCET_MNEMONIC"]);

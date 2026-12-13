@@ -1,5 +1,4 @@
-// Position (spec/v1.md 7; UC2-UC9): every state of 4.1 renders, both sides
-// see their actions (disabled ones say why), with notices and countdowns.
+// Position (spec/v1.md 7; UC2-UC9): every state of 4.1 renders for both sides.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -74,7 +73,6 @@ describe("the holder's buttons match the state machine (STATE_MACHINES 1.3)", ()
     const v = view(key);
     renderApp(at(key), { wallet: richWallet(4120) });
     if (key === "borrower-defaulted") {
-      // An orphaned borrower token: no buttons, a plain note.
       expect(await panel("Your old borrower token")).toHaveTextContent(
         "Old borrower token: no longer does anything.",
       );
@@ -91,7 +89,6 @@ describe("the holder's buttons match the state machine (STATE_MACHINES 1.3)", ()
       address: MOCK_ADDRESS,
     });
     expect(enabledButtons(region)).toEqual(labelsOf(key, expected[side]));
-    // every disabled button says why, next to it
     for (const b of within(region)
       .queryAllByRole("button")
       .filter((x) => x.hasAttribute("disabled"))) {
@@ -291,7 +288,6 @@ describe("UC9 transfer (Sell)", () => {
     expect(
       within(form).getByRole("button", { name: "About selling" }),
     ).toHaveAccessibleDescription(/marketplace in the app is on the roadmap/);
-    // what moves with the token
     expect(form).toHaveTextContent("You send1 lender token");
     expect(form).toHaveTextContent("Repayment of620 tUSDC");
     const to = within(form).getByPlaceholderText("addr_test1…");

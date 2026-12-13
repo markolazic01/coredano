@@ -1,5 +1,4 @@
-// DM-FND-* (DEMO-2): funding runs that may stop after any step, rerun any number of times,
-// always reach "ready" and then do nothing.
+// DM-FND-* (DEMO-2): interrupted funding reruns always reach "ready", then do nothing.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -17,7 +16,6 @@ import {
 
 const ADA = 1_000_000n;
 
-/** What each step does to the wallet, as the devnet would. */
 function apply(state: WalletState, step: Step, target: WalletTargets): WalletState {
   switch (step) {
     case "fund":
@@ -72,7 +70,6 @@ void describe("demo funding plan", () => {
     assert.deepEqual(planWallet({ ...ready, lovelace: t.lovelace - 1n }, t), ["fund"]);
     assert.deepEqual(planWallet({ ...ready, usdc: t.usdc - 1n }, t), ["faucet"]);
     assert.deepEqual(planWallet({ ...ready, hasCollateralUtxo: false }, t), ["collateral"]);
-    // The buyer holds tUSDC too: it repays a loan whose borrower side it bought (UC9).
     assert.deepEqual(planWallet({ ...ready, usdc: 0n }, fundedAt(TARGETS.buyer)), ["faucet"]);
   });
 });

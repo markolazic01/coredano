@@ -1,6 +1,4 @@
-// Money: collateral, the open fee and the treasury share (spec/v1.md sections 4
-// and 6, INTERFACES.md section 3.2). All integer arithmetic, rounded as the
-// validators round.
+// Money (spec/v1.md 4, 6; INTERFACES.md 3.2): integer math, rounded as the validators round.
 import type { Fraction, LoanTerms, PriceRecord, ProtocolSettings } from "./types.js";
 
 export const BPS = 10_000n;
@@ -8,18 +6,12 @@ export const LOVELACE_PER_ADA = 1_000_000n;
 /** Milliseconds in 365 days: `Y` in the fee formula. */
 export const YEAR_MS = 31_536_000_000n;
 const PPM = 1_000_000n;
-/**
- * The least the SDK sends the treasury: 1 ADA, raised by the builders to the min-ADA of the
- * tagged output (about 1.02 ADA: the 28-byte tag makes 1 ADA too little).
- */
+/** Raised by builders to the tagged output's min-ADA (~1.02 ADA: the 28-byte tag). */
 export const MIN_TREASURY_LOVELACE = 1_000_000n;
 
 export const ceilDiv = (a: bigint, d: bigint): bigint => (a + d - 1n) / d;
 
-/**
- * `max(min_collateral_lovelace, ceil(principal × ratio_bps × 1e6 × den / (10_000 × num)))`:
- * ADA worth `ratio` times the principal at the price, never below the lender's floor (SM-T05).
- */
+/** `max(min_collateral_lovelace, ceil(principal × ratio_bps × 1e6 × den / (10_000 × num)))` (SM-T05). */
 export function collateralFor(
   terms: Pick<LoanTerms, "principalAmount" | "ratioBps" | "minCollateralLovelace">,
   price: Pick<PriceRecord, "num" | "den">,
@@ -47,11 +39,7 @@ export function treasuryShareMin(amount: bigint, shareBps: number): bigint {
   return ceilDiv(amount * BigInt(shareBps), BPS);
 }
 
-/**
- * What the SDK pays the treasury: the minimum, raised to `floor` (min-ADA, 1 ADA by default); 0
- * when there is nothing due (amount 0 or a 0% share), so a 0 withdrawal needs no treasury output
- * (EC-08).
- */
+/** The minimum raised to `floor` (min-ADA); 0 when nothing is due, so no treasury output (EC-08). */
 export function treasuryShare(
   amount: bigint,
   shareBps: number,

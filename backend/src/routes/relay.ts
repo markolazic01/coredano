@@ -9,7 +9,6 @@ import type { Logger } from "../logger.js";
 export interface RelayRoutesDeps {
   logger: Logger;
   now: () => number;
-  /** Relays a signed transaction; null when no chain is configured. */
   submitTx: ((cborHex: string) => Promise<string>) | null;
   /** The peer address of the request. Proxy headers are not trusted. */
   clientIp: (c: Context) => string;
@@ -19,7 +18,7 @@ export interface RelayRoutesDeps {
 const MAX_TX_HEX = 32_768;
 const MESSAGE_SNIPPET = 300;
 
-const submitBody = z.object({
+const submitBody = z.strictObject({
   cbor: z
     .string()
     .min(2)
@@ -32,11 +31,7 @@ const LEDGER_ERROR =
 
 const isTimeout = (err: unknown) => err instanceof Error && err.name === "TimeoutError";
 
-/**
- * How an upstream submit failure is reported (SUB-1). Only a ledger rejection is submit_rejected;
- * a busy or misconfigured provider is chain_busy or chain_unavailable; anything else may still
- * have reached the chain, so it is submit_failed: check the transaction before signing again.
- */
+/** SUB-1: only a ledger rejection is submit_rejected; an unknown failure is submit_failed (it may have landed). */
 export function submitError(err: unknown): ApiError {
   const message = (err instanceof Error ? err.message : String(err)).slice(0, MESSAGE_SNIPPET);
   if (err instanceof ChainError) {

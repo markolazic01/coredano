@@ -1,8 +1,4 @@
-// The transaction flow as one reducer (machines.json, Transaction flow; UX_SPEC.md
-// section 7). The sheet runs one flow at a time; every submitted transaction is
-// tracked on its own until the indexer shows it, the chain drops it, or its
-// validity runs out. Events carry their flow id, so a flow the user abandoned
-// can never move the sheet of the next one (TX-1, TX-3).
+// Transaction flow reducer (machines.json; UX_SPEC.md 7). Events carry their flow id, so an abandoned flow cannot move the next one (TX-1, TX-3).
 import { TX_KINDS, type SummaryRow, type TxAction } from "./summary";
 
 export type FlowStep = "building" | "signing" | "submitting";
@@ -16,17 +12,14 @@ export type Sheet =
   /** the offer or loan was taken or closed by someone else first */
   | { kind: "taken"; flow: number; action: TxAction }
   | { kind: "error"; flow: number; action: TxAction; error: unknown }
-  /** submitted: the sheet shows the tracked transaction's status */
   | { kind: "tracking"; flow: number; action: TxAction; txHash: string };
 
 export type TrackStatus =
-  /** sent, waiting for the indexer */
   | "confirming"
   /** still not indexed after `SLOW_MS`: safe to close, we keep checking */
   | "slow"
   /** the relay could not tell whether it reached the chain; re-signing is locked */
   | "unknown"
-  /** indexed: the only success state */
   | "done"
   /** not on chain after its validity ended: nothing happened, safe to retry */
   | "dropped";
@@ -37,11 +30,9 @@ export interface Tracked {
   kind: TxAction["kind"];
   /** the position it touches (null for a new offer) */
   name: string | null;
-  /** "Borrow 500 tUSDC" */
   title: string;
-  /** the success line, e.g. "Loan open." */
   doneText: string;
-  /** the facts under it, with the chain's dates (QA-2); absent in older stored entries */
+  /** the facts under it (QA-2); absent in older stored entries */
   doneRows?: SummaryRow[];
   submittedAt: number;
   /** after this the transaction can no longer land (its validity upper bound, plus margin) */
@@ -53,7 +44,6 @@ export interface Tracked {
 export interface TxState {
   sheet: Sheet;
   tracked: Tracked[];
-  /** the last flow id handed out */
   lastFlow: number;
 }
 
@@ -121,7 +111,6 @@ export function txReducer(state: TxState, e: TxEvent): TxState {
       return {
         ...state,
         tracked: state.tracked.map((t) =>
-          // done and dropped are final
           t.txHash === e.txHash && isLive(t.status)
             ? { ...t, status: e.status }
             : t,
@@ -185,7 +174,6 @@ function flowEvent(
   }
 }
 
-/** Names of positions with a transaction in flight; their actions stay locked. */
 export function pendingNames(state: TxState): Set<string> {
   return new Set(
     state.tracked.flatMap((t) =>
@@ -272,7 +260,6 @@ export function parseTracked(raw: string | null): Tracked[] {
       STATUSES.has(r.status);
     if (!ok) return [];
     const t = { ...(r as unknown as Tracked), dismissed: false };
-    // Rows are display only: a malformed list is dropped, the entry kept.
     if (t.doneRows !== undefined && !isRows(t.doneRows)) delete t.doneRows;
     return [t];
   });

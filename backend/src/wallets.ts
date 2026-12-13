@@ -1,5 +1,3 @@
-// The backend's own wallets (price signer, keeper), built on the SDK's `connect`. A session is
-// opened once per deployment and mnemonic, and reused.
 import { deploymentIdentity, type Deployment } from "./deployment.js";
 import type { PriceRecord } from "./domain.js";
 import type { PricePublisher } from "./price/updater.js";
@@ -24,7 +22,6 @@ export function walletFor(
     if (cached?.identity !== identity) {
       const { builders, openWallet } = connect(d);
       const value = openWallet(mnemonic).then((session) => ({ builders, session }));
-      // A failed open is retried next time, not cached.
       value.catch(() => {
         cached = null;
       });
@@ -52,7 +49,6 @@ export function sdkPricePublisher(
   };
 }
 
-/** A reward withdrawal for a `rewards_to = Some(a)` position, paid by the keeper wallet. */
 export function sdkWithdraw(
   wallet: () => Promise<{ builders: SdkBuilders; session: WalletSession }>,
 ): (positionId: string) => Promise<string> {

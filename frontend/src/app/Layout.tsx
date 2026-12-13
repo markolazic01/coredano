@@ -6,19 +6,15 @@ import { Logo, LogoMark } from "../components/Logo";
 import { HeaderMenu } from "../components/HeaderMenu";
 import { WalletButton } from "../components/WalletButton";
 import { Banners } from "./Banners";
-import { NAV } from "./routes";
+import { NAV } from "./nav";
 import { TxProvider } from "./tx";
 
-/**
- * Where a path sits left to right: Borrow 0, Lend 1, Portfolio 2, a position 3 (it opens from
- * Portfolio, so it slides in from the right). Unknown paths are -1.
- */
+/** A path's position left to right (a position page is 3, right of Portfolio); unknown paths are -1. */
 export function pageIndex(pathname: string): number {
   if (pathname.startsWith("/positions/")) return 3;
   return NAV.findIndex((n) => n.to === pathname);
 }
 
-/** The nav tab a path belongs to: a position stays under Portfolio. */
 export const navTab = (pathname: string): number =>
   Math.min(pageIndex(pathname), NAV.length - 1);
 
@@ -52,7 +48,6 @@ export function Layout() {
       <LogoMark />
     </>
   );
-  // The transaction sheet lives inside the router, so its links navigate.
   return (
     <TxProvider>
       <div className="app">
@@ -94,7 +89,6 @@ export function Layout() {
         </header>
         <Banners />
         <main className="main">
-          {/* Keyed by page index, so a page change replays the slide in. */}
           <div key={index} className={`page-enter ${enter}`.trim()}>
             <Outlet />
           </div>

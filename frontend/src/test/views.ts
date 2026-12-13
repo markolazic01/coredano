@@ -42,7 +42,6 @@ export function offerRow(key: FixtureKey, now = MOCK_NOW): OfferRow {
   };
 }
 
-/** The Mock wallet's portfolio, as the client parses it. */
 export function portfolioItems(
   addresses: string[] = [MOCK_ADDRESS],
   now = MOCK_NOW,

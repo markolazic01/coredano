@@ -1,6 +1,4 @@
 import {
-  createContext,
-  use,
   useCallback,
   useEffect,
   useMemo,
@@ -24,29 +22,15 @@ import {
   txReducer,
   type TrackStatus,
   type Tracked,
-  type TxEvent,
-  type TxState,
 } from "../lib/tx/machine";
 import { describeTx, type TxAction } from "../lib/tx/summary";
 import { useDeps } from "./deps";
 import { useRefresh } from "./refresh";
 import { useConfig } from "./useMarket";
+import { TxContext, type TxApi } from "./txContext";
 import { useWallet } from "./wallet";
 
-/** How long after its validity ends a transaction can still show up: a few blocks. */
 const LAND_MARGIN_MS = 180_000;
-
-interface TxApi {
-  state: TxState;
-  /** opens the sheet; `confirmed` skips straight to signing (the inline Cancel confirm is the review) */
-  start: (action: TxAction, opts?: { confirmed?: boolean }) => void;
-  sign: () => void;
-  dispatch: (e: TxEvent) => void;
-  /** position names with a transaction in flight (TX-2) */
-  pending: ReadonlySet<string>;
-}
-
-const TxContext = createContext<TxApi | null>(null);
 
 /** After this a transaction can no longer land: its validity end (or the widest one Settings allows), plus a few blocks. */
 export function deadlineFor(
@@ -81,8 +65,7 @@ export function TxProvider({ children }: { children: ReactNode }) {
       const cfg = config.data;
       dispatch({ type: "sign", flow });
       const track = (sent: Sent, status: TrackStatus): Tracked => {
-        // QA-2 / QA-3: the done text and the toast use the built transaction's upper bound
-        // (a Take's opened_at), not the time the sheet was opened.
+        // QA-2 / QA-3: the done text and toast use the built transaction's upper bound, not the open time.
         const summary = describeTx(action, cfg, {
           now: now(),
           address: wallet.address,
@@ -198,7 +181,6 @@ export function TxProvider({ children }: { children: ReactNode }) {
         dispatch({ type: "open", action });
         if (opts.confirmed) {
           const flow = ref.current.lastFlow + 1;
-          // The reducer hands out ids in order, so the opened flow is lastFlow + 1.
           queueMicrotask(() => {
             signFlow(flow, action);
           });
@@ -220,10 +202,4 @@ export function TxProvider({ children }: { children: ReactNode }) {
       <Toasts />
     </TxContext>
   );
-}
-
-export function useTx(): TxApi {
-  const tx = use(TxContext);
-  if (!tx) throw new Error("useTx outside TxProvider");
-  return tx;
 }

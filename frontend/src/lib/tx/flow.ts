@@ -1,5 +1,4 @@
-// Build → sign → submit. Each step reports itself so the sheet can say what is
-// happening; every step has a timeout and the caller may abandon the flow.
+// Build → sign → submit; each step reports itself and has a timeout, and the caller may abandon.
 import { ApiError, type ApiClient } from "../api/client";
 import { SubmitOutcomeUnknown } from "../errors";
 import { WalletError, type ConnectedWallet } from "../wallet/types";
@@ -28,11 +27,7 @@ export function withTimeout<T>(
   });
 }
 
-/**
- * The wallet's inputs, re-read now. A wallet that switched account or network
- * since connecting is stopped here, before the builders use a stale address
- * as change address or lender (WAL-1, WAL-2).
- */
+/** The wallet's inputs, re-read now: a switched account or network stops here (WAL-1, WAL-2). */
 export async function walletInputs(
   wallet: ConnectedWallet,
 ): Promise<WalletInputs> {
@@ -91,8 +86,7 @@ export function buildTx(
         pool: action.pool,
       });
     case "take":
-      // No vote certificate: the app does not show voting (owner decision, 12 Dec). The
-      // protocol still lets only the borrower side set it (SM-S03), through the SDK.
+      // No vote certificate: only the borrower side may set it (SM-S03), through the SDK.
       return builders.take(w, { positionId: action.offer.id, drep: null });
     case "repay":
       return builders.repay(w, { positionId: action.position.id });
@@ -187,7 +181,6 @@ export async function runTx(
   }
 }
 
-/** What a sent transaction is tracked by. */
 export interface Sent {
   txHash: string;
   /** the position it touches; a Create's new position id comes from the builder */

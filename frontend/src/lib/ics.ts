@@ -1,12 +1,11 @@
 // "Add to calendar": a one-event .ics for a loan's repay window (UX_SPEC.md section 4).
 
-const stamp = (ms: number) =>
-  new Date(ms)
-    .toISOString()
-    .replace(/[-:]/g, "")
-    .replace(/\.\d{3}/, "");
+const stamp = (ms: number) => {
+  // eslint-disable-next-line local/use-format -- an RFC 5545 stamp is a file format, not display
+  const iso = new Date(ms).toISOString();
+  return iso.replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+};
 
-/** RFC 5545 text escaping. */
 const esc = (s: string) =>
   s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, "\\n");
 

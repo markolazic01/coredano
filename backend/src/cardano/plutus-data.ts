@@ -1,7 +1,4 @@
-// A small reader of Plutus Data CBOR (inline datums), enough for the shapes the backend reads
-// itself: the price record (INTERFACES.md 1.2, a ContractsLibrary SettingsDatum whose `current`
-// is a PriceRecord) and the treasury tag (`B stake_hash`). Position and Settings datums are
-// decoded by the SDK.
+// Minimal Plutus Data CBOR reader for the price record and treasury tag; the SDK decodes the rest.
 
 export type PlutusData =
   | { constr: number; fields: PlutusData[] }
@@ -173,8 +170,6 @@ export function decodePlutusData(hex: string): PlutusData {
   if (!r.done()) throw new DataError("trailing bytes after Plutus Data");
   return data;
 }
-
-// --- accessors that throw DataError on a shape mismatch ---
 
 export function asConstr(d: PlutusData | undefined, index: number, arity: number): PlutusData[] {
   if (d === undefined || !("constr" in d) || d.constr !== index) {

@@ -1,7 +1,4 @@
-// Plutus data helpers in Mesh's JSON form ({ constructor, fields } / { bytes } /
-// { int } / { list } / { map }). Decoders throw `DataError` on any other shape,
-// so callers can treat a malformed datum as "not a position". Every test
-// network (devnet, preview, preprod) has network id 0.
+// Plutus data in Mesh JSON form; decoders throw `DataError`. Every test network has network id 0.
 import {
   deserializeAddress,
   deserializeDatum,
@@ -21,7 +18,6 @@ export type PlutusJson =
   | { list: PlutusJson[] }
   | { map: { k: PlutusJson; v: PlutusJson }[] };
 
-/** Plutus data as Mesh builders take it. */
 export const builderData = (json: PlutusJson): { type: "JSON"; content: PlutusJson } => ({
   type: "JSON",
   content: json,
@@ -46,7 +42,6 @@ const HEX = /^(?:[0-9a-f]{2})*$/;
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
-/** Parse inline datum CBOR into Plutus JSON. */
 export function parseDatum(cbor: string): PlutusJson {
   try {
     return deserializeDatum<PlutusJson>(cbor);
@@ -55,7 +50,6 @@ export function parseDatum(cbor: string): PlutusJson {
   }
 }
 
-/** The fields of constructor `index`, checking their count. */
 export function constr(data: PlutusJson, index: number, arity: number): PlutusJson[] {
   const { index: found, fields } = anyConstr(data);
   if (found !== index) throw new DataError(`expected constructor ${String(index)}`);
@@ -65,7 +59,6 @@ export function constr(data: PlutusJson, index: number, arity: number): PlutusJs
   return fields;
 }
 
-/** The constructor index and fields of any constructor. */
 export function anyConstr(data: PlutusJson | undefined): { index: number; fields: PlutusJson[] } {
   if (!isObject(data) || !("fields" in data) || !Array.isArray(data.fields)) {
     throw new DataError("expected a constructor");
@@ -191,7 +184,6 @@ export function decodeAddress(data: PlutusJson): string {
   return bech32Address(payment, stake);
 }
 
-/** A testnet address from its credentials. */
 export function bech32Address(payment: Credential, stake: Credential | null): string {
   const stakeHash = stake?.hash ?? "";
   const stakeIsScript = stake?.type === "script";

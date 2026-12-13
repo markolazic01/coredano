@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useDeps } from "../app/deps";
-import { useTx } from "../app/tx";
+import { useTx } from "../app/txContext";
 import { useApi } from "../app/useApi";
 import { useConfig, usePools, usePrice } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
@@ -10,7 +10,7 @@ import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { FaucetNudge } from "../components/Faucet";
 import { StatusChip } from "../components/Chip";
-import { between, easeOut, prefersReducedMotion } from "../components/CountUp";
+import { useTween } from "../components/CountUp";
 import { InfoTooltip } from "../components/InfoTooltip";
 import { LabelValues, type LabelValueRow } from "../components/LabelValue";
 import { Ribbon } from "../components/Ribbon";
@@ -76,14 +76,12 @@ export default function Lend() {
   );
 }
 
-/** Three compact choices (owner decision, 12 Dec); one hint line for the selected one. */
 const END_OPTIONS: { value: EndChoice; label: string }[] = [
   { value: "payBack", label: "Pay back" },
   { value: "keepLending", label: "Keep lending" },
   { value: "renewable", label: "Auto-renew" },
 ];
 
-/** The one line under the end-of-term choices. */
 export function endHint(
   end: EndChoice,
   until: number | null,
@@ -101,62 +99,22 @@ export function endHint(
   }
 }
 
-/** Who a payout goes to: the lender token's holder (recommended), or a fixed address. */
 type PayTo = "holder" | "fixed";
 const PAY_TO_OPTIONS = [
   { value: "holder", label: "Whoever holds the lender token" },
   { value: "fixed", label: "A fixed address" },
 ] as const;
 
-/**
- * A summary figure that eases to its new value (220ms, as in the design) when a choice
- * changes; the first value and every value under reduced motion show at once.
- */
-export function useTween(value: number | null, ms = 220): number | null {
-  const [shown, setShown] = useState(value);
-  const last = useRef(value);
-  useEffect(() => {
-    const from = last.current;
-    last.current = value;
-    if (
-      value === null ||
-      from === null ||
-      from === value ||
-      prefersReducedMotion() ||
-      typeof requestAnimationFrame !== "function"
-    ) {
-      setShown(value);
-      return;
-    }
-    // Timed from the first frame's own clock (a test DOM's frame clock is not performance.now).
-    let t0: number | null = null;
-    let raf = 0;
-    const step = (t: number) => {
-      t0 ??= t;
-      const p = Math.min(1, Math.max(0, (t - t0) / ms));
-      setShown(p >= 1 ? value : between(from, value, easeOut(p)));
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => {
-      cancelAnimationFrame(raf);
-    };
-  }, [value, ms]);
-  return shown;
-}
-
 function LendBody({ config }: { config: AppConfig }) {
   const { now } = useDeps();
   const { wallet, funds, open } = useWallet();
   const { start } = useTx();
   const price = usePrice();
-  // No pool picker (owner decision, 12 Dec): new offers use the protocol's default pool, which
-  // the backend lists first (DEFAULT_POOL).
+  // No pool picker: new offers use the protocol's default pool (DEFAULT_POOL).
   const pools = usePools();
   const { presets, dayMs, settings } = config;
   const { decimals, ticker } = config.principal;
-  // The landing calculator can suggest editable terms only. Prices, payouts,
-  // wallet connection and transaction review all stay under the app's control.
+  // The landing calculator may only suggest editable terms.
   const [params] = useSearchParams();
   const [amount, setAmount] = useState(() => {
     const value = params.get("amount") ?? "";
@@ -212,7 +170,6 @@ function LendBody({ config }: { config: AppConfig }) {
     min: settings.minPrincipal,
     max: balance,
   });
-  // Quote what was typed even while another field blocks posting.
   const principal =
     quotedPrincipal(check) ?? parseUnits(amount, decimals) ?? 0n;
   // Keep lending with no date yet: ask for one; the "too early" line waits for a date.
@@ -220,8 +177,6 @@ function LendBody({ config }: { config: AppConfig }) {
     check.kind === "bad-until" && until === null && problem === null
       ? "Pick a date"
       : postBlockedLabel(check, problem, ticker, decimals);
-  // The one line in the summary: a state that blocks the whole form (paused, still loading),
-  // otherwise what the collateral covers.
   const formNote =
     check.kind === "paused" ||
     check.kind === "checking" ||
@@ -232,7 +187,7 @@ function LendBody({ config }: { config: AppConfig }) {
   const yieldPct = estYieldPct(config.stakingRateEstimatePct, ratio);
   const protocolPct = settings.treasuryShareBps / 100;
   const priceNow = price.state === "ready" ? price.data : null;
-  // No amount yet: no lock to show (it read "~5 ADA", the floor, for an empty field).
+  // No amount yet: no lock to show.
   const lock =
     priceNow === null || principal === 0n
       ? null
@@ -455,7 +410,6 @@ function LendBody({ config }: { config: AppConfig }) {
   );
 }
 
-/** One payout: a choice (the token holder, or a fixed address) and the address when fixed. */
 function PayoutField({
   id,
   label,
@@ -468,7 +422,6 @@ function PayoutField({
 }: {
   id: string;
   label: string;
-  /** the address input's accessible name ("Send rewards to") */
   addressLabel: string;
   mode: PayTo;
   onMode: (m: PayTo) => void;
@@ -530,7 +483,6 @@ function UntilInput({
   termMs: number;
   until: number | null;
   onChange: (t: number | null) => void;
-  /** why the date cannot be used yet (one line under it) */
   error: string | null;
 }) {
   const errId = "until-err";
@@ -607,7 +559,6 @@ function lockRow(
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** The lender's offers: waiting for a borrower, or expired. */
 function YourOffers({
   address,
   config,

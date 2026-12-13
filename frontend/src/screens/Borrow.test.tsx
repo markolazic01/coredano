@@ -1,5 +1,4 @@
-// Borrow (spec/v1.md 7; UC2; design frame "Borrow"): the offer book with badges, the wallet
-// card, the ADA price sheet, the pre-sign summary. No vote in the UI (owner decision, 12 Dec).
+// Borrow (spec/v1.md 7; UC2; design frame "Borrow").
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -62,7 +61,6 @@ describe("Borrow: the offer book (only waiting offers)", () => {
     expect(renewable).toHaveTextContent("250%");
     expect(renewable).toHaveTextContent("Aggressive");
     expect(r.some((x) => x.textContent.includes("Keep lending"))).toBe(true);
-    // Pay back is the plain case: no badge.
     expect(r.some((x) => x.textContent.includes("Pay back"))).toBe(false);
   });
 
@@ -100,7 +98,6 @@ describe("Borrow: the offer book (only waiting offers)", () => {
     const r = await rows();
     const short = r.find((x) => /Short [\d.,]+k? ADA/.test(x.textContent));
     expect(short).toHaveClass("is-muted");
-    // One pill per row: the shortfall in a few words, the detail in its label and hover text.
     const pill =
       short &&
       within(short).getByRole("link", { name: /^Need [\d,]+ more ADA/ });
@@ -351,7 +348,6 @@ describe("Borrow: UC2 take, end to end against the mocks", () => {
     const sheet = await screen.findByRole("dialog", {
       name: "Borrow 500 tUSDC",
     });
-    // The row under review is marked.
     const r = await rows();
     expect(r.filter((x) => x.classList.contains("is-sel"))).toHaveLength(1);
     expect(sheet).toHaveTextContent("You get500 tUSDC");

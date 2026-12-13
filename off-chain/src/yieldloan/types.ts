@@ -1,6 +1,4 @@
-// The SDK's public shapes: docs/v1/INTERFACES.md section 3.1 (and section 2 for
-// the deployment file). Amounts are bigint, times are POSIX milliseconds,
-// hashes are lowercase hex, addresses are bech32.
+// Public shapes (INTERFACES.md 3.1, 2): amounts bigint, times POSIX ms, hashes hex, addresses bech32.
 import type { IEvaluator, IFetcher, NetworkInput } from "@meshsdk/core";
 
 export type Network = "devnet" | "preview" | "preprod";
@@ -103,7 +101,6 @@ export interface StakeTemplate {
   suffix: Hex;
 }
 
-/** A position as read from its live UTxO. */
 export interface Position {
   id: Hex;
   utxo: UtxoRef;
@@ -142,7 +139,6 @@ export type ActionId =
 
 export type DRep = { alwaysAbstain: null } | { alwaysNoConfidence: null } | { dRepId: string };
 
-/** The blueprint's shape, as far as the SDK reads it (`blueprint/plutus.json`). */
 export interface Blueprint {
   validators: { title: string; compiledCode: string; hash?: string }[];
 }
@@ -179,7 +175,7 @@ export interface Deployment {
     address: string;
     policyId: Hex;
     tokenName: Hex;
-    /** Additive (status/sdk.md, interface requests): where the Settings script is published. */
+    /** Additive (status/sdk.md): where the Settings script is published. */
     referenceScript?: UtxoRef;
     /** Additive (IR-3): the apply delay; absent in older files, where it equals the price's. */
     applyDelayMs?: number;
@@ -190,15 +186,11 @@ export interface Deployment {
     policyId: Hex;
     tokenName: Hex;
     applyDelayMs: number;
-    /** Additive (status/sdk.md, interface requests): propose and apply spend through it. */
+    /** Additive (status/sdk.md): propose and apply spend through it. */
     referenceScript?: UtxoRef;
   };
   admin: AdminScript;
-  /**
-   * The price record's own admin (external review 2, item 2): an M-of-N admin script with other
-   * members than `admin`, so the key that publishes prices cannot change Settings. Absent in
-   * deployments made before it: the protocol admin then governs the price record too.
-   */
+  /** The price record's own admin (external review 2, item 2); absent: the protocol admin governs it. */
   priceAdmin?: AdminScript;
   principal: AssetId & { ticker: string; decimals: number };
   treasury: string;
@@ -214,15 +206,10 @@ export interface AdminScript {
   referenceScript: UtxoRef;
 }
 
-/** What every chain read and builder takes (INTERFACES.md section 3.3). */
 export interface Ctx {
   deployment: Deployment;
   fetcher: IFetcher;
-  /**
-   * Works out execution units. Left out: MeshJS's local evaluator. `null`: no evaluation; every
-   * redeemer carries `DECLARED_BUDGET`, so the node itself judges the scripts (the vote trial's
-   * method, and how unit tests build against the stub blueprint).
-   */
+  /** Left out: MeshJS's local evaluator. `null`: every redeemer carries `DECLARED_BUDGET`. */
   evaluator?: IEvaluator | null;
   network: Network;
   /** The clock; `Date.now` when left out. */

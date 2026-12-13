@@ -1,6 +1,4 @@
-// Loan math shown on the screens (spec/v1.md sections 3, 5, 6). Amounts are
-// bigint base units; the price is the protocol's record: 1 ADA = num / den
-// smallest units of the principal.
+// Loan math (spec/v1.md 3, 5, 6). Price: 1 ADA = num / den smallest units of the principal.
 import type { RiskRow, RiskView } from "./api/schemas";
 
 const LOVELACE_PER_ADA = 1_000_000n;
@@ -33,10 +31,7 @@ export function adaPriceOf(price: PriceFraction, decimals: number): number {
   return Number(price.num) / Number(price.den) / 10 ** decimals;
 }
 
-/**
- * The locked ADA's value as a multiple of the loan at an informational price
- * (spec 7, Position: "a collateral gauge with an informational price").
- */
+/** Collateral value as a multiple of the loan at an informational price (spec 7, Position). */
 export function coverage(
   collateralLovelace: bigint,
   principal: bigint,
@@ -79,18 +74,17 @@ export function riskLine(risk: RiskView): string {
   return `covered unless ADA falls more than ${formatPct(risk.fallCoveredPct)} in the term`;
 }
 
-/** "66.7%", "60%". */
 export function formatPct(pct: number): string {
   const r = Math.round(pct * 10) / 10;
   return `${Number.isInteger(r) ? String(r) : r.toFixed(1)}%`;
 }
 
-/** "300%" from 30000 bps. */
 export const ratioText = (bps: number): string => formatPct(bps / 100);
 
-/** The treasury's share of a withdrawal: max(ceil(amount × bps / 10000), 1 ADA); 0 for 0 (INTERFACES.md 3.2). */
+/** The treasury's share of a withdrawal: max(ceil(amount × bps / 10000), 1 ADA); 0 when that minimum is 0 (INTERFACES.md 3.2). */
 export function treasuryShare(amount: bigint, shareBps: number): bigint {
   if (amount <= 0n) return 0n;
   const min = (amount * BigInt(shareBps) + 9_999n) / 10_000n;
+  if (min === 0n) return 0n;
   return min > LOVELACE_PER_ADA ? min : LOVELACE_PER_ADA;
 }

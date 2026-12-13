@@ -1,0 +1,6 @@
+{
+  "rule": "docs/v1/INTERFACES.md: SUBMIT_MARGIN_MS (section 2); spec/v1.md SM-C06 min_reserve; spec/v1.md 'The 1-ADA treasury minimum' MIN_TREASURY_LOVELACE",
+  "SUBMIT_MARGIN_MS": 60000,
+  "MIN_RESERVE_LOVELACE": "3000000",
+  "MIN_TREASURY_LOVELACE": "1000000"
+}

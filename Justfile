@@ -80,28 +80,70 @@ check:
       done
       echo "$cmd"
     }
-    echo "▶ blueprint, packages and SDK build"
-    just -f on-chain/Justfile build
-    installs=()
-    for d in off-chain backend frontend demo; do installs+=("cd $d && sh ../scripts/npm-ci.sh"); done
-    bash scripts/par.sh "${installs[@]}"
-    just -f off-chain/Justfile build
+    just _prepare
+    echo "▶ deployments match the build"
+    node scripts/check-deployments.mjs
     backend_tests=0
     if has_check backend; then
       echo "▶ backend · check-tests (alone)"
       just -f backend/Justfile check-tests || backend_tests=1
     fi
-    scans="echo '▶ secrets · gitleaks'; gitleaks detect --no-banner --redact --source . || rc=1"
+    scans="echo '▶ repo scripts · node --test'; node --test scripts/*.test.mjs || rc=1"
+    scans+="; echo '▶ rule ids · scripts/check-rule-ids.mjs'; node scripts/check-rule-ids.mjs || rc=1"
+    scans+="; echo '▶ secrets · gitleaks'; gitleaks detect --no-banner --redact --source . || rc=1"
     existing=$(for d in off-chain backend frontend demo; do if [ -d "$d/src" ]; then echo "$d"; fi; done)
     if [ -n "$existing" ]; then
       scans+="; echo '▶ static analysis · semgrep'; semgrep scan --quiet --error --metrics=off --config p/typescript --config p/secrets --config p/nodejsscan --exclude node_modules --exclude dist --exclude coverage $(echo $existing) || rc=1"
     fi
+    scans+="; echo '▶ architecture · dependency-cruiser'; just arch || rc=1"
     echo "▶ checks and scans, in two lanes"
     bash scripts/par.sh \
       "TypeScript components :: $(lane off-chain frontend demo backend:check-static); exit \$rc" \
       "on-chain, landing, secrets, static analysis :: $(lane on-chain landing); $scans; exit \$rc"
     [ "$backend_tests" = 0 ] || { echo "✗ backend tests failed (above)"; exit 1; }
     echo "✓ check passed"
+
+# The blueprint, each package's node_modules and the SDK's dist/: what the components'
+# `check` and `deep` recipes read from each other.
+_prepare:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "▶ blueprint, packages and SDK build"
+    just -f on-chain/Justfile build
+    installs=()
+    for d in off-chain backend frontend demo; do installs+=("cd $d && sh ../scripts/npm-ci.sh"); done
+    installs+=("cd tools/arch && sh ../../scripts/npm-ci.sh")
+    bash scripts/par.sh "${installs[@]}"
+    just -f off-chain/Justfile build
+
+# --- Architecture (docs/stage1/QUALITY.md, Architecture) ---
+# The import rules in .dependency-cruiser.cjs over every package's source and tests, then
+# tools/arch/selftest.mjs: each rule must still catch its planted import in tools/arch/fixture.
+# Needs tools/arch/node_modules (`just _prepare`).
+arch:
+    tools/arch/node_modules/.bin/depcruise --config .dependency-cruiser.cjs --output-type err-long off-chain/src off-chain/test backend/src backend/test backend/test-devnet frontend/src frontend/e2e demo/src demo/e2e scripts devnet landing
+    node tools/arch/selftest.mjs
+
+# --- Deep tier (docs/stage1/QUALITY.md) ---
+# The checks too slow for `just check`: runs nightly in CI (.github/workflows/deep.yml).
+# Runs the `deep` recipe of every component whose Justfile has one, one after another, and
+# fails if any failed. While on-chain has no `deep` recipe of its own, its step is the long
+# fuzz run below; an on-chain `deep` recipe replaces it.
+deep: _prepare
+    #!/usr/bin/env bash
+    set -uo pipefail
+    rc=0
+    for dir in on-chain off-chain backend frontend demo landing devnet; do
+      if [ -f "$dir/Justfile" ] && just -f "$dir/Justfile" --summary | tr ' ' '\n' | grep -qx deep; then
+        echo "▶ $dir · deep"; just -f "$dir/Justfile" deep || rc=1
+      elif [ "$dir" = on-chain ]; then
+        echo "▶ on-chain · long fuzz (no deep recipe yet)"
+        (cd on-chain && aiken check -D --seed 42 --max-success 10000) || rc=1
+      else
+        echo "· $dir · no deep target, skipped"
+      fi
+    done
+    [ "$rc" = 0 ] && echo "✓ deep passed" || { echo "✗ deep failed (above)"; exit 1; }
 
 # --- Frontend ---
 # Start the app against the network in .env (preprod on a fresh clone): the
@@ -122,6 +164,11 @@ demo-down:
 # End-to-end test (Playwright, headless) against a running `just demo`.
 e2e:
     @just -f demo/Justfile e2e
+
+# Drive the real app once on a running devnet stack (VERIFY_URL, default the side stack on
+# 5351); screenshots in demo/verify-artifacts/. Not part of `check`: it needs a chain.
+verify *args:
+    @just -f demo/Justfile verify {{args}}
 
 # Check the local toolchain (read-only; never starts or stops a devnet).
 doctor:

@@ -111,8 +111,7 @@ export const COPY = {
   permanent: /permanent/,
   publishedPrice: /[Pp]ublished by the protocol/,
   /**
-   * The pre-sign rows, label then value (owner decision, 12 Dec: a few label / value rows,
-   * explanations in info tips), and the one warning line.
+   * The pre-sign rows, label then value, and the one warning line.
    */
   summary: [
     ["You lock", /^[\d,.]+ ADA$/],
@@ -278,7 +277,7 @@ export interface LendForm {
   amount: number;
   termDays: 30 | 90 | 180;
   ratioPct: 250 | 300 | 400;
-  /** The three compact end-of-term choices (owner decision, 12 Dec). */
+  /** The three compact end-of-term choices. */
   end: "Pay back" | "Keep lending" | "Auto-renew";
   /** For "Keep lending": how many network days from now (devnet: minutes). */
   untilDays?: number;

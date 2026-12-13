@@ -1,5 +1,4 @@
-// The REST view shapes of INTERFACES.md section 4.1, built from SQLite rows. Amounts are decimal
-// strings in base units, times POSIX ms.
+// INTERFACES.md 4.1 view shapes: amounts are decimal base-unit strings, times POSIX ms.
 import type { Deployment } from "./deployment.js";
 import type {
   ActionId,
@@ -31,7 +30,6 @@ export interface ViewContext {
   store: Store;
   risk: RiskRow[];
   stakingRateEstimatePct: number;
-  /** The live Settings, null until read (or without the SDK). */
   settings: ProtocolSettings | null;
 }
 
@@ -127,11 +125,7 @@ export function termsView(t: LoanTerms, d: Deployment): TermsView {
   };
 }
 
-/**
- * How the last loan, or the offer, ended (INTERFACES.md 4.1), from the events: a repay (or a
- * repost) is "repaid", a claim "defaulted", a Close of an Offer "cancelled"; a running loan or a
- * fresh offer has none.
- */
+/** How the last loan or offer ended (INTERFACES.md 4.1): repaid, defaulted, cancelled, or none. */
 export function outcomeOf(row: PositionRow, events: EventRow[]): PositionView["outcome"] {
   if (row.state === "closed" && row.position.datum.state === "offer") return "cancelled";
   let outcome: PositionView["outcome"] = null;
@@ -148,8 +142,7 @@ export function stakeSummary(row: PositionRow, data: ViewData): StakeSummary {
   const account = data.accounts.get(row.id);
   const withdrawable = account?.withdrawable ?? 0n;
   const withdrawn = data.withdrawn.get(scriptHash) ?? 0n;
-  // QA-4: the reward history lags the account by an epoch or more, so what was ever earned is at
-  // least what is withdrawable now plus what was withdrawn.
+  // QA-4: reward history lags by an epoch or more, so earned >= withdrawable + withdrawn.
   const history = data.earned.get(scriptHash) ?? 0n;
   const earned = history > withdrawable + withdrawn ? history : withdrawable + withdrawn;
   return {
@@ -170,7 +163,6 @@ export function estYieldPct(ratioBps: number, stakingRateEstimatePct: number): n
   return round2((stakingRateEstimatePct * ratioBps) / 10_000);
 }
 
-/** Views of many rows, with their data read in bulk. */
 export function positionViews(rows: PositionRow[], ctx: ViewContext): PositionView[] {
   const data = ctx.store.viewData(rows);
   return rows.map((row) => positionView(row, ctx, data));
@@ -224,10 +216,7 @@ export function positionView(
   };
 }
 
-/**
- * The events of a position, oldest first. A pool or vote delegation carried by a position
- * transaction (Create, Take, Repay) is part of that transaction's event, not a separate one.
- */
+/** Events oldest first; a delegation in a position transaction is part of that event. */
 export function eventViews(events: EventRow[]): EventView[] {
   const moves = new Set(
     events.filter((e) => e.type !== "pool" && e.type !== "vote").map((e) => e.txHash),
@@ -300,10 +289,7 @@ export function priceView(
   };
 }
 
-/**
- * What a borrower would lock at the current price (spec 4.1 Take); null when the price is not
- * fresh or outside the Settings bounds, because Take would then fail (EC-01, EC-02).
- */
+/** Collateral at the current price (spec 4.1 Take); null when the price is stale or out of bounds (EC-01, EC-02). */
 export function quoteFor(
   terms: LoanTerms,
   state: PriceState | null,

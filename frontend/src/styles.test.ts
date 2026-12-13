@@ -85,7 +85,7 @@ describe("porcelain cards", () => {
   });
 });
 
-describe("a light header (owner, 13 Dec)", () => {
+describe("a light header", () => {
   it("the network/test funds chip stays on phones; no separate theme icon", () => {
     const styles = read("src/styles.css");
     expect(styles).not.toMatch(
@@ -113,7 +113,7 @@ describe("test funds respect reduced motion", () => {
   });
 });
 
-describe("the page background reaches the bottom of the window (owner, 13 Dec)", () => {
+describe("the page background reaches the bottom of the window", () => {
   it("the gradient is on html, body is transparent and at least a window tall", () => {
     const design = read("src/design.css");
     expect(rule(design, "html")).toMatch(/radial-gradient/);
@@ -122,7 +122,7 @@ describe("the page background reaches the bottom of the window (owner, 13 Dec)",
   });
 });
 
-describe("the success moment (owner QA, 13 Dec)", () => {
+describe("the success moment", () => {
   it("keeps the ribbon in its band, fading out, so it never runs under the title", () => {
     const mark = rule(design, ".yl-confirm-mark");
     expect(mark).toMatch(/overflow:\s*hidden/);

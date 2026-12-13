@@ -1,6 +1,4 @@
-// Test funds (README, Test funds; INTERFACES.md 4.2 `/api/faucet`). The backend holds only the
-// faucet wallet's key (FAUCET_MNEMONIC), through the SDK's `openFaucet`: it sends tUSDC the
-// deployer pre-funded it with, and tADA. Never on mainnet (FAU-NET).
+// Test funds (INTERFACES.md 4.2 `/api/faucet`); never on mainnet (FAU-NET).
 import { parseAddress } from "../cardano/address.js";
 import { ChainError } from "../chain/types.js";
 import type { FaucetConfig } from "../config.js";
@@ -11,7 +9,6 @@ import type { FaucetAsset, FaucetLedger } from "./ledger.js";
 
 export type { FaucetAsset };
 
-/** The only networks the faucet answers on. */
 export const FAUCET_NETWORKS: readonly string[] = ["devnet", "preview", "preprod"];
 
 /** Preview and preprod tADA: the official faucet, behind a captcha, so never automated. */
@@ -20,7 +17,6 @@ export const TESTNET_FAUCET_URL = "https://docs.cardano.org/cardano-testnets/too
 /** Lovelace the faucet keeps for fees and min-ADA when it sends tADA (as the SDK does). */
 const FEE_RESERVE = 3_000_000n;
 
-/** The SDK's faucet wallet (`openFaucet` in coredano-off-chain/node). */
 export interface FaucetSender {
   address: string;
   balance(): Promise<{ lovelace: bigint; usdc: bigint }>;
@@ -29,15 +25,12 @@ export interface FaucetSender {
 export type OpenFaucet = (deployment: Deployment) => Promise<FaucetSender>;
 
 export interface AssetStatus {
-  /** Base units per claim, a decimal string. */
   amount: string;
   available: boolean;
-  /** When the given address may claim again (POSIX ms), or null. */
   nextClaimAt: number | null;
 }
 export interface FaucetStatus {
   network: string;
-  /** False on mainnet, or without a faucet key / deployment. */
   enabled: boolean;
   cooldownSeconds: number;
   usdc: AssetStatus & { ticker: string; decimals: number };
@@ -55,7 +48,6 @@ export interface FaucetServiceDeps {
   config: FaucetConfig;
   ledger: FaucetLedger;
   deployment: () => Deployment | null;
-  /** Null without the built SDK or FAUCET_MNEMONIC. */
   open: OpenFaucet | null;
   now: () => number;
   logger: Logger;
@@ -117,7 +109,6 @@ export function testAddress(address: string): string {
 }
 
 export class FaucetService {
-  /** The faucet wallet per deployment (re-opened when the deployment file changes). */
   private sender: { deployedAt: string; wallet: Promise<FaucetSender> } | null = null;
   private balance: { lovelace: bigint; usdc: bigint } | null = null;
   private queue: Promise<unknown> = Promise.resolve();
@@ -146,7 +137,6 @@ export class FaucetService {
     if (open === null) throw new ApiError(503, "faucet_unavailable", "faucet not configured");
     if (this.sender?.deployedAt !== deployment.deployedAt) {
       const wallet = open(deployment);
-      // A failed open is retried on the next call.
       wallet.catch(() => {
         if (this.sender?.wallet === wallet) this.sender = null;
       });
@@ -164,7 +154,6 @@ export class FaucetService {
     return "ok";
   }
 
-  /** The faucet's address, once opened (for the README's "fund it" step). */
   async address(): Promise<string | null> {
     const deployment = this.deps.deployment();
     if (!this.enabled || deployment === null) return null;

@@ -1,5 +1,4 @@
-// Portfolio (spec/v1.md 7): one card per token held, both sides, grouped by
-// what the holder should do.
+// Portfolio (spec/v1.md 7).
 import { describe, expect, it } from "vitest";
 import { portfolioItems } from "../test/views";
 import { MOCK_ADDRESS, MOCK_BORROWER, MOCK_NOW } from "./api/mocks/fixtures";

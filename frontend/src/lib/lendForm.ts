@@ -1,10 +1,8 @@
-// The Lend form's states (spec/v1.md 3 and 7, Lend; SM-C03 as the app sees
-// it): one discriminated answer to "can this offer be posted, and if not, why".
+// The Lend form's states (spec/v1.md 3, 7; SM-C03): can this offer be posted, and if not, why.
 import { amountBlockedLabel, type AmountProblem } from "./amountInput";
 import type { EndOfTerm } from "./api/schemas";
 import { formatUnits, formatWhen, parseUnits } from "./format";
 
-/** The end-of-term choice before its date is parsed. */
 export type EndChoice = "payBack" | "keepLending" | "renewable";
 
 export type LendCheck =
@@ -91,7 +89,6 @@ export function lendCheck(i: LendInput): LendCheck {
   return { kind: "ready", principal, end };
 }
 
-/** The principal to quote the readout with, when the amount parses at all. */
 export const quotedPrincipal = (c: LendCheck): bigint | null =>
   "principal" in c ? c.principal : null;
 
@@ -128,11 +125,7 @@ export function lendMessage(
   }
 }
 
-/**
- * The disabled Post button's label: the reason, short (the approved Lend design: "Not enough
- * tUSDC"). The amount's own problem (from the amount field) wins after a pause; null when the
- * button can act (ready, or no wallet: it connects one).
- */
+/** The disabled Post button's label, the short reason; null when the button can act (ready, or no wallet: it connects one). */
 export function postBlockedLabel(
   c: LendCheck,
   amount: AmountProblem | null,

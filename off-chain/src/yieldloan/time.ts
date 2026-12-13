@@ -1,15 +1,11 @@
-// Time: presets, due dates, windows and phases (spec/v1.md section 4.1,
-// INTERFACES.md sections 3.2 and 6). Pure functions of a datum and a clock.
+// Time (spec/v1.md 4.1, INTERFACES.md 3.2, 6): pure functions of a datum and a clock.
 import type { ActiveDatum, LoanTerms, Network, Phase, PositionDatum } from "./types.js";
 
 /** Presets of the app, in network days (INTERFACES.md section 6). */
 export const TERM_PRESETS_DAYS = [30, 90, 180] as const;
 export const RATIO_PRESETS_BPS = [25_000, 30_000, 40_000] as const;
 
-/**
- * The least time a built transaction must have left before its deadline, so it can still be
- * signed and land (stage 1 rule, unchanged).
- */
+/** The least time a built tx must have left before its deadline to be signed and land. */
 export const SUBMIT_MARGIN_MS = 60_000;
 
 /** What "a day" means for presets: a minute on the devnet. */
@@ -40,7 +36,6 @@ export function claimFrom(d: PositionDatum): number | null {
   return d.state === "active" && due !== null ? due + d.clock.graceMs : null;
 }
 
-/** The first `opened_at + k × term_ms` (k >= 1) at or after `t`. */
 function periodEndFrom(d: ActiveDatum, t: number): number {
   const k = Math.max(1, Math.ceil((t - d.openedAt) / d.terms.termMs));
   return d.openedAt + k * d.terms.termMs;
@@ -52,11 +47,7 @@ export function nextPeriodEnd(d: PositionDatum, now: number): number | null {
   return periodEndFrom(d, now + 1);
 }
 
-/**
- * The `due` GiveNotice sets with validity upper bound `upperBound`: the first period end at or
- * after `upperBound + notice_ms` (spec 12.6, SM-N03). One millisecond late lands on the next
- * period (EC-06).
- */
+/** First period end at or after `upperBound + notice_ms` (spec 12.6, SM-N03, EC-06). */
 export function noticeDue(d: PositionDatum, upperBound: number): number {
   if (d.state !== "active") throw new RangeError("only an Active loan takes notice");
   return periodEndFrom(d, upperBound + d.clock.noticeMs);

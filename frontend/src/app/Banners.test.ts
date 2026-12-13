@@ -36,8 +36,7 @@ describe("healthState (DATA-2, API-1)", () => {
 });
 
 describe("healthSchema", () => {
-  // Regression: the backend answers ok: false while not synced; the old schema
-  // (ok: true only, a "syncing" state) turned that into "server unreachable".
+  // Regression: the backend answers ok: false while not synced; that is not "server unreachable".
   it("parses the backend's IndexerReport while it is not synced", () => {
     const body = {
       ok: false,

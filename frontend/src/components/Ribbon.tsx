@@ -1,12 +1,7 @@
 import type { CSSProperties } from "react";
 import { RIBBON_PATHS, RIBBON_VIEWBOX } from "./ribbonPaths";
 
-/**
- * The nine-strand ribbon. It draws in once (900ms, strands 40ms apart). `flow` adds the one
- * slow light loop, and only where rewards accrue (an active lender position): the ribbon is a
- * variable reward flow, never a price chart or a forecast. Decorative (aria-hidden); with
- * reduced motion it is drawn at once and the loop is off.
- */
+/** The nine-strand ribbon; `flow` adds the light loop only where rewards accrue: never a price chart. Decorative. */
 export function Ribbon({
   width = "100%",
   height = 136,

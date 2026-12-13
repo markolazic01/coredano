@@ -128,7 +128,7 @@ describe.skipIf(!devnetUp)("dn/flows", () => {
     await take(small);
   });
 
-  it("UC1 UC2 UC3 UC4 UC8 SM-S05 EC-04 SM-X04 create, take, during the loan, repay, close", async () => {
+  it("UC1 UC2 UC3 UC4 UC8 SM-S02 SM-S03 SM-S05 EC-04 EC-09 SM-X04 create, take, during the loan, repay, close", async () => {
     const id = await create();
     expect((await readPosition(net.ctx, id))?.datum.state).toBe("offer");
     expect((await readStakeAccount(net.ctx, id)).registered).toBe(true);
@@ -266,7 +266,7 @@ describe.skipIf(!devnetUp)("dn/flows", () => {
     expect(await readPosition(net.ctx, id)).toBeNull();
   });
 
-  it("UC10 SM-PR04 the updater proposes on a two-source move, then applies; one source does nothing", async () => {
+  it("UC10 SM-PR02 SM-PR04 the updater proposes on a two-source move, then applies; one source does nothing", async () => {
     const quote =
       (usd: number): FetchJson =>
       (url) =>

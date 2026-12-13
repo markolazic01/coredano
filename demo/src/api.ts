@@ -1,6 +1,4 @@
-// The backend's REST API as the demo and the e2e specs read it (INTERFACES.md section 4).
-// Only the fields the demo uses are checked; a response without them is a clear error,
-// not an undefined deep inside a test (tests: api.test.ts, ids DM-API-*).
+// The backend REST subset the demo reads (INTERFACES.md 4), checked field by field (DM-API-*).
 
 export type Phase =
   | "waiting"
@@ -222,7 +220,6 @@ export function api(baseUrl: string, fetchFn: Fetch = (u) => fetch(u)): Api {
   /** The backend's largest page (backend/src/routes/positions.ts); a bigger one is a 400. */
   const PAGE = "100";
 
-  /** Pages through `GET /api/positions` until `next` is null. */
   async function positions(state?: PositionState): Promise<PositionView[]> {
     const out: PositionView[] = [];
     let cursor: string | null = null;

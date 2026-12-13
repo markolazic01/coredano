@@ -9,7 +9,7 @@ import { act, ACTIONS, card, DONE, ERRORS, expectNoAction, gotoPosition, nav } f
 const test = specTest("uc4");
 test.describe.configure({ mode: "serial" });
 
-test("UC4 SM-R02 NP-03 SM-R06 SM-S04 SM-R07: repay inside the window, then the lender collects", async ({
+test("UC4 SM-R02 NP-03 SM-R06 SM-R08 SM-S04 SM-R07: repay inside the window, then the lender collects", async ({
   borrower,
   lender,
 }) => {

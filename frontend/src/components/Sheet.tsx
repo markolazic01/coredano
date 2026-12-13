@@ -8,20 +8,14 @@ interface Props {
   children: ReactNode;
   /** "drawer": right side (bottom under 640 px); "dialog": centred */
   variant?: "drawer" | "dialog";
-  /** "wide" (680 px) for a chart, e.g. the ADA price history */
   size?: "md" | "wide";
-  /** one short line under the title ("Binance daily close, ADA/USDT") */
   subtitle?: ReactNode;
 }
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, summary, [tabindex]:not([tabindex="-1"])';
 
-/**
- * A porcelain sheet over a scrim: it slides in from the right (from the bottom on a phone),
- * the same edge every time. Labelled, traps focus, Esc closes, and focus returns to what
- * opened it (UX_SPEC.md section 10).
- */
+/** A sheet over a scrim: labelled, traps focus, Esc closes, focus returns to the opener (UX_SPEC.md 10). */
 export function Sheet({
   title,
   onClose,
@@ -69,8 +63,7 @@ export function Sheet({
     };
   }, []);
 
-  // Portalled to <body>: a transformed ancestor (the page slide) would otherwise trap the
-  // fixed layer inside the page box, so the scrim covered only part of the window.
+  // Portalled to <body>: a transformed ancestor would otherwise trap the fixed layer.
   return createPortal(
     <div className={`sheet-layer sheet-layer--${variant}`}>
       <div

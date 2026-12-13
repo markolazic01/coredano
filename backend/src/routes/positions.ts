@@ -1,5 +1,4 @@
-// INTERFACES.md section 4.2: config, price, offers, positions, stake, portfolio, pools, stats.
-// Every answer comes from SQLite; none makes a chain call (backend/AGENTS.md).
+// INTERFACES.md 4.2 routes; every answer comes from SQLite (backend/AGENTS.md).
 import type { Hono } from "hono";
 import { z } from "zod";
 import { parseAddress } from "../cardano/address.js";
@@ -29,10 +28,8 @@ export interface PositionRoutesDeps {
   chainNow: () => number;
   /** True while the index may be missing or behind the chain (API-1). */
   syncing: () => boolean;
-  /** docs/v1/backtest/risk.json, camelCased. */
   risk: RiskRow[];
   stakingRateEstimatePct: number;
-  /** The protocol's default pool (DEFAULT_POOL), listed first by /api/pools. */
   defaultPool?: string | null;
 }
 
@@ -51,14 +48,14 @@ export const PRESETS = { termDays: [30, 90, 180], ratioBps: [25_000, 30_000, 40_
 
 const MAX_ADDRESSES = 20;
 const digits = z.string().regex(/^\d{1,40}$/, "expected a decimal amount");
-const offersQuery = z.object({
+const offersQuery = z.strictObject({
   ratio: z.coerce.number().int().min(1).max(1_000_000).optional(),
   termDays: z.coerce.number().int().min(1).max(100_000).optional(),
   end: z.enum(["payBack", "keepLending", "renewable"]).optional(),
   minAmount: digits.optional(),
   maxAmount: digits.optional(),
 });
-const positionsQuery = z.object({
+const positionsQuery = z.strictObject({
   state: z.enum(["offer", "active", "ended", "closed"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z
@@ -66,7 +63,9 @@ const positionsQuery = z.object({
     .regex(/^\d{1,15}$/, "expected a cursor from a previous page")
     .optional(),
 });
-const idParam = z.object({ id: z.string().regex(/^[0-9a-f]{56}$/, "expected a 28-byte hex id") });
+const idParam = z.strictObject({
+  id: z.string().regex(/^[0-9a-f]{56}$/, "expected a 28-byte hex id"),
+});
 const addressList = z.array(z.string().min(1).max(200)).min(1).max(MAX_ADDRESSES);
 
 export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
@@ -112,8 +111,7 @@ export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
   app.get("/api/price", (c) => {
     const ctx = context();
     const state = price();
-    // No record indexed yet (a fresh deployment, or the indexer just started) is a normal
-    // state, not an error: null, and the app treats it like a stale price.
+    // No price record indexed yet is a normal state: null.
     if (state === null) return c.json(null);
     return c.json(priceView(state, ctx));
   });
@@ -127,7 +125,7 @@ export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
     const rows = deps.store.offers().filter((row) => {
       const d = row.position.datum;
       if (d.state !== "offer" || phaseOf(d, ctx.now) !== "waiting") return false;
-      // SM-C06: an offer too small to repay is never listed (external review 2).
+      // SM-C06: an offer too small to repay is never listed.
       if (!isRepayable(row.position.reserveLovelace)) return false;
       const t = d.terms;
       if (q.ratio !== undefined && t.ratioBps !== q.ratio) return false;
@@ -232,7 +230,6 @@ export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
     return c.json({ items, syncing: deps.syncing() });
   });
 
-  // Owner decision (12 Dec): no pool picker; the app delegates new offers to pools[0].
   app.get("/api/pools", (c) => {
     const all = deps.store.pools();
     const d = deps.defaultPool ?? null;

@@ -1,5 +1,4 @@
-// The offer book (spec/v1.md 7, Borrow; UC2): who can take which offer, the
-// filters, the sorting and "Best for you".
+// The offer book (spec/v1.md 7, Borrow; UC2).
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { offerRow } from "../test/views";

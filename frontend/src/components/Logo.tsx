@@ -6,10 +6,7 @@ import {
   LOGO_VIEWBOX,
 } from "./logoPaths";
 
-/**
- * The YieldLoan wordmark from brand/yieldloan.svg at its own proportions (about 155 x 27 in
- * the nav). No shadow, outline or gradient. Decorative here: the link around it is named.
- */
+/** The YieldLoan wordmark (brand/yieldloan.svg); decorative: the link around it is named. */
 export function Logo({ height = 27 }: { height?: number }) {
   return (
     <svg

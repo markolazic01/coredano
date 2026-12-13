@@ -1,6 +1,5 @@
-// Accessibility: axe-core on every screen and state, in jsdom (spec 7; QUALITY.md).
-// jsdom cannot compute colours, so colour contrast is checked in a real browser
-// by the screenshot run (e2e/screens.spec.ts); everything else is checked here.
+// Accessibility: axe-core on every screen and state (spec 7; QUALITY.md). jsdom cannot compute colours,
+// so contrast is checked by the screenshot run (e2e/screens.spec.ts).
 import { choose } from "./test/select";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,7 +23,6 @@ async function violations(): Promise<string[]> {
 
 const settle = async (text: RegExp | string) => {
   await screen.findAllByText(text);
-  // let the polled lists land
   await new Promise((r) => setTimeout(r, 50));
 };
 

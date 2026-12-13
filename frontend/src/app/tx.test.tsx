@@ -16,7 +16,8 @@ import { WalletError, type ConnectedWallet } from "../lib/wallet/types";
 import { server, setupMockServer, TEST_API } from "../test/msw";
 import { NOW, renderInTx, richWallet } from "../test/render";
 import type { AppDeps } from "./deps";
-import { deadlineFor, useTx } from "./tx";
+import { deadlineFor } from "./tx";
+import { useTx } from "./txContext";
 import { useConfig } from "./useMarket";
 import { configSchema } from "../lib/api/schemas";
 import { configFixture } from "../lib/api/mocks/fixtures";
@@ -27,7 +28,6 @@ const offer = offerRow("book-safe");
 const loan = view("borrower-window");
 const ACCEPT: TxAction = { kind: "take", offer };
 const TITLE = "Borrow 500 tUSDC";
-/** the position as the API serves it, with these events */
 const withEvents = (events: { type: string; txHash: string }[]) =>
   HttpResponse.json(
     wire({
@@ -44,8 +44,7 @@ function Start({
   confirmed?: boolean;
 }) {
   const { start } = useTx();
-  // Like the app's screens, which render their actions once the config is loaded: a confirmed
-  // start signs only with the config (signFlow), so a click before it would stay in review.
+  // A confirmed start signs only once the config is loaded, as on the app's screens.
   const config = useConfig();
   if (confirmed && config.state !== "ready") return null;
   return (
@@ -128,7 +127,6 @@ describe("the sheet: review", () => {
     expect(dialog).toHaveTextContent(
       "Miss the window and the ADA goes to the lender.",
     );
-    // Details stay collapsed.
     expect(
       within(dialog).getByText("Details").closest("details"),
     ).not.toHaveAttribute("open");
@@ -432,7 +430,6 @@ describe("the stepper", () => {
         "Check your wallet: 2,419 ADA locked, 500 tUSDC to you.",
       ),
     ).toBeInTheDocument();
-    // Only the running step trails "…"; finished and queued steps do not.
     expect(screen.getByText("Building your transaction")).toBeInTheDocument();
     expect(screen.getByText("Sending to Cardano")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Stop waiting" }));

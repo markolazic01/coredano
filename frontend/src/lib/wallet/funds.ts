@@ -8,7 +8,6 @@ export const TOKEN_UTXO_MIN_ADA = 1_500_000n;
 export interface Funds {
   /** all lovelace minus the min-ADA held by token UTxOs */
   spendableLovelace: bigint;
-  /** units of the principal token */
   principal: bigint;
   /** a pure-ADA UTxO of 5 ADA or more exists */
   hasCollateral: boolean;

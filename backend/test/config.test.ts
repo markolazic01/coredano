@@ -95,7 +95,7 @@ describe("loadConfig", () => {
     );
   });
 
-  it("reads the price keys; the signer is PRICE_SIGNER_MNEMONIC only, never the deployer key (review 2)", () => {
+  it("SM-PR05 reads the price keys; the signer is PRICE_SIGNER_MNEMONIC only, never the deployer key (review 2)", () => {
     const c = loadConfig({
       PRICE_SOURCES: " Binance, kraken ,",
       PRICE_REFRESH_MS: "60000",

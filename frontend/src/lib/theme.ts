@@ -1,6 +1,5 @@
-// The colour theme: light for everyone by default (the OS setting is ignored, the owner's
-// decision of 13 Dec); dark only when chosen with the header toggle. The choice lives in
-// localStorage, and index.html applies it before first paint so there is no flash.
+// The colour theme: light by default (the OS setting is ignored), dark only when chosen.
+// The choice lives in localStorage; index.html applies it before first paint so there is no flash.
 import { useSyncExternalStore } from "react";
 
 export type Theme = "light" | "dark";
@@ -24,7 +23,6 @@ export function applyTheme(theme: Theme): void {
 
 const listeners = new Set<() => void>();
 
-/** Applies and saves the choice, and tells every toggle on the page. */
 export function setTheme(theme: Theme): void {
   applyTheme(theme);
   try {
@@ -40,7 +38,6 @@ export function setTheme(theme: Theme): void {
 const current = (): Theme =>
   document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 
-/** The theme in force, and a function to flip it. */
 export function useTheme(): [Theme, () => void] {
   const theme = useSyncExternalStore(
     (l) => {

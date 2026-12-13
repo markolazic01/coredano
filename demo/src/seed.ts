@@ -1,10 +1,4 @@
-// `just demo`, after deploy and backend start: fund the demo wallets, make sure the price
-// record holds a fresh price, then walk every scenario of scenarios.ts until each position
-// shows what DEMO.md promises. A rerun resumes where the last run stopped (story.ts).
-//
-//   npx tsx src/seed.ts            # uses demoConfig() (DEMO_* variables, config.ts)
-//   npx tsx src/seed.ts --dry-run  # prints config, wallets and scenarios; touches nothing
-//   npx tsx src/seed.ts --quick-offer  # one more 2-minute offer from Lender A, for a live repay
+// `just demo` seeding: fund wallets, ensure a fresh price, walk every scenario. `npx tsx src/seed.ts [--dry-run | --quick-offer]`
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -57,7 +51,6 @@ async function fund(c: DemoConfig, d: Deps, wallets: DemoWallet[]): Promise<void
   }
 }
 
-/** Waits for the backend's price; seeds one when it has none (offline devnet, updater off). */
 async function ensurePrice(c: DemoConfig, d: Deps): Promise<void> {
   const client = api(c.backendUrl);
   const first = await until(

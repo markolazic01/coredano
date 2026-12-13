@@ -1,5 +1,4 @@
-// The offer book (spec/v1.md 7, Borrow): who can fill which offer and why not,
-// "Best for you", filters and sorting. Pure, so the rules carry properties.
+// The offer book (spec/v1.md 7, Borrow): fillability, "Best for you", filters, sorting.
 import type { OfferRow, RiskLabel } from "./api/schemas";
 import { collateralFor, type PriceFraction } from "./loan";
 import { SUBMIT_MARGIN_MS } from "./position";
@@ -25,7 +24,6 @@ export interface BookContext {
   /** null: no wallet connected */
   wallet: WalletFunds | null;
   wrongNetwork: boolean;
-  /** position ids with a transaction in flight */
   pending: ReadonlySet<string>;
 }
 
@@ -145,7 +143,6 @@ function comparator(sort: SortKey, ask: bigint | null) {
   }
 }
 
-/** Does an offer pass the filter chips? */
 export function matches(o: OfferRow, f: BookFilter): boolean {
   return (
     (f.termDays === null || o.terms.termDays === f.termDays) &&
@@ -155,9 +152,7 @@ export function matches(o: OfferRow, f: BookFilter): boolean {
 }
 
 export interface Book {
-  /** rows to show, ranked */
   rows: BookRow[];
-  /** offers the filters hide */
   hidden: number;
   /** the top fillable row of the filtered book, promoted to "Best for you" */
   best: BookRow | null;
@@ -165,7 +160,6 @@ export interface Book {
   closestShortLovelace: bigint | null;
 }
 
-/** Filters, ranks, and picks the best fillable offer. Only waiting offers are shown. */
 export function buildBook(
   offers: OfferRow[],
   ctx: BookContext,
@@ -206,11 +200,7 @@ export function buildBook(
 export const adaCeil = (lovelace: bigint): bigint =>
   (lovelace + 999_999n) / 1_000_000n;
 
-/**
- * The wallet card's "Max borrow": the most principal whose collateral at `ratioBps` and the
- * protocol price fits the spendable ADA after the network costs (the same bar as
- * `fillability`'s "need-ada"). The collateral floor applies: below it, nothing.
- */
+/** The wallet card's "Max borrow": the most principal whose collateral fits the spendable ADA after network costs; nothing below the collateral floor. */
 export function maxBorrow(
   spendableLovelace: bigint,
   ratioBps: number,

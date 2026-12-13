@@ -7,11 +7,7 @@ const LEVEL = { safe: 1, balanced: 2, aggressive: 3 } as const;
 export const riskLevel = (risk: RiskView | null): 0 | 1 | 2 | 3 =>
   risk === null ? 0 : LEVEL[risk.label];
 
-/**
- * Risk as three bars and a word (Safe / Balanced / Aggressive, from the back-test,
- * spec/v1.md section 5), coloured by level (green / amber / red); the word carries it for
- * colour-blind readers, the bars only scan.
- */
+/** Risk as three bars and a word (spec/v1.md 5); the word carries it for colour-blind readers. */
 export function RiskMeter({ risk }: { risk: RiskView | null }) {
   const level = riskLevel(risk);
   const word = risk === null ? "Custom terms" : RISK_TEXT[risk.label];

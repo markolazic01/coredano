@@ -278,7 +278,6 @@ describe("positionNameOf", () => {
 
 // Model-based: random command sequences against a small model of what must hold.
 interface Model {
-  /** the flow the sheet shows, or null when closed */
   flow: number | null;
   lastFlow: number;
   working: boolean;

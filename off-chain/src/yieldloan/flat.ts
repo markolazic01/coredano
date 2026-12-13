@@ -1,25 +1,12 @@
-// Applying Plutus data parameters to a compiled UPLC program (flat encoding), as Aiken's
-// `blueprint apply` does, without re-encoding the program.
-//
-// Why not MeshJS's `applyParamsToScript`: in MeshJS 2.0.1 it re-encodes every data parameter
-// through @harmoniclabs/plutus-data 1.2.6, whose `dataToCbor` calls the older
-// `CborBytes(first, rest)` constructor against @harmoniclabs/cbor 1.6.0, which reads `rest` as
-// header info: a byte string longer than 64 bytes keeps only its first 64. The loan validator's
-// stake template prefix is about 2.9 KB, so the deployed script held a cut template and every
-// Create failed SM-C05 on chain. Here the program's own bits are kept as they are, and each
-// parameter is appended from its CBOR exactly as given.
-//
-// Flat (Plutus Core spec, appendix C): a program is three naturals (the version), a term, then a
-// filler `0* 1` up to a byte boundary. `Apply` is the 4-bit tag 3 followed by the function and the
-// argument, so applying `p1..pn` to `body` is `0011` n times, `body`, then each argument.
+// Applies Plutus data params to flat UPLC without re-encoding the program. MeshJS 2.0.1's
+// `applyParamsToScript` (via @harmoniclabs/plutus-data 1.2.6 + cbor 1.6.0) truncates byte strings
+// over 64 bytes, which broke the ~2.9 KB stake template (SM-C05). Flat: Plutus Core spec, appendix C;
+// `Apply` is tag `0011`, so applying `p1..pn` is `0011` n times, `body`, then each argument.
 import { DataError } from "./errors.js";
 
 type Hex = string;
 
-/**
- * Reads flat bits and copies each one to `sink`, except fillers: the sink writes its own, since
- * a filler's length depends on where it falls and applying parameters shifts the program.
- */
+/** Copies flat bits to `sink`, except fillers: their length depends on position, which shifts. */
 class BitReader {
   pos = 0;
   constructor(
@@ -76,7 +63,6 @@ class BitReader {
     }
   }
 
-  /** A flat list: `1 item` per element, then `0`. */
   list(item: () => void): void {
     while (this.bit() === 1) item();
   }
@@ -163,7 +149,6 @@ function skipTerm(r: BitReader): void {
       skipTerm(r);
       return;
     case 4: {
-      // Constant: its type as a list of 4-bit tags, then its value
       const tags: number[] = [];
       r.list(() => tags.push(r.bits(4)));
       skipValue(r, typeOf(tags));
@@ -232,7 +217,6 @@ const fromHex = (hex: Hex): Uint8Array => {
 const toHex = (bytes: Uint8Array): Hex =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
-/** CBOR major type 2 (byte string), definite length. */
 export function cborBytes(bytes: Uint8Array): Uint8Array {
   const n = bytes.length;
   const head =
@@ -262,10 +246,7 @@ export function flatOf(code: Hex): Uint8Array {
   return bytes;
 }
 
-/**
- * Applies `params` (each the CBOR hex of a Plutus data value) to the compiled script `code`,
- * in order. Returns the script double CBOR-wrapped, as MeshJS's `applyParamsToScript` does.
- */
+/** Applies `params` (CBOR hex of Plutus data) in order; returns the script double CBOR-wrapped. */
 export function applyDataParams(code: Hex, params: Hex[]): Hex {
   const flat = flatOf(code);
   const w = new BitWriter();

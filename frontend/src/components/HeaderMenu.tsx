@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "../lib/theme";
 
-/**
- * The header's quiet "more" menu: How it works and the theme (owner, 13 Dec: a lighter header;
- * the theme no longer needs a wallet on phones).
- */
+/** The header's "more" menu: How it works and the theme (no wallet needed). */
 export function HeaderMenu({ onHelp }: { onHelp: () => void }) {
   const [open, setOpen] = useState(false);
   const [theme, toggle] = useTheme();

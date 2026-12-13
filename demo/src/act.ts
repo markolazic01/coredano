@@ -1,5 +1,4 @@
-// Runs one scenario step on the devnet through the SDK: build, partial-sign by the actor's
-// wallet, submit, wait for the block. Shared by the seeding runner and the e2e fixtures.
+// Runs one scenario step on the devnet through the SDK: build, partial-sign, submit, wait.
 import type { MeshWallet, YaciProvider } from "@meshsdk/core";
 
 import type { PositionView } from "./api.js";
@@ -119,7 +118,7 @@ export async function publishPrice(
   const admin = await openWallet(signerWords().join(" "), d.provider);
   const actor: Actor = { label: "admin", wallet: admin, address: await admin.getChangeAddress() };
   await ensureCollateral(d.provider, actor.address);
-  // The price record's own admin (review 2); older deployment files have only the protocol admin.
+  // Older deployment files have only the protocol admin.
   const priceAdmin = d.deployment.priceAdmin ?? d.deployment.admin;
   const signers = priceAdmin.members.slice(0, priceAdmin.threshold);
   const ctx = ctxOf(d);

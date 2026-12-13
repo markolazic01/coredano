@@ -1,5 +1,4 @@
-// Node-only: configuration from the root .env (connections) and off-chain/.env
-// (the deployer mnemonic, gitignored). INTERFACES.md section 5.
+// Node-only configuration (INTERFACES.md section 5).
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +8,6 @@ import { parse } from "dotenv";
 
 import type { Network } from "../yieldloan/types.js";
 
-/** off-chain/ */
 export const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const ROOT_DIR = resolve(PACKAGE_DIR, "..");
 export const SECRETS_FILE = resolve(PACKAGE_DIR, ".env");
@@ -26,10 +24,7 @@ export interface Env {
   deployerMnemonic: string[];
   /** Admin member key that signs price propose / apply; falls back to the deployer. */
   priceSignerMnemonic: string[];
-  /**
-   * The test-funds faucet wallet (FAUCET_MNEMONIC): holds tUSDC (pre-funded by the deployer) and
-   * tADA, and only sends. Never the deployer's or the price signer's key.
-   */
+  /** The faucet wallet (FAUCET_MNEMONIC): only sends; never the deployer's or price signer's key. */
   faucetMnemonic: string[];
   /** A fixed ADA price in USD (devnet / offline), or null to fetch quotes. */
   priceFixedUsd: number | null;
@@ -42,7 +37,6 @@ export interface Env {
 const readEnvFile = (path: string): Record<string, string> =>
   existsSync(path) ? parse(readFileSync(path)) : {};
 
-/** The root .env overlaid with off-chain/.env (the deployer key wins there). */
 export const envFiles = (): Record<string, string> => ({
   ...readEnvFile(resolve(ROOT_DIR, ".env")),
   ...readEnvFile(SECRETS_FILE),
@@ -77,7 +71,6 @@ export function loadEnv(
     blockfrostProjectId,
     yaciAdminUrl: get("YACI_ADMIN_URL"),
     deployerMnemonic,
-    // Never the deployer's key (external review 2): the price key can only publish prices.
     priceSignerMnemonic: signer,
     faucetMnemonic: words("FAUCET_MNEMONIC"),
     priceFixedUsd: get("PRICE_FIXED_USD") !== "" && fixed > 0 ? fixed : null,
@@ -108,19 +101,13 @@ export function createProvider(env: Env): ChainProvider {
 type ReadsTx = Pick<ChainProvider, "fetchUTxOs">;
 type ReadTx = ReadsTx["fetchUTxOs"];
 
-/** The un-retried read of every provider `withReadRetry` wrapped. */
 const singleReads = new WeakMap<object, ReadTx>();
 
 /** A read the provider may answer differently a moment later: not found, rate limit, server error. */
 const isTransient = (error: unknown): boolean =>
   /status\\*":(404|429|5\d\d)\b/.test(typeof error === "string" ? error : JSON.stringify(error));
 
-/**
- * A hosted Blockfrost-compatible provider answers from several caches: a transaction one read
- * confirmed can be "not found" on the next for some seconds, which stopped a testnet deploy
- * between two of its own transactions. Reads of a transaction's outputs are retried in place (the
- * wallet and the builder must keep sharing one provider object); any other error is thrown at once.
- */
+/** Hosted Blockfrost may answer "not found" for a just-confirmed tx: retry tx-output reads in place. */
 export function withReadRetry<P extends ReadsTx>(
   provider: P,
   tries = 36,
@@ -150,10 +137,7 @@ export function readTxOnce(provider: ReadsTx, txHash: string): ReturnType<ReadTx
   return once === undefined ? provider.fetchUTxOs(txHash) : once(txHash);
 }
 
-/**
- * Mesh's BlockfrostProvider takes a URL or a key, never both; a plain Blockfrost URL needs the
- * key as a header, as the backend sends it. Mesh 2.0.1 keeps its axios instance private.
- */
+/** Mesh's BlockfrostProvider takes a URL or a key, never both; send the key as a header (Mesh 2.0.1). */
 function withProjectId(provider: BlockfrostProvider, projectId: string): void {
   const transport = (
     provider as unknown as { _axiosInstance: { defaults: { headers: Record<string, unknown> } } }
@@ -161,10 +145,7 @@ function withProjectId(provider: BlockfrostProvider, projectId: string): void {
   transport.defaults.headers.project_id = projectId;
 }
 
-/**
- * A mnemonic wallet sharing the provider object: its UTxO reads are cached
- * for 10 s, and a submit through that provider clears the cache (MeshJS 2.0.1).
- */
+/** Shares the provider: UTxO reads cached 10 s, a submit through it clears the cache (MeshJS 2.0.1). */
 export async function walletFrom(words: string[], provider: ChainProvider): Promise<MeshWallet> {
   if (words.length === 0) throw new Error("no mnemonic: run `just -f off-chain/Justfile keygen`");
   const wallet = new MeshWallet({

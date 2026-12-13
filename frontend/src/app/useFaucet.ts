@@ -15,12 +15,10 @@ import { useWallet } from "./wallet";
 export const RECHECK_AFTER_MS = 20_000;
 
 export interface Faucet {
-  /** Offer test funds at all (a wallet, and a faucet or an external link on this network). */
   shown: boolean;
   status: FaucetStatus | null;
   row: (asset: FaucetAsset) => FaucetRow;
   claim: (asset: FaucetAsset) => void;
-  /** tADA on preview / preprod: copy the address, open the official faucet. */
   openExternal: (url: string) => void;
   copied: boolean;
   address: string | null;
@@ -28,7 +26,6 @@ export interface Faucet {
 
 const IDLE: FaucetLocal = { kind: "idle" };
 
-/** Test funds for the connected wallet (logic only; FaucetSheet and FaucetNudge draw it). */
 export function useFaucet(): Faucet {
   const { api } = useDeps();
   const { wallet, recheck } = useWallet();
@@ -40,7 +37,6 @@ export function useFaucet(): Faucet {
     address === null ? null : `faucet:${address}:${String(round)}`,
     { pollMs: 60_000 },
   );
-  // A reload after a claim keeps showing the last status, so an open sheet does not blink.
   const fresh = loaded.state === "ready" ? loaded.data : null;
   const [kept, setKept] = useState<{
     address: string;

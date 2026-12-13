@@ -3,10 +3,7 @@ import type { Block } from "./chain/types.js";
 /** Why the indexer is not running: a missing piece it needs (AGENTS.md rule 4: degrade). */
 export type IdleReason = "no_chain" | "no_sdk" | "not_deployed";
 
-/**
- * The indexer's lifecycle (API-1). Every state has an exit: idle leaves when the missing piece
- * appears, starting and error leave on the next sync, synced leaves on a failure or a reset.
- */
+/** The indexer's lifecycle (API-1). */
 export type IndexerState =
   | { kind: "idle"; reason: IdleReason }
   | { kind: "starting" }
@@ -15,7 +12,6 @@ export type IndexerState =
 
 export type IndexerEvent =
   | { type: "unavailable"; reason: IdleReason }
-  /** The deployment, chain and SDK are all present; the loop runs. */
   | { type: "available" }
   | { type: "synced"; at: number }
   | { type: "failed"; error: string }
@@ -57,12 +53,9 @@ export type ReportedState = "idle" | "starting" | "synced" | "stale" | "error";
 export interface IndexerReport {
   state: ReportedState;
   reason: IdleReason | null;
-  /** POSIX ms of the last successful sync. */
   lastSyncAt: number | null;
-  /** Milliseconds since the last successful sync; null before the first one. */
   lagMs: number | null;
   lastError: string | null;
-  /** UTxOs at the script that are not valid positions, in the last scan. */
   skipped: number;
   /** Known positions whose current UTxO no longer decodes; they are kept, not closed (IDX-4). */
   undecodable: number;
@@ -94,10 +87,7 @@ export function report(
   }
 }
 
-/**
- * The indexer's state plus its counters, read by GET /api/health and the list endpoints.
- * Also the chain's clock: loan status follows the ledger's time, not the server's (LC-13).
- */
+/** Indexer state and counters; also the ledger clock (LC-13). */
 export class IndexerStatus {
   private state: IndexerState = INITIAL_STATE;
   private skipped = 0;

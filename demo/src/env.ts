@@ -1,9 +1,4 @@
-// The environment each demo process gets (INTERFACES.md section 7), computed from the demo
-// config. The main profile also writes it into the root .env, as stage 1 did; the side
-// profile never touches .env and passes everything to its own processes (DM-ENV-*).
-//
-//   npx tsx src/env.ts                 # main: write the root .env keys
-//   npx tsx src/env.ts --shell <role>  # print `export K='v'` lines for backend | frontend | deploy
+// Each demo process's env (INTERFACES.md 7); main writes the root .env, side never does (DM-ENV-*). `npx tsx src/env.ts [--shell <role>]`
 import { resolve } from "node:path";
 
 import { demoConfig, ROOT, type DemoConfig } from "./config.js";
@@ -54,7 +49,6 @@ export const shellLines = (env: Record<string, string>): string =>
     .map(([k, v]) => `export ${k}=${shellQuote(v)}`)
     .join("\n");
 
-/** The root .env keys of the main profile (stage 1 behaviour, now with the v1 keys). */
 export function rootEnvKeys(c: DemoConfig): Record<string, string> {
   if (c.profile !== "main") throw new Error("the side profile never writes the root .env");
   const backend = processEnv(c, "backend");

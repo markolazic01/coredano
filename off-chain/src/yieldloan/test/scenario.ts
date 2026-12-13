@@ -1,6 +1,4 @@
-// A scenario over the in-memory chain: funded parties, a clock, a fresh price,
-// and `act`, which builds a transaction, checks it against the validator mirror
-// (test/check.ts) and plays it onto the chain.
+// In-memory chain scenario: `act` builds, checks against test/check.ts and applies.
 import { expect } from "vitest";
 
 import { readPosition } from "../chain.js";
@@ -82,10 +80,7 @@ export class Scenario {
     return p;
   }
 
-  /**
-   * Build with `build`, check the transaction against the rules of `action` (plus SM-G01, NP-11,
-   * NP-12 and the stake script's), and apply it. Returns the transaction and its view.
-   */
+  /** Build, check against `action`'s rules (plus SM-G01, NP-11, NP-12, stake) and apply. */
   async act(
     action: Action,
     id: string | null,
@@ -144,12 +139,10 @@ export class Scenario {
     return id;
   }
 
-  /** Move the clock to `t` (absolute), refreshing the price. */
   at(t: number): void {
     this.advance(t - this.now);
   }
 
-  /** Give the position's stake account a reward balance. */
   reward(id: string, lovelace: bigint): void {
     const account = this.chain.account(rewardAddressFor(id));
     if (!account.registered) throw new Error("the stake account is not registered");
@@ -163,7 +156,6 @@ export class Scenario {
 
 const rewardAddressFor = (id: string) => stakeScript(deployment, id).rewardAddress;
 
-/** The rules a transaction of `action` breaks, as the validators would see it. */
 export function violations(action: Action, view: TxView, before: Position | null): string[] {
   const c = new Checker(deployment, view);
   const failed = c.general();

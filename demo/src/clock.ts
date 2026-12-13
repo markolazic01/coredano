@@ -1,7 +1,4 @@
-// Demo time (INTERFACES.md section 6): on the devnet "a day" of the term presets is one
-// minute, and the loan windows are compressed further so the demo moves in minutes.
-// The loan timeline below is spec 4.1 written out, so the demo story and the e2e specs
-// can say when each phase starts (tests: clock.test.ts, ids DM-CLK-*).
+// Demo time (INTERFACES.md 6): a devnet day is one minute; the spec 4.1 loan timeline (DM-CLK-*).
 
 export type Network = "devnet" | "preview" | "preprod";
 
@@ -60,7 +57,6 @@ export interface Timeline {
   claimFrom: number;
 }
 
-/** Due date and windows once `due` is known. */
 export function timeline(due: number, clock: Clock): Timeline {
   return { due, repayFrom: due - clock.repayWindowMs, claimFrom: due + clock.graceMs };
 }
@@ -70,10 +66,7 @@ export function dueAtTake(openedAt: number, termMs: number, renewable: boolean):
   return renewable ? null : openedAt + termMs;
 }
 
-/**
- * GiveNotice (spec 12.6, SM-N03): the first period end `opened_at + k × term` (k ≥ 1) at or
- * after `upper + notice`. Notice given 1 ms too late lands on the next period (EC-06).
- */
+/** GiveNotice (spec 12.6, SM-N03): first period end `opened_at + k × term` (k ≥ 1) at or after `upper + notice` (EC-06). */
 export function noticeDue(
   openedAt: number,
   termMs: number,
@@ -86,7 +79,7 @@ export function noticeDue(
   return openedAt + k * termMs;
 }
 
-/** Renewable without notice: the next period end after `now`, and the last moment to give notice for it. */
+/** Renewable without notice: the next period end after `now`, and the last moment a notice given now still reaches. */
 export function renewal(
   openedAt: number,
   termMs: number,
@@ -95,7 +88,7 @@ export function renewal(
 ): { nextPeriodEnd: number; noticeBy: number } {
   const k = Math.max(1, Math.floor((now - openedAt) / termMs) + 1);
   const nextPeriodEnd = openedAt + k * termMs;
-  return { nextPeriodEnd, noticeBy: nextPeriodEnd - noticeMs };
+  return { nextPeriodEnd, noticeBy: noticeDue(openedAt, termMs, now, noticeMs) - noticeMs };
 }
 
 export type ActivePhase = "running" | "before-window" | "repay-window" | "grace" | "claimable";

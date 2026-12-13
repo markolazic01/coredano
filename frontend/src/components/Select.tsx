@@ -11,7 +11,6 @@ import { EDGE, useFloating, type Viewport } from "./useFloating";
 export interface SelectOption<T extends string> {
   value: T;
   label: string;
-  /** a short second line under the label */
   hint?: string;
 }
 
@@ -39,12 +38,7 @@ export function placeList(
 const placeFromNode = (a: DOMRect, l: HTMLUListElement, view: Viewport) =>
   placeList(a, l.offsetHeight, view);
 
-/**
- * The app's dropdown (owner, 13 Dec: the native select looked broken). A button with
- * role="combobox" that opens a listbox: arrows, Home/End, Enter/Space, Escape and typing a
- * letter all work; a click outside closes it. The list is mounted in the nearest sheet or
- * <main> with fixed positioning, so a card that clips its overflow can't cut it off.
- */
+/** The app's dropdown (combobox + listbox), mounted in the nearest sheet or <main> with fixed positioning so a clipping card can't cut it off. */
 export function Select<T extends string>({
   label,
   value,
@@ -60,7 +54,6 @@ export function Select<T extends string>({
   options: readonly SelectOption<T>[];
   onChange: (v: T) => void;
   id?: string;
-  /** md: a form field; sm: a compact pill (sort controls) */
   size?: "md" | "sm";
   className?: string;
 }) {
@@ -101,7 +94,6 @@ export function Select<T extends string>({
     close(true);
   };
 
-  // A press outside the trigger and the list closes it.
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -230,14 +222,12 @@ export function Select<T extends string>({
                   setActive(i);
                 }}
                 onMouseDown={(e) => {
-                  // Keep focus on the trigger.
                   e.preventDefault();
                 }}
                 onClick={() => {
                   pick(i);
                 }}
-                // Focus stays on the trigger (aria-activedescendant); this covers a screen
-                // reader's virtual cursor activating an option directly.
+                // Covers a screen reader's virtual cursor activating an option directly.
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();

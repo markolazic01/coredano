@@ -1,5 +1,4 @@
-// Browser wallets (Eternl, Lace, Vespr, ...) through MeshJS BrowserWallet.
-// Mesh is loaded on demand, so screens that never sign stay light.
+// Browser wallets through MeshJS BrowserWallet, loaded on demand.
 import type { UTxO } from "@meshsdk/common";
 import type { Network } from "../env";
 import {
@@ -119,9 +118,7 @@ async function connectCip30(
       pickCollateral(await wallet.getUtxos()),
     signTx: async (tx) => {
       try {
-        // Partial sign: most transactions carry certificates of a position's stake script, which
-        // the script witnesses, not the wallet. Without it Lace refuses to sign at all ("the
-        // wallet does not have the secret key associated with some of the inputs or certificates").
+        // Partial sign: the stake-script certificates are witnessed by the script; without it Lace refuses to sign.
         return await wallet.signTx(tx, true, true);
       } catch (e) {
         throw signError(e);
@@ -145,7 +142,6 @@ function isEnabledFor(id: string): () => Promise<boolean> {
   };
 }
 
-/** One adapter per installed CIP-30 wallet. */
 export async function cip30Adapters(
   network: Network,
   load: () => Promise<Cip30Module> = loadMeshWallet,

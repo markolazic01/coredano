@@ -1,6 +1,7 @@
 // @ts-check
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
+import { yieldloan } from "../scripts/eslint/yieldloan.js";
 
 export default tseslint.config(
   { ignores: ["dist", "coverage", "node_modules", "settings", "src/**/*.generated.ts"] },
@@ -8,6 +9,7 @@ export default tseslint.config(
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,
   {
+    plugins: { yieldloan },
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
@@ -17,6 +19,7 @@ export default tseslint.config(
       "@typescript-eslint/switch-exhaustiveness-check": "error",
       eqeqeq: "error",
       "no-console": "error",
+      "yieldloan/no-dated-breadcrumbs": "error",
     },
   },
   {

@@ -1,0 +1,27 @@
+# The quality gate (docs/stage1/QUALITY.md): root `just check` on every push and pull
+# request to master. gitleaks scans the whole history, so the checkout is not shallow.
+name: check
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/toolchain
+      - run: just check

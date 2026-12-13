@@ -72,6 +72,11 @@ export function formatDayMonth(ms: number): string {
   });
 }
 
+/** "2027" (UTC). */
+export function formatYear(ms: number): string {
+  return String(new Date(ms).getUTCFullYear());
+}
+
 /** "3–10 Mar 2027", "28 Feb – 7 Mar 2027", "28 Dec 2026 – 4 Jan 2027" (UX_SPEC.md: dates, not durations). */
 export function formatDateRange(from: number, to: number): string {
   const a = new Date(from);
@@ -86,7 +91,6 @@ export function formatDateRange(from: number, to: number): string {
     : `${formatDate(from)} – ${formatDate(to)}`;
 }
 
-/** The repay window inside a sentence: "on 9 Feb 2027", "between 3 and 10 Mar 2027", "between 28 Feb and 7 Mar 2027". */
 export function formatWindow(from: number, to: number): string {
   const a = new Date(from);
   const b = new Date(to);
@@ -99,7 +103,6 @@ export function formatWindow(from: number, to: number): string {
   return `between ${sameYear ? formatDayMonth(from) : formatDate(from)} and ${formatDate(to)}`;
 }
 
-/** Whole units with grouping, no decimals: "3,571". */
 export function formatWhole(amount: bigint, decimals: number): string {
   return formatUnits(amount, decimals, 0);
 }
@@ -113,35 +116,25 @@ export function formatLeft(at: number, now: number): string {
   return `${String(Math.ceil(ms / 1_000))} s`;
 }
 
-/**
- * A moment on a screen. Real networks: "11 Dec 2026". A compressed devnet
- * (1 day = 1 minute) needs the time: "11 Dec, 14:32 UTC" (no seconds, owner decision 12 Dec).
- */
+/** A moment on a screen: "11 Dec 2026"; a compressed devnet (1 day = 1 minute) adds the time: "11 Dec, 14:32 UTC". */
 export function formatWhen(ms: number, dayMs = 86_400_000): string {
   if (dayMs >= 86_400_000) return formatDate(ms);
   return `${formatDayMonth(ms)}, ${clockFor(ms, dayMs)} UTC`;
 }
 
 const two = (n: number) => String(n).padStart(2, "0");
-/** "14:32" (UTC). */
 const clock = (ms: number) => {
   const d = new Date(ms);
   return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
 };
 
 const MINUTE = 60_000;
-/** Down to the minute, everywhere: one moment always reads the same (it read 13:07 in the
- * header and 13:08 in the timeline when the window's start rounded up), and a shown deadline is
- * never later than the real one. A start shown early is harmless: the action stays disabled. */
+/** Down to the minute everywhere, so a shown deadline is never later than the real one. */
 const floorMinute = (ms: number) => Math.floor(ms / MINUTE) * MINUTE;
 const clockFor = (ms: number, dayMs: number) =>
   dayMs >= 3_600_000 ? clock(ms) : clock(floorMinute(ms));
 
-/**
- * A window as one value: "12 Dec, 21:42–21:44 UTC" on a devnet, "3–10 Mar 2027" on a real
- * network. On the devnet the start rounds up and the end down to the minute, so the shown
- * window is always inside the real one.
- */
+/** A window as one value; on the devnet the start rounds up and the end down, so it stays inside the real one. */
 export function formatSpan(
   from: number,
   to: number,
@@ -155,7 +148,6 @@ export function formatSpan(
     : `${formatWhen(a, dayMs)} – ${formatWhen(b, dayMs)}`;
 }
 
-/** "in 12 days", "in 5 hours", "in 3 minutes". */
 export function formatIn(at: number, now: number): string {
   const ms = Math.max(0, at - now);
   const plural = (n: number, unit: string) =>

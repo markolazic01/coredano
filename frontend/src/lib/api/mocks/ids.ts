@@ -1,5 +1,4 @@
-// Fixture identities, without the fixtures themselves (no JSON import), so the
-// Playwright screenshot spec can name positions by key.
+// Fixture identities without the fixtures (no JSON import), for the Playwright screenshot spec.
 
 export const hex = (seed: number, bytes: number): string =>
   Array.from({ length: bytes }, (_, i) =>
@@ -36,7 +35,6 @@ export const FIXTURE_KEYS = [
 
 export type FixtureKey = (typeof FIXTURE_KEYS)[number];
 
-/** The position id of a fixture, by key. */
 export function fixtureId(key: FixtureKey): string {
   return hex(100 + FIXTURE_KEYS.indexOf(key), 28);
 }

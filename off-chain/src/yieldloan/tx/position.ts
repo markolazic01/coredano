@@ -1,7 +1,4 @@
-// The position's transactions (spec/v1.md section 4.1, INTERFACES.md section
-// 1.6): Create, Take, Repay, ClaimDefault, GiveNotice, SetPayouts, Close. Each
-// re-reads the position by id, checks the validator's guards and returns an
-// unsigned transaction, or throws `YieldLoanError`.
+// Position transactions (spec/v1.md 4.1, INTERFACES.md 1.6); each throws `YieldLoanError`.
 import {
   certificate,
   mint,
@@ -95,7 +92,6 @@ function mintPart(ctx: Ctx, assets: Record<string, bigint>, data = mintRedeemer(
   });
 }
 
-/** The position output: the state token, `lovelace`, and `principal` of the principal if any. */
 function positionOutput(
   ctx: Ctx,
   position: Pick<Position, "id">,
@@ -118,12 +114,7 @@ function positionOutput(
 
 const tagged = (id: Hex) => ({ type: "inline" as const, data: builderData(payoutTag(id)) });
 
-/**
- * The ledger min-ADA of the largest position output this offer can become (the Offer, a repost,
- * or an Ended one at the staked address). The value is fixed for life (SM-P02), so it is sized for
- * both payouts set to the longest (base) address, whatever the terms say now: SetPayouts may set
- * them later.
- */
+/** Min-ADA of the largest output this offer can become, both payouts at base addresses (SM-P02). */
 async function largestMinLovelace(
   ctx: Ctx,
   id: Hex,
@@ -165,11 +156,7 @@ async function reserveFor(
   return ((needed + 999_999n) / 1_000_000n) * 1_000_000n;
 }
 
-/**
- * An offer whose reserve cannot pay for the outputs Repay must leave (SM-C06; external review 2,
- * item 1). The loan validator refuses such an offer at Create; this check keeps a borrower from
- * taking one posted under an older script, which would be repayable never.
- */
+/** Reserve too small for Repay's outputs (SM-C06; external review 2, item 1). */
 async function checkRepayable(
   ctx: Ctx,
   position: Position,
@@ -182,11 +169,7 @@ async function checkRepayable(
   }
 }
 
-/**
- * Create (SM-C01 to SM-C05): spend a wallet UTxO as the seed, mint the state and lender tokens,
- * post the Offer (principal + reserve) at the loan script's enterprise address, register the
- * position's stake script and delegate it to `pool`.
- */
+/** Create (SM-C01 to SM-C05): mint state and lender tokens, post the Offer, register and delegate. */
 export async function buildCreate(
   ctx: Ctx,
   w: WalletInput & { terms: LoanTerms; expiresAt: number; pool: string; lenderTokenTo?: string },
@@ -238,10 +221,7 @@ export async function buildCreate(
   );
 }
 
-/**
- * Take's range (SM-T02, SM-T04): from the price's `as_of` (or a little before now) to at most
- * `max_validity_ms` later, never after `expires_at`. `opened_at` is its upper bound.
- */
+/** Take's range (SM-T02, SM-T04): from `as_of`, at most `max_validity_ms`, never after `expires_at`. */
 async function takeRange(
   ctx: Ctx,
   now: number,
@@ -273,11 +253,7 @@ async function takeRange(
   return range;
 }
 
-/**
- * Take (SM-T01 to SM-T09): spend the Offer, read Settings and the price, mint the borrower token
- * for this cycle, post the Active output (collateral + reserve, staked to the position's script),
- * send the principal and the borrower token, and optionally delegate the vote.
- */
+/** Take (SM-T01 to SM-T09): mint the borrower token, post the Active output, send the principal. */
 export async function buildTake(
   ctx: Ctx,
   w: WalletInput & {
@@ -382,17 +358,12 @@ export async function buildTake(
   return build(ctx, w, parts, { positionId: position.id, range });
 }
 
-/** The Active datum, or `wrong-state`. */
 function activeOf(position: Position, now: number, action: string): ActiveDatum {
   if (position.datum.state !== "active") throw wrongState(position, now, action);
   return position.datum;
 }
 
-/**
- * Repay's range (SM-R02, EC-04, EC-07): from the window's start, ending by `due + grace` (an
- * exclusive upper bound may equal it); for KeepLending, before `until` when there is time to
- * repost.
- */
+/** Repay's range (SM-R02, EC-04, EC-07): from the window start, upper bound at most `due + grace`. */
 async function repayRange(ctx: Ctx, now: number, d: ActiveDatum): Promise<Range> {
   const window = repayWindow(d);
   if (window === null) {
@@ -419,12 +390,7 @@ async function repayRange(ctx: Ctx, now: number, d: ActiveDatum): Promise<Range>
   return rangeOf(network, opens, until);
 }
 
-/**
- * Repay (SM-R01 to SM-R08): burn the current borrower token, pay the principal back, send the
- * collateral to `collateralTo` and reset the vote to AlwaysAbstain. KeepLending before `until`
- * reposts the offer (cycle + 1); otherwise the principal goes to `proceeds_to` (tagged) or waits
- * at the position (Ended Proceeds).
- */
+/** Repay (SM-R01 to SM-R08): KeepLending before `until` reposts (cycle + 1), else proceeds_to or Ended. */
 export async function buildRepay(
   ctx: Ctx,
   w: WalletInput & { positionId: Hex; collateralTo?: string },
@@ -490,11 +456,7 @@ export async function buildRepay(
   return build(ctx, w, parts, { positionId: position.id, range });
 }
 
-/**
- * ClaimDefault (SM-D01 to SM-D04): from `due + grace`. `proceeds_to = None`: the lender token, the
- * collateral stays at the position (Ended Collateral). `Some(a)`: anyone; the collateral goes to
- * `a`, tagged (Ended Nothing). Nothing is minted or burned.
- */
+/** ClaimDefault (SM-D01 to SM-D04): from `due + grace`; Ended Collateral, or to `proceeds_to` (anyone). */
 export async function buildClaimDefault(
   ctx: Ctx,
   w: WalletInput & { positionId: Hex },
@@ -540,7 +502,6 @@ export async function buildClaimDefault(
   return build(ctx, w, parts, { positionId: position.id, range });
 }
 
-/** The position output again: same address, same value, a new datum (GiveNotice, SetPayouts). */
 function sameValueOutput(ctx: Ctx, position: Position, utxo: UTxO, datum: PositionDatum): TxPart {
   return output({
     address: position.address,
@@ -550,10 +511,7 @@ function sameValueOutput(ctx: Ctx, position: Position, utxo: UTxO, datum: Positi
   });
 }
 
-/**
- * GiveNotice (SM-N01 to SM-N03): a running renewable loan; the lender or the current borrower
- * token; `due` becomes the first period end at or after the upper bound plus `notice_ms`.
- */
+/** GiveNotice (SM-N01 to SM-N03): lender or borrower; `due` = first period end after bound + notice_ms. */
 export async function buildGiveNotice(
   ctx: Ctx,
   w: WalletInput & { positionId: Hex; as: "lender" | "borrower" },
@@ -588,12 +546,7 @@ export async function buildGiveNotice(
   );
 }
 
-/**
- * SetPayouts (SM-P01 to SM-P04): the lender token; only `rewards_to` and `proceeds_to` change,
- * from any state; same address, same value. On an Active with a due date the transaction must end
- * before the repay window opens (SM-P04, security review SEC-01), so it carries that upper bound
- * and is refused (`too-late`, detail `payouts`) once the window is open.
- */
+/** SetPayouts (SM-P01 to SM-P04, SEC-01): lender only; refused `too-late` once the repay window opens. */
 export async function buildSetPayouts(
   ctx: Ctx,
   w: WalletInput & { positionId: Hex; rewardsTo: string | null; proceedsTo: string | null },
@@ -639,11 +592,7 @@ async function payoutsRange(ctx: Ctx, datum: PositionDatum): Promise<Range | nul
   }
 }
 
-/**
- * Close (SM-X01 to SM-X04, SM-S09, EC-10): from Offer or Ended; burn the state and lender tokens;
- * withdraw the whole reward balance (with the treasury share) and deregister the stake script;
- * everything goes to `to` (default: the wallet) and the deposit back to the wallet.
- */
+/** Close (SM-X01 to SM-X04, SM-S09, EC-10): from Offer or Ended; withdraw rewards, deregister, burn. */
 export async function buildClose(
   ctx: Ctx,
   w: WalletInput & { positionId: Hex; to?: string },

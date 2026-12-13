@@ -1,5 +1,4 @@
-// The SDK shapes the backend consumes (INTERFACES.md section 3.1). Built against the frozen
-// interface, never against the SDK's source (AGENTS.md rule 2).
+// SDK shapes per INTERFACES.md 3.1, never the SDK's source (AGENTS.md rule 2).
 
 export type Network = "devnet" | "preview" | "preprod";
 export type Hex = string;
@@ -85,7 +84,6 @@ export interface PriceRecord {
   asOf: number;
 }
 
-/** A position as read from its live UTxO. */
 export interface Position {
   id: Hex;
   utxo: UtxoRef;
@@ -123,8 +121,6 @@ export type ActionId =
 
 export type DRep = { alwaysAbstain: null } | { alwaysNoConfidence: null } | { dRepId: string };
 
-// --- JSON with bigints (SQLite stores the last decoded Position as text) ---
-
 const BIG = "__bigint";
 
 /** JSON.stringify that keeps bigints: `{ "__bigint": "123" }`. */
@@ -134,7 +130,6 @@ export function toJson(value: unknown): string {
   );
 }
 
-/** The inverse of `toJson`. */
 export function fromJson(text: string): unknown {
   return JSON.parse(text, (_key, v: unknown) => {
     if (v !== null && typeof v === "object" && !Array.isArray(v)) {

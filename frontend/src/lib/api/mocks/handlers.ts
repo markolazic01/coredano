@@ -1,5 +1,4 @@
-// MSW handlers for every route of docs/v1/INTERFACES.md section 4.2. Used by
-// the tests (msw/node) and by `just dev-mock` (msw/browser).
+// MSW handlers for every route of docs/v1/INTERFACES.md 4.2, for tests and `just dev-mock`.
 import { http, HttpResponse } from "msw";
 import {
   configFixture,
@@ -34,9 +33,7 @@ function hasString(body: unknown, key: string): body is Record<string, string> {
 const num = (v: string | null): number | null =>
   v === null || v === "" ? null : Number(v);
 
-/** Mock faucet claims: "asset:address" → when it may claim again. */
 const claims = new Map<string, number>();
-/** Tests start each case with no claims. */
 export function resetMockFaucet(): void {
   claims.clear();
 }
@@ -67,8 +64,7 @@ export const faucetStatusFixture = (
 export function createHandlers(baseUrl: string) {
   const u = (path: string) => `${baseUrl}${path}`;
 
-  // After a submit, every position shows the mock transaction as indexed, and
-  // a mocked Create's position exists, so a flow can finish.
+  // After a submit, positions show the mock transaction as indexed and a mocked Create's position exists.
   let submitted = false;
   const all = () => {
     const list = positionsFixture();
@@ -159,7 +155,6 @@ export function createHandlers(baseUrl: string) {
     }),
     http.get(u("/api/pools"), () => HttpResponse.json(poolsFixture)),
     http.get(u("/api/stats"), () => HttpResponse.json(statsFixture)),
-    // Test funds: the devnet amounts, one claim per asset and address a minute (mock clock-free).
     http.get(u("/api/faucet"), ({ request }) => {
       const address = new URL(request.url).searchParams.get("address");
       const next = (asset: string) =>

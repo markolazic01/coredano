@@ -1,12 +1,5 @@
-// sdk/model, part 2: every SM-*, NP-* and EC-* row of STATE_MACHINES.md that
-// names sdk/model, one passing and one failing test each. A passing test builds
-// the transaction and checks it against the validator mirror (test/check.ts);
-// a failing test either sees the builder refuse with the right error code, or
-// mutates a built transaction and sees the mirror name the broken rule.
-// Split in three files so they run in parallel: this one has Create, Take, Close,
-// the price record, Settings and the random walk; lifecycle-loan.model.test.ts has
-// Repay, ClaimDefault and GiveNotice; lifecycle-rows.model.test.ts has SetPayouts,
-// the general rows and the NP / EC rows. Shared helpers: test/lifecycle.ts.
+// sdk/model part 2 (STATE_MACHINES.md SM-*, NP-*, EC-* rows), one pass and one fail each, checked
+// against test/check.ts. Split across lifecycle-loan and lifecycle-rows for parallelism.
 import fc from "fast-check";
 import type { TxPart } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
@@ -559,7 +552,6 @@ describe("SM-PR price record", () => {
     expect(withdrawalOf(adminParts(ctx, [keys.admin], "settings"))).toBe(
       deployment.admin.rewardAddress,
     );
-    // A deployment from before review 2 has no priceAdmin: the protocol admin governs both.
     expect(withdrawalOf(adminParts(new Scenario().ctx, [keys.admin], "price"))).toBe(
       deployment.admin.rewardAddress,
     );
@@ -569,7 +561,6 @@ describe("SM-PR price record", () => {
     for (const network of ["preview", "preprod"] as const) {
       expect(APPLY_DELAY_MS[network].settings).toBeGreaterThanOrEqual(86_400_000);
       expect(APPLY_DELAY_MS[network].price).toBeGreaterThan(0);
-      // The price must still be fresh when its proposal applies.
       expect(APPLY_DELAY_MS[network].price).toBeLessThan(NETWORK_PARAMS[network].maxPriceAgeMs);
     }
     expect(APPLY_DELAY_MS.devnet).toEqual({ settings: 0, price: 0 });
@@ -642,7 +633,6 @@ describe("SM-PR price record", () => {
 
 describe("SM-ST02 Settings propose and apply (UC10, IR-3)", () => {
   const withScript = (s: Scenario): Ctx => s.ctx;
-  /** A deployment file from before IR-3, without the Settings reference script. */
   const withoutScript = (s: Scenario): Ctx => {
     const { scriptHash, address, policyId, tokenName } = deployment.settings;
     return {
@@ -735,8 +725,7 @@ describe("sdk/model random walk", () => {
         s.chain.now = start;
         s.at(Math.max(start, due + seconds * 1_000));
         const now = s.now;
-        // The model: repay from due - window (built from at most LAG earlier) while at least the
-        // submit margin is left before due + grace; claim from due + grace.
+        // Repay from due - window while the submit margin is left before due + grace; claim from due + grace.
         const repay =
           now < due - 60_000 ? "too-early" : due + 60_000 - now < 60_000 ? "too-late" : "ok";
         const claim = now < due + 60_000 ? "too-early" : "ok";

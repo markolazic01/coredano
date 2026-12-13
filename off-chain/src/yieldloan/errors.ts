@@ -1,5 +1,4 @@
-// Why the SDK refuses: INTERFACES.md section 3.5. Each code maps to one line of
-// UI copy (spec/v1.md section 10); `detail` fills the copy's placeholder.
+// Refusal codes: INTERFACES.md 3.5; copy in spec/v1.md 10.
 
 /** A datum, redeemer or address that does not decode. */
 export class DataError extends Error {}
@@ -64,10 +63,7 @@ export class YieldLoanError extends Error {
 
 const date = (ms: number | null): string => (ms === null ? "later" : new Date(ms).toISOString());
 
-/**
- * The UI copy of an error (INTERFACES.md section 3.5). The frontend may format dates itself; this
- * is the plain-text fallback, and what the backend puts in `{ error: { message } }`.
- */
+/** UI copy (INTERFACES.md 3.5): plain-text fallback; the backend's `{ error: { message } }`. */
 export function errorCopy(error: YieldLoanError): string {
   const detail = error.detail ?? "";
   switch (error.code) {

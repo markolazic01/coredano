@@ -1,0 +1,54 @@
+{
+  "rule": "spec/v1.md 4.2 Withdraw (SM-S08) and 'The 1-ADA treasury minimum': on-chain minimum ceil(amount × treasury_share_bps / 10000); the SDK pays max(minimum, 1 ADA) when the minimum is non-zero, else nothing (EC-08)",
+  "cases": [
+    {
+      "case": "nothing withdrawn",
+      "amount": "0",
+      "shareBps": 1000,
+      "minimum": "0",
+      "paid": "0"
+    },
+    {
+      "case": "small balance pays the 1 ADA minimum",
+      "amount": "2000000",
+      "shareBps": 1000,
+      "minimum": "200000",
+      "paid": "1000000"
+    },
+    {
+      "case": "10 ADA: the share equals the minimum",
+      "amount": "10000000",
+      "shareBps": 1000,
+      "minimum": "1000000",
+      "paid": "1000000"
+    },
+    {
+      "case": "rounds up",
+      "amount": "25000001",
+      "shareBps": 1000,
+      "minimum": "2500001",
+      "paid": "2500001"
+    },
+    {
+      "case": "dust still pays 1 ADA",
+      "amount": "5",
+      "shareBps": 1000,
+      "minimum": "1",
+      "paid": "1000000"
+    },
+    {
+      "case": "a 0% share needs no output",
+      "amount": "50000000",
+      "shareBps": 0,
+      "minimum": "0",
+      "paid": "0"
+    },
+    {
+      "case": "the 20% cap",
+      "amount": "7000001",
+      "shareBps": 2000,
+      "minimum": "1400001",
+      "paid": "1400001"
+    }
+  ]
+}

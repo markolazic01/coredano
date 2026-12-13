@@ -1,13 +1,11 @@
-// Test funds, drawn from useFaucet: the header chip and its popover, the same sheet from the
-// wallet menu (phones), and the inline nudges. The approved frame "Test funds · chip, sheet,
-// nudges"; all logic stays in useFaucet and lib/faucet.ts.
+// Test funds (frame "Test funds · chip, sheet, nudges"); all logic lives in useFaucet and lib/faucet.ts.
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { useDeps } from "../app/deps";
 import { useFaucet, type Faucet } from "../app/useFaucet";
 import { useNow } from "../app/useNow";
 import type { FaucetAsset } from "../lib/api/schemas";
 import { networkLabel } from "../lib/env";
-import { friendlyError } from "../lib/errors";
+import { userMessage } from "../lib/errors";
 import type { FaucetRow } from "../lib/faucet";
 import { waitLabel } from "../lib/faucet";
 import { formatWhole } from "../lib/format";
@@ -20,7 +18,6 @@ const decimalsOf = (f: Faucet, asset: FaucetAsset) =>
   asset === "usdc" ? (f.status?.usdc.decimals ?? 6) : 6;
 const SUB = "Free tokens for testing. No real value.";
 
-/** The drop: 18px in the chip, 16px in a nudge. */
 function Drop({ size }: { size: 16 | 18 }) {
   return (
     <svg
@@ -36,12 +33,7 @@ function Drop({ size }: { size: 16 | 18 }) {
   );
 }
 
-/** The header chip: only where test funds exist; opens the popover under the header. */
-/**
- * The header's network chip. Off mainnet, with a wallet and a faucet, it is also the way to
- * test funds (drop icon + network name); otherwise it only names the network (owner, 13 Dec:
- * one quiet item instead of a network chip and a test funds chip).
- */
+/** The header's network chip; off mainnet, with a wallet and a faucet, it also opens test funds. */
 export function FaucetChip() {
   const faucet = useFaucet();
   const { env } = useDeps();
@@ -117,7 +109,6 @@ export function FaucetMenuItem() {
   );
 }
 
-/** A sheet over a scrim (phones, from the wallet menu). */
 export function FaucetSheet({
   faucet,
   onClose,
@@ -132,10 +123,7 @@ export function FaucetSheet({
   );
 }
 
-/**
- * The popover under the header, right-aligned with the wallet, no scrim. Esc, a click outside
- * or the chip close it; Esc returns focus to the chip.
- */
+/** The popover under the header, no scrim; Esc returns focus to the chip. */
 function FaucetPopover({
   faucet,
   chip,
@@ -193,7 +181,6 @@ function FaucetPopover({
   );
 }
 
-/** Two rows, tUSDC and tADA, each with its one action and a one-line state. */
 function FaucetRows({ faucet }: { faucet: Faucet }) {
   return (
     <ul className="faucet-rows">
@@ -304,7 +291,6 @@ function FaucetAction({
   }
 }
 
-/** The one-line state under a row: sending, sent, cooling down, an error. */
 function FaucetLine({ faucet, row }: { faucet: Faucet; row: FaucetRow }) {
   const { env } = useDeps();
   const now = useNow(30_000);
@@ -341,7 +327,7 @@ function FaucetLine({ faucet, row }: { faucet: Faucet; row: FaucetRow }) {
     case "error":
       return (
         <span className="faucet-line faucet-line--err" role="alert">
-          {friendlyError(row.error).message}
+          {userMessage(row.error)}
         </span>
       );
     case "unavailable":
@@ -356,10 +342,7 @@ function FaucetLine({ faucet, row }: { faucet: Faucet; row: FaucetRow }) {
   }
 }
 
-/**
- * An inline soft pill where funds are missing (Lend: not enough tUSDC; Borrow: not enough ADA
- * for the collateral). Renders nothing where there is no faucet.
- */
+/** An inline pill where funds are missing; renders nothing without a faucet. */
 export function FaucetNudge({ asset }: { asset: FaucetAsset }) {
   const faucet = useFaucet();
   if (!faucet.shown) return null;

@@ -1,6 +1,4 @@
-// What a transaction did to a position, read from the datum it spent and the datum it produced
-// (spec 4.1 transitions, STATE_MACHINES.md 1.1). The indexer never sees redeemers: the pair of
-// datums and the block time are enough, because every transition has a distinct shape.
+// Transitions from datum pairs (spec 4.1, STATE_MACHINES.md 1.1); redeemers are never needed.
 import type { PositionDatum } from "./domain.js";
 
 export type EventType =
@@ -31,11 +29,7 @@ const payouts = (d: PositionDatum): EventDetail => ({
   proceedsTo: d.terms.proceedsTo,
 });
 
-/**
- * Names the transition from `prev` (null: the transaction minted the state token) to `next`
- * (null: it burned it), at the block time `time`. Null for a pair no valid transaction makes;
- * the caller logs it and keeps the new state.
- */
+/** Names the `prev` -> `next` transition (null: mint / burn); null for an impossible pair. */
 export function classify(
   prev: PositionDatum | null,
   next: PositionDatum | null,
@@ -110,11 +104,7 @@ export function classify(
   }
 }
 
-/**
- * Repay ends with Proceeds or Nothing; ClaimDefault with Collateral or Nothing (SM-R05, SM-R06,
- * SM-D02, SM-D03). `Nothing` is told apart by time: a Repay's validity ends by `due + grace`,
- * so its block is before it; a claim's validity starts at `due + grace` or later (SM-R02, SM-D01).
- */
+/** SM-R05, SM-R06, SM-D02, SM-D03: `Nothing` is told apart by time vs `due + grace` (SM-R02, SM-D01). */
 function endedBy(
   claimFrom: number,
   holds: "nothing" | "proceeds" | "collateral",

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useDeps } from "../app/deps";
-import { useTx } from "../app/tx";
+import { useTx } from "../app/txContext";
 import { toasts, type Tracked } from "../lib/tx/machine";
 import { explorerUrl } from "./TxSheet";
 

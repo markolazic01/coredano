@@ -1,9 +1,4 @@
-// DEMO.md's "What is on the devnet" table, generated from src/scenarios.ts so the runbook
-// always says what the seeding really does (tests: docs.test.ts, DM-DOC-*):
-//   DM-DOC-01 every scenario appears once, with who to connect and what it shows
-//   DM-DOC-02 DEMO.md between the markers equals the rendered table
-//
-//   npx tsx src/docs.ts --check | --write
+// DEMO.md's devnet table, generated from scenarios.ts (DM-DOC-*). `npx tsx src/docs.ts --check | --write`
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 

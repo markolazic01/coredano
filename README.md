@@ -229,6 +229,8 @@ just -f demo/Justfile e2e-side    # the end-to-end specs against it
 just -f demo/Justfile side-down
 ```
 
+`just verify` drives the real app once with the demo wallets (faucet, post with a payout address, borrow, claim a defaulted loan, a bad link, dark mode) and saves a screenshot per state to `demo/verify-artifacts/`. It needs a running stack: `VERIFY_URL` (default `http://localhost:5351`), e.g. `VERIFY_URL=http://localhost:5173 just verify`. It creates real devnet loans and is not part of `just check`.
+
 **3. Preview (the deployed network)**
 
 ```bash

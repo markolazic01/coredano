@@ -1,7 +1,4 @@
-// Portfolio (spec/v1.md 7): one card per token held, both sides, with state, the next date and
-// rewards so far. The redesign (docs/v1/design/README.md, frame Portfolio): a "Needs you"
-// strip, Lending / Borrowing, status filters (All, Active, Offers, Ended) and a sort.
-// Phases come from the clock (LOAN-1), so a card moves when its window opens.
+// Portfolio (spec/v1.md 7; frame Portfolio): one card per token held; phases come from the clock (LOAN-1).
 import type { Phase, PortfolioItem } from "./api/schemas";
 import { formatAda, formatToken, formatWhen, formatWhole } from "./format";
 import { ratioText } from "./loan";
@@ -45,7 +42,6 @@ export function cardOf(item: PortfolioItem, c: PortfolioCtx): Card {
 export const cardsOf = (items: PortfolioItem[], c: PortfolioCtx): Card[] =>
   items.map((i) => cardOf(i, c));
 
-/** The status filter a card falls under. */
 export type Group = "active" | "offer" | "ended";
 
 export function groupOf(card: Card): Group {
@@ -109,7 +105,6 @@ export interface Row {
   tone?: "accent";
 }
 
-/** What one card shows (frame Portfolio): the chip, one big figure with its unit, two rows. */
 export interface Face {
   role: string;
   ref: string;
@@ -117,7 +112,6 @@ export interface Face {
   big: string;
   unit: string;
   rows: Row[];
-  /** rewards accrue: the ribbon's light loop */
   flow: boolean;
 }
 
@@ -289,7 +283,6 @@ export function faceOf(card: Card, c: PortfolioCtx): Face {
   }
 }
 
-/** The strip's line under the headline: the next date, else the first fact. */
 export function needLine(card: Card, c: PortfolioCtx): string {
   const n = card.status.next;
   if (n !== null) return `${n.label} ${formatWhen(n.at, c.dayMs)}`;
@@ -326,7 +319,6 @@ export function totalsOf(items: PortfolioItem[], now: number): Totals {
   };
 }
 
-/** The next date across the borrower's live loans: "next repayment opens …". */
 export function nextRepayment(
   items: PortfolioItem[],
   now: number,

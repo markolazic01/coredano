@@ -1,6 +1,4 @@
-// The protocol price record (spec 4.3, INTERFACES.md 1.2): a ContractsLibrary SettingsDatum
-// `Constr 0 [current, next: Option<Data>, next_apply: Option<Int>]` whose `current` (and
-// pending `next`) is `PriceRecord = Constr 0 [num, den, as_of]`.
+// Price record (spec 4.3, INTERFACES.md 1.2): a SettingsDatum whose `current` and `next` are PriceRecords.
 import {
   DataError,
   asConstr,
@@ -37,11 +35,7 @@ export function decodePriceDatum(cborHex: string): PriceState {
   };
 }
 
-/**
- * The price record from the UTxOs at the price address: the one holding exactly one price NFT
- * with an inline datum that decodes. Null when none (not deployed yet) or more than one
- * qualifies (never trust an ambiguous record).
- */
+/** The UTxO holding exactly one price NFT with a decodable inline datum; null when none or ambiguous. */
 export function findPrice(
   utxos: ChainUtxo[],
   nftUnit: string,

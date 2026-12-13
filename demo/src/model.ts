@@ -1,5 +1,4 @@
-// An executable model of spec 4.1 as the backend reports it (PositionView), used to test the
-// seeding runner without a chain: actions refuse exactly when the validator would.
+// An executable spec 4.1 model (PositionView): actions refuse exactly when the validator would.
 import type { PositionView } from "./api.js";
 import { activePhase, DEVNET_CLOCK, noticeDue, timeline } from "./clock.js";
 import { OFFER_LIFETIME_MS, type Scenario, type StepKind } from "./scenarios.js";

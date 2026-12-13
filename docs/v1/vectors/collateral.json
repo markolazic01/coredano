@@ -1,0 +1,93 @@
+{
+  "rule": "spec/v1.md 4.1 Take (SM-T05): collateral = max(min_collateral_lovelace, ceil(principal × ratio_bps × 1e6 × den / (10000 × num)))",
+  "cases": [
+    {
+      "case": "ceil rounding at 0.45 tUSDC per ADA",
+      "principal": "100000000",
+      "ratioBps": 30000,
+      "minCollateralLovelace": "2000000",
+      "price": {
+        "num": "450000",
+        "den": "1"
+      },
+      "collateral": "666666667"
+    },
+    {
+      "case": "exact division needs no rounding",
+      "principal": "1000000",
+      "ratioBps": 25000,
+      "minCollateralLovelace": "0",
+      "price": {
+        "num": "500000",
+        "den": "1"
+      },
+      "collateral": "5000000"
+    },
+    {
+      "case": "the floor wins over a tiny principal",
+      "principal": "1",
+      "ratioBps": 25000,
+      "minCollateralLovelace": "5000000",
+      "price": {
+        "num": "450000",
+        "den": "1"
+      },
+      "collateral": "5000000"
+    },
+    {
+      "case": "equal to the floor",
+      "principal": "1000000",
+      "ratioBps": 25000,
+      "minCollateralLovelace": "5000000",
+      "price": {
+        "num": "500000",
+        "den": "1"
+      },
+      "collateral": "5000000"
+    },
+    {
+      "case": "a rational price uses den",
+      "principal": "100",
+      "ratioBps": 30000,
+      "minCollateralLovelace": "0",
+      "price": {
+        "num": "9",
+        "den": "20"
+      },
+      "collateral": "666666667"
+    },
+    {
+      "case": "beyond 2^53: integer math only",
+      "principal": "1000000000000000",
+      "ratioBps": 50000,
+      "minCollateralLovelace": "0",
+      "price": {
+        "num": "1",
+        "den": "1"
+      },
+      "collateral": "5000000000000000000000"
+    }
+  ],
+  "refused": [
+    {
+      "case": "zero num",
+      "principal": "1",
+      "ratioBps": 25000,
+      "minCollateralLovelace": "0",
+      "price": {
+        "num": "0",
+        "den": "1"
+      }
+    },
+    {
+      "case": "zero den",
+      "principal": "1",
+      "ratioBps": 25000,
+      "minCollateralLovelace": "0",
+      "price": {
+        "num": "1",
+        "den": "0"
+      }
+    }
+  ]
+}

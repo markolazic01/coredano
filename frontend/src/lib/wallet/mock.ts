@@ -1,5 +1,4 @@
-// A stand-in wallet for `just dev-mock`: the whole borrow/lend flow runs
-// against the MSW API without an extension. Never in a real build.
+// A stand-in wallet for `just dev-mock` against the MSW API. Never in a real build.
 import type { UTxO } from "@meshsdk/common";
 import { MOCK_ADDRESS } from "../api/mocks/fixtures";
 import type { ConnectedWallet, WalletAdapter } from "./types";
@@ -36,7 +35,6 @@ export function mockWallet(
     stakeAddress: "stake_test1upmockwallet",
     getUtxos: () => Promise.resolve([pure, token]),
     getCollateral: () => Promise.resolve(pure),
-    // A pause, as if the user were reading the wallet's prompt.
     signTx: (tx) =>
       new Promise((resolve) => {
         setTimeout(() => {

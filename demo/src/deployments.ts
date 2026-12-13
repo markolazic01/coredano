@@ -1,10 +1,4 @@
-// Deployment files (INTERFACES.md section 2) and the README's deployments table, which is
-// generated from them so it can never disagree (tests: deployments.test.ts, ids DM-DEP-*):
-//   DM-DEP-01 a deployment file has every field the demo, backend and README use, well formed
-//   DM-DEP-02 the README table between the markers equals the one rendered from the files
-//
-//   npx tsx src/deployments.ts --check   # fails when README.md is out of date (demo `check`)
-//   npx tsx src/deployments.ts --write   # rewrites the table
+// Deployment files (INTERFACES.md 2) and the README table generated from them (DM-DEP-*); `npx tsx src/deployments.ts --check | --write`.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -44,7 +38,7 @@ export interface Deployment {
     applyDelayMs: number;
   };
   admin: AdminScript;
-  /** The price record's own admin (review 2); absent in older files. */
+  /** The price record's own admin; absent in older files. */
   priceAdmin?: AdminScript;
   principal: { policyId: string; assetName: string; ticker: string; decimals: number };
   treasury: string;
@@ -138,7 +132,6 @@ export function parseDeployment(raw: unknown, expect?: Network): Deployment {
       throw bad(`${key}.threshold`, "above the member count");
   };
   admin("admin");
-  // The price record's own admin (review 2), when the file has one.
   if (at(raw, "priceAdmin") !== undefined) admin("priceAdmin");
   if (!isObj(at(raw, "params"))) throw bad("params", "missing");
   return raw as Deployment;

@@ -1,8 +1,4 @@
-// Node-only: the test-funds faucet wallet (FAUCET_MNEMONIC). It never mints: the deployer
-// pre-funds it with tUSDC (`fund-faucet`, and once after `deploy`), so the tUSDC policy stays
-// "signed by the deployer" and the key a backend holds can only give away what it was given.
-// tADA: on a devnet it tops itself up from Yaci's faucet; on preview / preprod it sends only what
-// its owner funded it with. It refuses to run on anything but a test network.
+// Node-only faucet wallet (FAUCET_MNEMONIC): never mints, test networks only.
 import { deserializeAddress, output, type UTxO } from "@meshsdk/core";
 
 import type { Deployment } from "../yieldloan/types.js";
@@ -41,7 +37,6 @@ export function assertTestAddress(address: string): void {
 
 export interface FaucetBalance {
   lovelace: bigint;
-  /** tUSDC, base units. */
   usdc: bigint;
 }
 
@@ -71,7 +66,6 @@ export interface FaucetDeps {
   refill?: (deployment: Deployment, to: string, usdc: bigint) => Promise<string>;
 }
 
-/** The deployer mints on the faucet's provider, so the faucet wallet sees the refill at once. */
 const defaultRefill = async (deployment: Deployment, to: string, usdc: bigint, conn: Deployer) =>
   faucet(
     deployment,
@@ -80,10 +74,7 @@ const defaultRefill = async (deployment: Deployment, to: string, usdc: bigint, c
     await connectWallet(conn.env, conn.env.deployerMnemonic, conn.provider),
   );
 
-/**
- * The faucet wallet for `deployment`. Refuses mainnet, a deployment of another network, and a
- * missing FAUCET_MNEMONIC (never falls back to the deployer key).
- */
+/** Refuses mainnet, another network's deployment, and a missing FAUCET_MNEMONIC. */
 export async function openFaucet(
   deployment: Deployment,
   env: Env = loadEnv(),
@@ -110,7 +101,6 @@ export async function openFaucet(
       assertTestAddress(address);
       const lovelace = amounts.lovelace ?? 0n;
       if (amounts.usdc <= 0n && lovelace <= 0n) throw new Error("nothing to send");
-      // Each send can cost about 1,000 ADA on a devnet: refill from Yaci first.
       await fundOnDevnet(conn);
       const have = await balance();
       if (amounts.usdc > have.usdc) {
@@ -126,9 +116,7 @@ export async function openFaucet(
       ) {
         throw new Error("not enough tADA in the faucet wallet");
       }
-      // tADA and tUSDC go in separate outputs: the tADA one holds ADA only, so the wallet has
-      // a collateral UTxO for its first script transaction (a token in the same output made
-      // the app say "your wallet needs 5 ADA set aside").
+      // tADA in its own ADA-only output, so the wallet gets a collateral UTxO.
       const built = await conn.builder.build(
         [
           ...(lovelace > 0n ? [output({ address, value: { lovelace }, label: "faucet-ada" })] : []),
@@ -143,7 +131,6 @@ export async function openFaucet(
   };
 }
 
-/** The faucet wallet's address from FAUCET_MNEMONIC, without a chain. */
 export async function faucetAddress(env: Env = loadEnv()): Promise<string> {
   if (env.faucetMnemonic.length === 0) throw new Error("no FAUCET_MNEMONIC: run keygen");
   const { MeshWallet } = await import("@meshsdk/core");

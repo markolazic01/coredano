@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useDeps } from "../app/deps";
-import { useTx } from "../app/tx";
+import { useTx } from "../app/txContext";
 import { useAdaHistory } from "../app/useAdaHistory";
 import { useApi } from "../app/useApi";
 import { useConfig } from "../app/useMarket";
@@ -122,8 +122,7 @@ function BorrowBody({
                   </div>
                 );
               }
-              // A connected wallet whose funds are still loading: hold the skeleton, so the
-              // rows don't reorder (and Borrow buttons flip to badges) a second later.
+              // Wallet funds still loading: hold the skeleton so rows don't reorder a second later.
               if (wallet && funds?.state === "loading") {
                 return (
                   <Skeleton lines={6} height={36} label="Loading offers" />
@@ -219,7 +218,6 @@ function BorrowBody({
   );
 }
 
-/** The left column's wallet card: ADA, tUSDC, Max borrow, and the ADA price row. */
 function WalletCard({
   config,
   price,
@@ -386,7 +384,6 @@ function PriceRow({
   );
 }
 
-/** Why a row cannot be taken now, in a few words (and a tip for the detail). */
 /** "8.8k" / "950": a shortfall short enough for a one-line pill. */
 export function compactAda(lovelace: bigint): string {
   const ada = Number(adaCeil(lovelace));
@@ -514,7 +511,6 @@ function OfferTable({
                   <span className="borrow-big">{amount}</span>{" "}
                   <span className="muted">{ticker}</span>
                   {!takeable && (
-                    // Why it can't be taken, next to the number it's about; the detail on hover.
                     <span
                       className={`borrow-badge borrow-badge--status${own ? "" : " is-warn"}`}
                       title={why.tip ? `${why.text}. ${why.tip}` : why.text}
@@ -560,7 +556,6 @@ function OfferTable({
                       Borrow
                     </Button>
                   ) : (
-                    // Not takeable now: the position page says why and what else is possible.
                     <Link
                       className="yl-btn yl-btn--quiet yl-btn--sm"
                       to={`/positions/${o.id}`}

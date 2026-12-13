@@ -5,10 +5,7 @@ import { PriceChart } from "./PriceChart";
 import { Sheet } from "./Sheet";
 import { Load, Skeleton } from "./ui";
 
-/**
- * The ADA price history sheet, opened from the wallet card's price row (design frame "Borrow,
- * ADA price history"). Context only: `note` says which price the loans use (the protocol's).
- */
+/** The ADA price history sheet; context only: `note` says the loans use the protocol's price. */
 export function AdaPriceSheet({
   onClose,
   note,

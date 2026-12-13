@@ -1,14 +1,25 @@
 // @ts-check
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
+import { yieldloan } from "../scripts/eslint/yieldloan.js";
 
 export default tseslint.config(
   // .run-*: the gitignored run dirs of side stacks (DEMO_RUN_DIR), like .run.
-  { ignores: ["node_modules", "test-results", "playwright-report", ".run", ".run-*"] },
+  {
+    ignores: [
+      "node_modules",
+      "test-results",
+      "playwright-report",
+      ".run",
+      ".run-*",
+      "verify-artifacts",
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,
   {
+    plugins: { yieldloan },
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
@@ -18,6 +29,7 @@ export default tseslint.config(
       "@typescript-eslint/switch-exhaustiveness-check": "error",
       eqeqeq: "error",
       "no-console": "error",
+      "yieldloan/no-dated-breadcrumbs": "error",
     },
   },
   {

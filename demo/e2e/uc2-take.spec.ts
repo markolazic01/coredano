@@ -1,6 +1,6 @@
 // UC2. Borrower takes an offer (spec 10, UC2): the pre-sign summary, "Loan open."; on chain the
 // collateral is exactly the spec formula at the published price and due is opened_at + term.
-// The app shows no voting (owner decision, 12 Dec), so its Take sets no vote certificate.
+// The app shows no voting, so its Take sets no vote certificate.
 import { collateralFor } from "../src/price.js";
 import { MIN_COLLATERAL_LOVELACE } from "../src/scenarios.js";
 import { chainFor, expect, specTest } from "./fixtures.js";

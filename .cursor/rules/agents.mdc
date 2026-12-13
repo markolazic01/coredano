@@ -1,0 +1,6 @@
+---
+description: Project rules for agents
+alwaysApply: true
+---
+
+Follow `AGENTS.md` at the repository root, and the `AGENTS.md` of the component you work in.

@@ -1,14 +1,4 @@
-// Where the demo runs: chain, ports, deployment file, wallets. Every demo and e2e command
-// reads this one function, so a second copy can run next to a live demo (INTERFACES.md
-// section 8) by setting environment variables only:
-//
-//   DEMO_PROFILE=side   backend 5330, frontend 5331, own wallets, attach to the running devnet
-//
-// Rules (tests in config.test.ts, ids DM-CFG-*):
-//   DM-CFG-01 ports are whole numbers in 1024..65535, backend and frontend differ
-//   DM-CFG-02 no demo process binds a devnet port (8080, 10000, 3001, 1337, 8090)
-//   DM-CFG-03 side by side: ports in 5300..5399, wallets not the live demo's, devnet attached
-//   DM-CFG-04 values that reach a shell are plain (no quotes, spaces or `$`)
+// The demo's config (INTERFACES.md 8); `DEMO_PROFILE=side` runs a second copy on 5330/5331. Rules DM-CFG-* (config.test.ts).
 import { resolve } from "node:path";
 
 export type Profile = "main" | "side";
@@ -38,7 +28,7 @@ export interface DemoConfig {
 }
 
 export const ROOT = resolve(import.meta.dirname, "..", "..");
-/** The live demo's wallets (stage 1 and `just demo`): never used by a side-by-side run. */
+/** The live demo's wallets: never used by a side-by-side run. */
 export const MAIN_NAMESPACE = "yieldloan-demo";
 export const SIDE_NAMESPACE = "yieldloan-side";
 export const DEVNET_PORTS = [8080, 10000, 3001, 1337, 8090] as const;

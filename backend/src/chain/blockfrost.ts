@@ -31,7 +31,6 @@ export interface BlockfrostOptions {
   spentScanDepth?: number;
   /** Ask for the script's UTxOs by address, not by script credential (Yaci Store). */
   byAddress?: boolean;
-  /** Give up on an upstream request after this long, so a silent upstream can't hang the indexer. */
   timeoutMs?: number;
 }
 
@@ -89,7 +88,6 @@ const lovelaceSchema = z.union([z.string().regex(/^\d+$/), z.number().int().nonn
 const accountRewardsSchema = z.array(z.object({ epoch: z.number().int(), amount: lovelaceSchema }));
 const holdersSchema = z.array(z.object({ address: z.string(), quantity: lovelaceSchema }));
 const accountSchema = z.object({
-  /** Blockfrost only: whether the stake credential is registered. */
   active: z.boolean().optional(),
   pool_id: z.string().nullish(),
   /** Blockfrost only: drep_always_abstain, drep_always_no_confidence or drep1... */
@@ -119,7 +117,6 @@ const poolRegistrationsSchema = z.array(
   z.object({ pool_id: z.string(), pool_id_bech32: z.string().nullish() }),
 );
 
-/** Blockfrost's and Yaci's DRep spellings, as StakeSummary.drep (INTERFACES.md 4.1). */
 export function drepOf(raw: string | null | undefined): string | null {
   if (raw === null || raw === undefined || raw === "") return null;
   const upper = raw.toUpperCase();
@@ -156,7 +153,6 @@ function ioToUtxo(txHash: string, o: z.infer<typeof txIoSchema>): ChainUtxo | nu
   });
 }
 
-/** A `ChainReader` over the Blockfrost REST API (Yaci DevKit serves a compatible subset). */
 export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
   const base = options.baseUrl.replace(/\/+$/, "");
   const doFetch = options.fetch ?? fetch;
@@ -214,8 +210,7 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
     address: string | undefined,
   ): Promise<TxPoint | null> {
     const where = options.byAddress && address ? address : scriptCredential(scriptHash);
-    // Newest first, back to the transaction that created `ref`: nothing older can spend it, so a
-    // null here means "not spent", never "too old to find" (IDX-3).
+    // IDX-3: walking back to the creating tx makes null mean "not spent", never "too old".
     for (let page = 1; page <= MAX_PAGES; page++) {
       const path = `/addresses/${where}/transactions?order=desc&count=${String(scanDepth)}&page=${String(page)}`;
       const txs = (await get(path, addressTxsSchema)) ?? [];
@@ -232,7 +227,6 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
     return null;
   }
 
-  /** The stake credentials of a transaction's outputs at the script (YieldLoan loans). */
   async function stakesIn(txHash: string, scriptHash: string): Promise<Credential[]> {
     const utxos = await must(`/txs/${txHash}/utxos`, txUtxosSchema);
     return utxos.outputs.flatMap((o) => {
@@ -267,8 +261,7 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
     },
 
     async scriptUtxos(scriptHash, stakes) {
-      // Blockfrost takes the script credential; Yaci Store only takes addresses, so there it is
-      // the offers' enterprise address plus one base address per known lender stake.
+      // Yaci Store takes only addresses: the enterprise address plus a base address per lender stake.
       const addresses = options.byAddress
         ? [null, ...stakes].map((stake) => scriptAddress(scriptHash, stake))
         : [scriptCredential(scriptHash)];
@@ -297,8 +290,7 @@ export function createBlockfrostChain(options: BlockfrostOptions): ChainReader {
     },
 
     async holdersOf(unit) {
-      // No page parameter: Yaci Store counts these pages from 0, Blockfrost from 1. An NFT has
-      // one holder, so the first page is all there is.
+      // No page param: Yaci counts pages from 0, Blockfrost from 1; an NFT has one holder.
       const rows = (await get(`/assets/${unit}/addresses?count=100`, holdersSchema)) ?? [];
       return rows.map((r) => ({ address: r.address, quantity: BigInt(r.quantity) }));
     },

@@ -1,0 +1,13 @@
+{
+  "name": "coredano-arch",
+  "private": true,
+  "description": "Architecture rules (../../.dependency-cruiser.cjs), run by the root `just check`.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "dependency-cruiser": "18.9.1",
+    "typescript": "5.9.3"
+  }
+}

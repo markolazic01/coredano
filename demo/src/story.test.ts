@@ -1,5 +1,4 @@
-// DM-STY-*: the seeding runner's decisions, checked step by step and against a model chain
-// that refuses what the validator refuses (model.ts).
+// DM-STY-*: the seeding runner against a model chain that refuses what the validator refuses (model.ts).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -76,10 +75,8 @@ void describe("seeding story, one scenario", () => {
   });
 
   void it("DM-STY-01 fails: a done step is never proposed again", () => {
-    // Taken already: no second Take even though the path starts over in a rerun.
     const next = nextStep(repaid, active(1e6, "before-window"), 0, addr);
     assert.notEqual(next.kind === "act" ? next.step : null, "take");
-    // Notice given (due set): the notice step is done.
     assert.ok(stepDone("notice", notice, active(5e6, "before-window"), addr));
     assert.ok(!stepDone("notice", notice, active(null, "running"), addr));
   });
@@ -152,7 +149,6 @@ void describe("seeding story, rounds", () => {
     const actors = round.acts.map((a) => a.actor);
     assert.equal(new Set(actors).size, actors.length);
     assert.deepEqual(actors.sort(), ["Lender A", "Lender B", "Lender C"]);
-    // The others are due now, not later.
     assert.equal(round.waitUntil, 0);
   });
 

@@ -1,5 +1,4 @@
-// The adapter from the app's builders to the v1 SDK (INTERFACES 3.4): each
-// app action reaches the right SDK builder with the wallet and the deployment.
+// The adapter from the app's builders to the v1 SDK (INTERFACES 3.4).
 import { describe, expect, it } from "vitest";
 import { configSchema } from "../api/schemas";
 import { configFixture } from "../api/mocks/fixtures";
@@ -155,7 +154,6 @@ describe("sdkTxBuilders", () => {
     expect(calls[10]?.input).toMatchObject({ unit: "u", to: "addr_test1to" });
     // a transfer names no position in the SDK; the app keeps tracking its own
     expect(t.positionId).toBe("p1");
-    // the fetcher is made once
     expect(fetchers()).toBe(1);
   });
 

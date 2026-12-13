@@ -1,0 +1,55 @@
+{
+  "rule": "spec/v1.md 4.1: due at Take = opened_at + term_ms (none for Renewable); repay in [due - repay_window_ms, due + grace_ms); ClaimDefault from due + grace_ms (inclusive)",
+  "windows": [
+    {
+      "case": "dated loan",
+      "due": 10000,
+      "repayWindowMs": 2000,
+      "graceMs": 500,
+      "repayFrom": 8000,
+      "repayTo": 10500,
+      "claimFrom": 10500
+    },
+    {
+      "case": "no grace",
+      "due": 10000,
+      "repayWindowMs": 2000,
+      "graceMs": 0,
+      "repayFrom": 8000,
+      "repayTo": 10000,
+      "claimFrom": 10000
+    },
+    {
+      "case": "preview presets",
+      "due": 1767225600000,
+      "repayWindowMs": 259200000,
+      "graceMs": 604800000,
+      "repayFrom": 1766966400000,
+      "repayTo": 1767830400000,
+      "claimFrom": 1767830400000
+    }
+  ],
+  "dueAtTake": [
+    {
+      "case": "PayBack",
+      "openedAt": 5000,
+      "termMs": 1000,
+      "end": "payBack",
+      "due": 6000
+    },
+    {
+      "case": "KeepLending",
+      "openedAt": 5000,
+      "termMs": 1000,
+      "end": "keepLending",
+      "due": 6000
+    },
+    {
+      "case": "Renewable has no due until notice",
+      "openedAt": 5000,
+      "termMs": 1000,
+      "end": "renewable",
+      "due": null
+    }
+  ]
+}

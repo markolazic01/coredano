@@ -24,7 +24,7 @@ const envSchema = z.object({
   ),
   FRONTEND_ORIGIN: z.preprocess(blankToUndefined, z.url().default("http://localhost:5173")),
   BACKEND_DATA_DIR: z.preprocess(blankToUndefined, z.string().default(".cache")),
-  // demo IR-1: another deployment file than deployments/<network>.json (a side deployment).
+  // IR-1: a side deployment file instead of deployments/<network>.json.
   DEPLOYMENT_FILE: z.preprocess(blankToUndefined, z.string().endsWith(".json").optional()),
   POLL_INTERVAL_MS: z.preprocess(blankToUndefined, z.coerce.number().int().min(200).default(1000)),
   REWARDS_REFRESH_MS: z.preprocess(
@@ -76,7 +76,7 @@ const envSchema = z.object({
     z.coerce.bigint().nonnegative().default(2_000_000n),
   ),
   KEEPER_MNEMONIC: z.preprocess(blankToUndefined, z.string().min(1).optional()),
-  // Test funds (README, Test funds). The faucet key only sends; never the deployer's.
+  // The faucet key only sends; never the deployer's.
   FAUCET_MNEMONIC: z.preprocess(blankToUndefined, z.string().min(1).optional()),
   FAUCET_USDC_AMOUNT: z.preprocess(blankToUndefined, z.coerce.bigint().nonnegative().default(500n)),
   FAUCET_ADA_AMOUNT: z.preprocess(blankToUndefined, z.coerce.bigint().nonnegative().optional()),
@@ -102,12 +102,8 @@ export interface PriceUpdaterConfig {
   sources: ("coingecko" | "binance" | "kraken")[];
   refreshMs: number;
   moveBps: number;
-  /** Devnet / offline: publish this fixed ADA price instead of fetching (deterministic). */
   fixedUsd: number | null;
-  /**
-   * The price admin's member key (PRICE_SIGNER_MNEMONIC) that signs propose and apply; there is no
-   * fallback to the deployer key. Never logged, never sent to a browser.
-   */
+  /** PRICE_SIGNER_MNEMONIC: the price admin key, no deployer fallback. Never logged or sent to a browser. */
   mnemonic: string | null;
 }
 
@@ -126,14 +122,10 @@ export interface FaucetConfig {
   /** One claim per asset per address in this window; `claimsPerIp` per IP. */
   cooldownMs: number;
   claimsPerIp: number;
-  /** Whether FAUCET_MNEMONIC is set (the key itself is read by the SDK, never kept here). */
   keyed: boolean;
 }
 
-/**
- * Devnet: 1,000 tADA and a minute between claims. Preview / preprod: no tADA from the faucet
- * wallet (people use the official Cardano testnet faucet) and 6 hours between tUSDC claims.
- */
+/** Devnet: 1,000 tADA, 1 min between claims; testnets: no tADA, 6 h between tUSDC claims. */
 export const FAUCET_DEFAULTS: Record<Network, { adaWhole: bigint; cooldownSeconds: number }> = {
   devnet: { adaWhole: 1000n, cooldownSeconds: 60 },
   preview: { adaWhole: 0n, cooldownSeconds: 6 * 3600 },
@@ -150,7 +142,6 @@ export interface Config {
   /** The deployment file, absolute or relative to the repo root: DEPLOYMENT_FILE or deployments/<network>.json. */
   deploymentFile: string;
   pollIntervalMs: number;
-  /** How often stake accounts (rewards, pool, DRep, withdrawals) are re-read. */
   rewardsRefreshMs: number;
   /** How often the network staking yield is re-read (JOB-1); a short devnet epoch wants it faster. */
   stakingRefreshMs: number;
@@ -166,7 +157,6 @@ export interface Config {
 export function loadConfig(env: Record<string, string | undefined>): Config {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
-    // The key only (not a list index inside it), each once.
     const keys = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))].join(", ");
     throw new Error(`invalid environment: ${keys}`);
   }
@@ -197,8 +187,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       refreshMs: e.PRICE_REFRESH_MS,
       moveBps: e.PRICE_MOVE_BPS,
       fixedUsd: e.PRICE_FIXED_USD ?? null,
-      // The price record's own admin key only (external review 2): never the deployer's, which
-      // is the protocol admin and could change Settings.
       mnemonic: e.PRICE_SIGNER_MNEMONIC ?? null,
     },
     keeper: {

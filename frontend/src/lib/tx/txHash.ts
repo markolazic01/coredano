@@ -1,6 +1,4 @@
-// The id of a signed transaction, computed locally: blake2b-256 of the body's
-// CBOR bytes. With it, a 502 from /api/submit still leaves a hash to look up
-// before anyone signs again (TX-4).
+// A signed transaction's id, computed locally (blake2b-256 of the body), so a 502 from /api/submit still leaves a hash to look up (TX-4).
 import { blake2b } from "@noble/hashes/blake2";
 
 function hexToBytes(hex: string): Uint8Array {

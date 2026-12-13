@@ -8,17 +8,12 @@ import {
 export interface SegmentOption<T> {
   value: T;
   label: ReactNode;
-  /** a small count after the label ("Lending 3") */
   count?: number | undefined;
   /** an accessible name when the label is not plain text */
   ariaLabel?: string | undefined;
 }
 
-/**
- * A segmented control: radios on one track, with a porcelain thumb that slides to the choice
- * (spring, ~300ms; instant under reduced motion). One tab stop; arrow keys move and choose,
- * Home and End jump. `value: null` shows no thumb and leaves the first option focusable.
- */
+/** Radios on one track with a sliding thumb; `value: null` shows no thumb and keeps the first option focusable. */
 export function SegmentedControl<T extends string | number>({
   label,
   options,

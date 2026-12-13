@@ -1,9 +1,6 @@
 import { sparkPath } from "../lib/adaHistory";
 
-/**
- * A word-sized trend line (dataviz skill: one series, no axes, no legend): 1.5px in the chart
- * hue. Decorative: the control it sits in carries the numbers in its accessible name.
- */
+/** A word-sized trend line (dataviz skill); decorative: its control carries the numbers in its name. */
 export function Sparkline({
   closes,
   width = 72,

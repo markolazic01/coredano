@@ -1,5 +1,4 @@
-// The theme: light by default for everyone, even when the OS prefers dark; the toggle switches
-// and the choice persists (owner decision, 13 Dec).
+// The theme: light by default even when the OS prefers dark; the choice persists.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { screen } from "@testing-library/react";
@@ -86,7 +85,6 @@ describe("theme", () => {
     expect(root.dataset.theme).toBe("dark");
     expect(item).toHaveAttribute("aria-checked", "true");
     expect(localStorage.getItem(THEME_KEY)).toBe("dark");
-    // a reload: the paint script reads the saved choice
     delete root.dataset.theme;
     runPaintScript();
     expect(root.dataset.theme).toBe("dark");

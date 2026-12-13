@@ -1,8 +1,4 @@
-// Settings changes (spec/v1.md UC10, interface request IR-3): propose a new
-// `ProtocolSettings` value (pause, bounds, treasury), then apply it at or after
-// `next_apply`. Settings is a ContractsLibrary Settings instance governed by the
-// same admin script as the price record (SM-ST02), so the transactions mirror
-// the price record's.
+// Settings changes (spec/v1.md UC10, IR-3, SM-ST02), mirroring the price record's txs.
 import { applyRedeemer, proposalTiming, proposeRedeemer } from "@contracts-library/meshjs";
 
 import { horizonOf, networkOf, nowOf, readSettingsProposal } from "../chain.js";
@@ -20,10 +16,7 @@ const SETTINGS_OUTPUT = "settings";
 const applyDelayOf = (ctx: Ctx): number =>
   ctx.deployment.settings.applyDelayMs ?? ctx.deployment.price.applyDelayMs;
 
-/**
- * Propose (SM-ST02): keep `current`, set `next = settings` and `next_apply` to the range's end plus
- * the apply delay. `bad-terms` for a value the validator would not admit (SM-ST01) or no change.
- */
+/** Propose (SM-ST02); `bad-terms` for an inadmissible value (SM-ST01) or no change. */
 export async function buildProposeSettings(
   ctx: Ctx,
   w: WalletInput & { settings: ProtocolSettings; signers: Hex[] },

@@ -1,6 +1,4 @@
-// The optional reward keeper (INTERFACES.md 4.2, spec 8): for each open position whose rewards
-// anyone may withdraw (`rewards_to = Some(a)`, SM-S07) and whose balance is at least
-// KEEPER_MIN_LOVELACE, build and submit the withdrawal from the keeper wallet.
+// Optional reward keeper (INTERFACES.md 4.2, spec 8, SM-S07): withdraws for `rewards_to = Some(a)` positions.
 import type { JobOutcome } from "./jobs.js";
 import type { Logger } from "./logger.js";
 import type { Store } from "./store.js";
@@ -20,7 +18,6 @@ export class Keeper {
 
   constructor(private readonly deps: KeeperDeps) {}
 
-  /** The positions due a withdrawal now. */
   due(): string[] {
     const { store, minLovelace, now, cooldownMs } = this.deps;
     const t = now();

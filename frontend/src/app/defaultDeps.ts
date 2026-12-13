@@ -10,8 +10,7 @@ import type { AppDeps } from "./deps";
 const chainUrl = (env: AppEnv) => `${env.backendUrl}/api/chain`;
 
 async function devnetDemoWallets(env: AppEnv): Promise<WalletAdapter[]> {
-  // A literal check on import.meta.env, so a preprod build drops this branch
-  // and the demo-wallet chunk entirely (QUALITY.md, Security rules: Frontend).
+  // A literal import.meta.env check, so a preprod build drops the demo-wallet chunk (QUALITY.md, Security rules: Frontend).
   if (import.meta.env.VITE_NETWORK !== "devnet") return [];
   const { demoAdapters, parseDemoSeeds } = await import("../lib/wallet/demo");
   const { blockfrostUtxoFetcher } =
@@ -28,9 +27,7 @@ export function defaultDeps(env: AppEnv): AppDeps {
   return {
     env,
     api,
-    // WAL-2: a devnet build offers only the demo wallets; a browser wallet
-    // there would read preprod UTxOs. A failure to load the wallet code is an
-    // error for the picker, not "no wallet installed" (WAL-3).
+    // WAL-2: a devnet build offers only the demo wallets; a wallet code load failure is not "none installed" (WAL-3).
     listWallets: () =>
       env.network === "devnet"
         ? devnetDemoWallets(env)

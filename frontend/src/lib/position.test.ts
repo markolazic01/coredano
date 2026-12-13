@@ -1,6 +1,4 @@
-// The position state machine as the app sees it (spec/v1.md 4.1 and 7;
-// STATE_MACHINES.md; INTERFACES.md 3.1, 3.2 and 5). Each rule has a case that
-// passes and a case that is refused.
+// The position state machine as the app sees it (spec/v1.md 4.1, 7; STATE_MACHINES.md; INTERFACES.md 3.1, 3.2, 5).
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { view } from "../test/views";
@@ -227,7 +225,6 @@ describe("Claim (SM-D; anyone when proceeds_to is set)", () => {
     expect(enabledIds(anyoneActions(tagged, "claimable", ctx))).toEqual([
       "claim",
     ]);
-    // the lender side has its own button, so it is not listed twice
     expect(actionsFor(tagged, BOTH, ctx).anyone).toEqual([]);
   });
 });
@@ -313,8 +310,7 @@ describe("Change payouts (SM-P04; security review SEC-01)", () => {
   });
 });
 
-// F3: the "X cannot do Y" cases of the @full e2e specs, at the app's action layer
-// (the node refuses the same transactions: oc/*, sdk/model, dn/neg).
+// F3: the "X cannot do Y" cases of the @full e2e specs, at the app's action layer.
 describe("who cannot act (F3: e2e failing cases as unit tests)", () => {
   const LENDER_ONLY = { lender: true, borrower: false, oldBorrower: false };
   const BORROWER_ONLY = { lender: false, borrower: true, oldBorrower: false };
@@ -490,7 +486,6 @@ describe("statusOf: every state has words (spec 7: no blank states)", () => {
       const s = statusOf(v, side, key !== "borrower-defaulted", sctx);
       expect(s.pill.length).toBeGreaterThan(2);
       expect(s.headline.length).toBeGreaterThan(3);
-      // Owner decision (12 Dec): a short line, a few rows, no sentences strung with dots.
       expect(s.headline).not.toMatch(/[.;·]/);
       expect(s.rows.length).toBeLessThanOrEqual(3);
       expect(s.rows.length > 0 || s.tip !== null).toBe(true);
@@ -810,7 +805,6 @@ describe("redesign: the four steps of a dated loan (frame Position)", () => {
       "Lender may claim",
     ]);
     expect(s?.steps.map((x) => x.done)).toEqual([true, true, true, false]);
-    // inside the window: between the third and the fourth step
     expect(s?.today).toBeGreaterThanOrEqual(0.5);
     expect(s?.today).toBeLessThan(0.75);
   });

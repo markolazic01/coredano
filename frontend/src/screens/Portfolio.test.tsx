@@ -1,5 +1,4 @@
-// Portfolio (spec/v1.md 7): one card per token held, both sides, with state,
-// next date and rewards so far; offers waiting for a borrower.
+// Portfolio (spec/v1.md 7).
 import { choose } from "../test/select";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -90,7 +89,6 @@ describe("Portfolio", () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
     expect(await screen.findByRole("list", { name: "Lending" })).toBeVisible();
     expect(screen.queryByRole("region", { name: /^Needs you/ })).toBeNull();
-    // one side only: no Lending / Borrowing switch
     expect(screen.queryByRole("radiogroup", { name: "Side" })).toBeNull();
   });
 
@@ -158,7 +156,6 @@ describe("Portfolio", () => {
         .map((a) => a.getAttribute("href"));
       expect(links).toContain(`/positions/${id ?? ""}`);
     }
-    // and no two cards of one side share an id
     const ids = all.map((c) => c.getAttribute("data-position-id"));
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -223,7 +220,6 @@ describe("Portfolio", () => {
     ).toHaveAccessibleDescription(
       /Rewards to addr_test1.*keeps paying the old address until the new holder changes it\./,
     );
-    // an offer earns nothing yet: no light loop
     const offer = within(list).getAllByRole("article", {
       name: /lender token, (Offer|Still waiting|Reposted)/,
     })[0];
@@ -303,7 +299,6 @@ describe("Portfolio", () => {
     );
     renderApp("/portfolio", { wallet: fakeWallet() });
     await screen.findByRole("heading", { level: 1 });
-    // Owner, 13 Dec: syncing shows nothing extra; the list just updates.
     expect(screen.queryByText(/Catching up with the chain/)).toBeNull();
   });
 

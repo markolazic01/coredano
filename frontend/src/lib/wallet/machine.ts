@@ -1,9 +1,6 @@
-// Wallet connection as one reducer (machines.json, Wallet connection). Every
-// attempt carries an id, so an answer that arrives after the user closed the
-// picker or picked another wallet changes nothing (WAL-4).
+// Wallet connection reducer (machines.json): each attempt carries an id, so a late answer changes nothing (WAL-4).
 import type { ConnectedWallet, WalletAdapter } from "./types";
 
-/** Something wrong with a connected wallet, found on focus or before a build. */
 export type WalletIssue = "wrong-network" | "locked" | "account-changed";
 
 export type WalletMachine =
@@ -40,7 +37,6 @@ export type WalletEvent =
 
 export const CONNECT_TIMEOUT_MS = 60_000;
 
-/** Only a connect or a restore in flight can end in "connected". */
 const connectAttempt = (s: WalletMachine): number | null =>
   s.kind === "connecting" || s.kind === "restoring" ? s.attempt : null;
 
@@ -88,6 +84,5 @@ export function walletReducer(s: WalletMachine, e: WalletEvent): WalletMachine {
   }
 }
 
-/** The picker is open in every state but these two. */
 export const pickerOpen = (s: WalletMachine): boolean =>
   s.kind !== "disconnected" && s.kind !== "connected" && s.kind !== "restoring";

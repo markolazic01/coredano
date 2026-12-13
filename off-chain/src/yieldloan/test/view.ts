@@ -1,6 +1,4 @@
-// A transaction as the validators see it (inputs, reference inputs, outputs,
-// mint, certificates, withdrawals, validity), read from a built transaction,
-// and mutations of it for the negative tests.
+// A transaction as the validators see it, and mutations for negative tests.
 import { toMeshUtxo, type UTxO } from "@meshsdk/core";
 
 import { quantityOf } from "../chain.js";
@@ -105,21 +103,18 @@ export function valueOf(u: UTxO): Record<string, bigint> {
   return value;
 }
 
-/** Replace the outputs matching `pick` with `change(output)`. */
 export function mapOutputs(view: TxView, pick: (u: UTxO) => boolean, change: (u: UTxO) => UTxO) {
   return { ...view, outputs: view.outputs.map((u) => (pick(u) ? change(u) : u)) };
 }
 
 export const lovelaceOf = (u: UTxO): bigint => quantityOf(u, "lovelace");
 
-/** The view with `unit`'s net mint changed by `delta`. */
 export function withMint(view: TxView, unit: string, delta: bigint): TxView {
   const changed = { ...view.mint, [unit]: (view.mint[unit] ?? 0n) + delta };
   const mint = Object.fromEntries(Object.entries(changed).filter(([, q]) => q !== 0n));
   return { ...view, mint };
 }
 
-/** A copy of a UTxO with its inline datum replaced. */
 export function withDatum(u: UTxO, cbor: string | undefined): UTxO {
   const output = { ...u.output };
   if (cbor === undefined) delete output.plutusData;
@@ -127,7 +122,6 @@ export function withDatum(u: UTxO, cbor: string | undefined): UTxO {
   return { input: { ...u.input }, output };
 }
 
-/** The view with `change` applied to the value of the outputs matching `pick`. */
 export function changeValue(
   view: TxView,
   pick: (u: UTxO) => boolean,

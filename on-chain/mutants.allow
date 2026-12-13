@@ -1,0 +1,4 @@
+# Mutants of scripts/mutate-onchain.mjs that are truly equivalent: no
+# transaction can tell them from the original. One per line, the key as the
+# script prints it without `file:line`, then ` -- ` and a one-line reason.
+# A survivor not listed here fails `just -f on-chain/Justfile deep`.

@@ -32,7 +32,6 @@ export class RateLimiter {
     return this.hits.size;
   }
 
-  /** Would `take` succeed? Records nothing. */
   allows(key: string): boolean {
     const now = this.now();
     return (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs).length < this.limit;
@@ -50,10 +49,7 @@ export class RateLimiter {
   }
 }
 
-/**
- * The rate-limit key for a peer address. One IPv6 host usually holds a whole /64, so it is
- * keyed by that prefix; IPv4 (also when mapped into IPv6) is keyed by the address.
- */
+/** Rate-limit key: the /64 prefix for IPv6, the address for IPv4 (also IPv4-mapped). */
 export function ipKey(address: string): string {
   const ip = address.replace(/%.*$/, "").toLowerCase();
   if (!ip.includes(":")) return ip;

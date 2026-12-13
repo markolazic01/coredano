@@ -64,10 +64,7 @@ export function scriptCredential(scriptHash: string): string {
   return bech32.encode("script", bech32.toWords(Buffer.from(scriptHash, "hex")), BECH32_LIMIT);
 }
 
-/**
- * A YieldLoan address on a test network (CIP-19): enterprise (type 7) for offers, base with the
- * lender's stake credential (type 1 or 3) for loans.
- */
+/** Test-network address (CIP-19): enterprise (type 7) for offers, base (type 1 or 3) for loans. */
 export function scriptAddress(scriptHash: string, stake: Credential | null): string {
   const payment = Buffer.from(scriptHash, "hex");
   if (stake === null) {

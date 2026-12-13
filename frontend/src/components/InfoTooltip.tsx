@@ -7,8 +7,7 @@ interface Pos {
   top: number;
 }
 
-/** Where the tip goes: below the (i), flipped above if it would leave the window, and
- * clamped sideways so it never runs off either edge (owner, 13 Dec: tips were cut off). */
+/** Below the (i), flipped above if it would leave the window, clamped sideways. */
 export function placeTip(
   anchor: { left: number; right: number; top: number; bottom: number },
   tip: { width: number; height: number },
@@ -27,13 +26,7 @@ export function placeTip(
   return { left, top };
 }
 
-/**
- * An (i) button with a short explanation (owner decision, 12 Dec: explanations go in a tooltip,
- * never in inline paragraphs). The text is the button's accessible description, so a screen
- * reader hears it on focus; it shows on hover, focus or tap, and Escape or leaving hides it.
- * The tip is rendered on document.body with fixed positioning (placeTip), so no card or
- * sheet that clips its overflow can cut it off; `align="end"` prefers opening leftward.
- */
+/** An (i) button whose text is its accessible description; rendered on document.body (placeTip) so a clipping card can't cut it off. */
 export function InfoTooltip({
   label,
   children,
@@ -46,7 +39,6 @@ export function InfoTooltip({
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  // The open tip is mounted in the nearest sheet or <main> (useFloating), not deep in a card.
   const place = useCallback(
     (a: DOMRect, t: HTMLSpanElement, view: Viewport) =>
       placeTip(
@@ -63,8 +55,7 @@ export function InfoTooltip({
     host,
     pos,
   } = useFloating<HTMLButtonElement, HTMLSpanElement, Pos>(open, place);
-  // Escape closes only the tip. A native listener on the button runs before the sheet's own
-  // (components/Sheet.tsx listens on its node, which React's synthetic events reach too late).
+  // Escape: a native listener on the button runs before the Sheet's own; React's synthetic events would arrive too late.
   useEffect(() => {
     const b = btn.current;
     if (!open || !b) return;

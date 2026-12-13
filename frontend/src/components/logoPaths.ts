@@ -1,5 +1,4 @@
-// The YieldLoan wordmark (Design/brand/yieldloan.svg), inlined so it takes the theme: the
-// ribbon in the accent, the name in ink (the inverse logo on dark, automatically).
+// The YieldLoan wordmark (Design/brand/yieldloan.svg), inlined so it takes the theme.
 // Generated from the brand file; do not edit the paths by hand.
 export const LOGO_VIEWBOX = "-2 0 1145 200";
 export const LOGO_RIBBON =

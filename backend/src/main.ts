@@ -78,7 +78,6 @@ if (chain === null) {
     decodeSettings: sdk.decodeSettings,
     logger,
     status,
-    // A changed position's tokens and stake account are re-read at once (Take, Repay, Close).
     afterSync: async (changed) => {
       await holders.refresh(changed);
       await stakeSync.refresh(changed);
@@ -112,7 +111,6 @@ every(
   logger,
 );
 
-// The protocol price record updater (spec 4.3): devnet on by default, signed by an admin key.
 const pu = config.priceUpdater;
 const fixedUsd = fixedUsdSource(join(dataDir, "price-fixed-usd"), pu.fixedUsd);
 const priceWallet =
@@ -157,7 +155,6 @@ if (kc.enabled) {
   }
 }
 
-// Test funds: the faucet wallet's own key (FAUCET_MNEMONIC), never the deployer's.
 const faucet = new FaucetService({
   network: config.network,
   config: config.faucet,

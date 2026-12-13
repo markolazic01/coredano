@@ -14,18 +14,11 @@ import {
 import { Dot } from "./Chip";
 import { SegmentedControl } from "./SegmentedControl";
 
-// The SVG box: a 560 x 244 plot from y=8, price labels to its right, dates under it.
 const VW = 616;
 const VH = 280;
 const PLOT = { width: 560, height: 244, top: 8 };
 
-/**
- * The ADA price history (dataviz skill): one series, a 2px line over a 10% wash, hairline grid,
- * one price axis. Ranges 30D / 90D / 1Y / All above it. The crosshair snaps to the nearest
- * close on hover; the chart is a slider for the keyboard (arrows a day, Page keys a week,
- * Home / End), so every value is reachable without a pointer, and a sampled table is there
- * for screen readers. The latest close is marked with the vermilion index dot.
- */
+/** ADA price history (dataviz skill): crosshair snaps to the nearest close; keyboard slider and a sampled table for screen readers. */
 export function PriceChart({
   history,
   initialRange = "1Y",
@@ -33,7 +26,6 @@ export function PriceChart({
 }: {
   history: AdaHistory;
   initialRange?: Range["id"];
-  /** a short line under the chart, e.g. "Preprod uses a fixed $0.45 oracle price" */
   note?: ReactNode;
 }) {
   const [rangeId, setRangeId] = useState<Range["id"]>(initialRange);

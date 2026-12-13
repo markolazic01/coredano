@@ -1,8 +1,4 @@
-// An executable mirror of the validators' rules (STATE_MACHINES.md sections 3
-// and 4), over a `TxView`. Every transaction the SDK builds in the model tests
-// must pass it; mutated transactions must fail it with the rule's id. It is the
-// SDK's own reading of the spec: the devnet tests (test/v1/) check that the
-// real validators agree.
+// Executable mirror of validator rules (STATE_MACHINES.md 3, 4); devnet tests (test/v1/) check the real ones agree.
 import type { UTxO } from "@meshsdk/core";
 
 import { decodePrice, decodeSettings, quantityOf } from "../chain.js";
@@ -62,7 +58,6 @@ function valueIs(u: UTxO, expected: Record<string, bigint>): boolean {
   return [...keys].every((k) => (actual[k] ?? 0n) === (expected[k] ?? 0n));
 }
 
-/** Only lovelace and `allowed` units in `u`. */
 const only = (u: UTxO, allowed: string[]) =>
   u.output.amount.every((a) => a.unit === "lovelace" || allowed.includes(a.unit));
 
@@ -84,7 +79,6 @@ export class Checker {
     return this.view.outputs.filter(atLoan(this.deployment));
   }
 
-  /** Mint under the loan policy, by asset name. */
   policyMint(): Record<string, bigint> {
     const out: Record<string, bigint> = {};
     for (const [unit, q] of Object.entries(this.view.mint)) {
@@ -140,7 +134,6 @@ export class Checker {
     return failed;
   }
 
-  /** The one continuing position output, at the address its state requires. */
   private continuing(id: string): { u: UTxO; d: PositionDatum } | null {
     const outs = this.loanOutputs();
     const [u] = outs;
@@ -435,10 +428,7 @@ export class Checker {
     return failed;
   }
 
-  /**
-   * The stake script's rules (SM-S01 to SM-S09) for this position's certificates and withdrawal.
-   * `datum` is the position as the transaction leaves or reads it.
-   */
+  /** SM-S01 to SM-S09; `datum` is the position as the tx leaves or reads it. */
   stake(position: Position): Ids {
     const failed: Ids = [];
     const { id } = position;
@@ -498,7 +488,6 @@ export class Checker {
   }
 }
 
-/** The value of a position as it was before the transaction. */
 function valueAt(checker: Checker, before: Position): Record<string, bigint> {
   const value: Record<string, bigint> = {
     lovelace: before.lovelace,
@@ -508,6 +497,5 @@ function valueAt(checker: Checker, before: Position): Record<string, bigint> {
   return value;
 }
 
-/** JSON.stringify replacer for bigints. */
 export const big = (_key: string, value: unknown): unknown =>
   typeof value === "bigint" ? value.toString() : value;

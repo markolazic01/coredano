@@ -1,0 +1,126 @@
+{
+  "budgets": {
+    "yieldloan.mint Create": {
+      "test": "yieldloan.{budget_create}",
+      "mem": 692986,
+      "cpu": 251486084
+    },
+    "yieldloan.mint ByPosition": {
+      "test": "yieldloan.{budget_take_mint}",
+      "mem": 308762,
+      "cpu": 114079916
+    },
+    "yieldloan.spend Take": {
+      "test": "yieldloan.{budget_take}",
+      "mem": 922051,
+      "cpu": 306476504
+    },
+    "yieldloan.spend Repay (proceeds kept)": {
+      "test": "yieldloan.{budget_repay_proceeds}",
+      "mem": 525936,
+      "cpu": 183296670
+    },
+    "yieldloan.spend Repay (payout)": {
+      "test": "yieldloan.{budget_repay_payout}",
+      "mem": 820500,
+      "cpu": 277350849
+    },
+    "yieldloan.spend Repay (repost)": {
+      "test": "yieldloan.{budget_repay_repost}",
+      "mem": 684178,
+      "cpu": 228375333
+    },
+    "yieldloan.spend ClaimDefault (kept)": {
+      "test": "yieldloan.{budget_claim_keep}",
+      "mem": 451845,
+      "cpu": 149244021
+    },
+    "yieldloan.spend ClaimDefault (payout)": {
+      "test": "yieldloan.{budget_claim_payout}",
+      "mem": 608691,
+      "cpu": 201244488
+    },
+    "yieldloan.spend GiveNotice": {
+      "test": "yieldloan.{budget_notice}",
+      "mem": 397467,
+      "cpu": 137794071
+    },
+    "yieldloan.spend SetPayouts": {
+      "test": "yieldloan.{budget_payouts}",
+      "mem": 447140,
+      "cpu": 149216952
+    },
+    "yieldloan.spend Close": {
+      "test": "yieldloan.{budget_close}",
+      "mem": 366743,
+      "cpu": 113357073
+    },
+    "stake.publish Certify (register)": {
+      "test": "stake/tests/register.{sm_s01_create_registers_with_the_lender_token_minted}",
+      "mem": 159062,
+      "cpu": 44572076
+    },
+    "stake.publish Certify (vote)": {
+      "test": "stake/tests/delegate.{sm_s03_the_borrower_changes_the_vote_later}",
+      "mem": 221989,
+      "cpu": 69334657
+    },
+    "stake.publish Certify (abstain at repay)": {
+      "test": "stake/tests/delegate.{sm_s04_repay_resets_the_vote_to_abstain}",
+      "mem": 328222,
+      "cpu": 104540123
+    },
+    "stake.publish Certify (deregister)": {
+      "test": "stake/tests/deregister.{sm_s09_close_of_an_offer_deregisters}",
+      "mem": 283328,
+      "cpu": 79599475
+    },
+    "stake.withdraw Withdraw (lender)": {
+      "test": "stake/tests/withdraw.{sm_s06_the_lender_withdraws_with_the_treasury_share}",
+      "mem": 485495,
+      "cpu": 156360666
+    },
+    "stake.withdraw Withdraw (rewards_to)": {
+      "test": "stake/tests/withdraw.{sm_s07_a_keeper_withdraws_to_rewards_to}",
+      "mem": 507209,
+      "cpu": 169807961
+    },
+    "price.mint Mint": {
+      "test": "price/tests/price.{sm_pr01_launch_with_a_valid_record_passes}",
+      "mem": 169064,
+      "cpu": 58694835
+    },
+    "price.spend Propose": {
+      "test": "price/tests/price.{sm_pr02_the_admin_proposes}",
+      "mem": 209099,
+      "cpu": 73719016
+    },
+    "price.spend Apply": {
+      "test": "price/tests/price.{sm_pr02_the_admin_applies_at_next_apply}",
+      "mem": 185470,
+      "cpu": 64863890
+    },
+    "admin.withdraw": {
+      "test": "price/tests/admin.{sm_pr03_two_of_three_with_two_members_passes}",
+      "mem": 262597,
+      "cpu": 75539888
+    },
+    "admin.publish": {
+      "test": "price/tests/admin.{sm_pr03_registration_is_accepted}",
+      "mem": 2066,
+      "cpu": 598965
+    }
+  },
+  "sizes": {
+    "admin.admin.withdraw": 414,
+    "admin.admin.publish": 414,
+    "price.price.mint": 2611,
+    "price.price.spend": 2611,
+    "settings.settings.mint": 4261,
+    "settings.settings.spend": 4261,
+    "stake.stake.publish": 2938,
+    "stake.stake.withdraw": 2938,
+    "yieldloan.yieldloan.mint": 11600,
+    "yieldloan.yieldloan.spend": 11600
+  }
+}

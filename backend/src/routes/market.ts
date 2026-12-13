@@ -10,8 +10,8 @@ export interface MarketRoutesDeps {
   price: PriceService;
 }
 
-const priceQuery = z.object({ days: z.coerce.number().int().min(1).max(365).default(180) });
-const yieldQuery = z.object({
+const priceQuery = z.strictObject({ days: z.coerce.number().int().min(1).max(365).default(180) });
+const yieldQuery = z.strictObject({
   epochs: z.coerce.number().int().min(1).max(KEPT_EPOCHS).default(10),
 });
 

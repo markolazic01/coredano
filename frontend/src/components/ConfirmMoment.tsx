@@ -1,22 +1,15 @@
 import type { ReactNode } from "react";
 import { Ribbon } from "./Ribbon";
 
-/**
- * The confirm moment of a sheet once a transaction is confirmed: an ultramarine disc pops in,
- * its check draws, the ribbon draws behind it, and the title, detail and rows rise in turn.
- * Announced politely (role="status"). Reduced motion shows it all at once.
- */
+/** The confirm moment of a sheet (role="status"); reduced motion shows it all at once. */
 export function ConfirmMoment({
   title,
   detail,
   children,
   testId,
 }: {
-  /** "Loan confirmed" */
   title: string;
-  /** one short line: "On chain · block 3,912,408" */
   detail?: ReactNode;
-  /** label / value rows of what happened, and the sheet's next actions */
   children?: ReactNode;
   testId?: string;
 }) {

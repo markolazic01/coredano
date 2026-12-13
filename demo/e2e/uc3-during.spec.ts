@@ -1,8 +1,7 @@
 // UC3. During the loan (spec 10, UC3): rewards accrue to the position's stake script about 4
 // devnet epochs after the collateral lands; the lender side withdraws them with 10% to the
-// treasury; the lender side changes the payouts. The app shows no pool picker and no voting
-// (owner decision, 12 Dec): the pool and vote powers (SM-S02, SM-S03, NP-14, NP-15) are proven
-// on the devnet by off-chain/test/v1 (dn/flows, dn/neg) and by the stake script tests.
+// treasury; the lender side changes the payouts. The app shows no pool picker and no voting:
+// the pool and vote powers (SM-S02, SM-S03, NP-14, NP-15) are proven on the devnet by off-chain/test/v1 (dn/flows, dn/neg) and by the stake script tests.
 import { treasuryMinimum } from "../src/checks.js";
 import { chainFor, expect, specTest } from "./fixtures.js";
 import { MINUTE, rest, waitFor } from "./support.js";

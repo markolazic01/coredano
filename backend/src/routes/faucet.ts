@@ -12,9 +12,8 @@ export interface FaucetRoutesDeps {
 }
 
 const address = z.string().min(1).max(200);
-// `asset` defaults to tUSDC: a stage 1 client posting `{ address }` keeps working.
-const claimBody = z.object({ address, asset: z.enum(["usdc", "ada"]).default("usdc") });
-const statusQuery = z.object({ address: address.optional() });
+const claimBody = z.strictObject({ address, asset: z.enum(["usdc", "ada"]).default("usdc") });
+const statusQuery = z.strictObject({ address: address.optional() });
 
 async function jsonBody(c: Context): Promise<unknown> {
   try {

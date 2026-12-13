@@ -24,7 +24,6 @@ export function healthState(
   if (h.state === "error") return "unreachable";
   if (h.state === "loading") return "ok";
   const { tip, indexer } = h.data;
-  // idle, starting, stale or error: the lists may be missing or behind
   if (indexer && indexer.state !== "synced") return "behind";
   if (tip === null) return "behind";
   const t =

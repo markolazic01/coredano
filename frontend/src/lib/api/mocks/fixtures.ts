@@ -1,7 +1,4 @@
-// Wire-format fixtures (JSON as the backend sends it, docs/v1/INTERFACES.md
-// section 4). Deterministic, so tests and `just dev-mock` show the same data.
-// One position per state of spec 4.1 (and per side), so every screen state
-// renders from the mocks: the Mock wallet holds tokens on both sides.
+// Wire-format fixtures (docs/v1/INTERFACES.md 4): deterministic, one position per state of spec 4.1 and per side.
 import riskJson from "../../../../../docs/v1/backtest/risk.json";
 import { collateralFor, estYieldPct, riskFor } from "../../loan";
 import {
@@ -34,7 +31,6 @@ const LOAN_POLICY = hex(1, 28);
 const POLICY = hex(7, 28);
 const TICKER_HEX = "7455534443";
 
-/** 1 ADA = 0.62 tUSDC: num / den smallest units. */
 export const MOCK_PRICE = { num: 620_000n, den: 1n };
 export const MOCK_ADA_USD = 0.62;
 const PRINCIPAL = {
@@ -155,9 +151,7 @@ export const poolsFixture = {
   ],
 };
 
-/** What a fixture position is, before it is turned into wire JSON. */
 export interface Seed {
-  /** a readable key for tests: `fixtureId("lender-claimable")` */
   key: FixtureKey | "new";
   state: PositionView["state"];
   amount: number;
@@ -188,7 +182,6 @@ const RESERVE = 2n * ADA;
 const units = (n: number) => BigInt(n) * 1_000_000n;
 
 export const SEEDS: Seed[] = [
-  // The offer book (other lenders).
   {
     key: "book-safe",
     state: "offer",
@@ -244,7 +237,6 @@ export const SEEDS: Seed[] = [
     borrower: null,
     expiresAt: NOW + 200 * DAY,
   },
-  // The Mock wallet as the lender side.
   {
     key: "lender-waiting",
     state: "offer",
@@ -379,7 +371,6 @@ export const SEEDS: Seed[] = [
     earnedAda: 7,
     withdrawableAda: 0,
   },
-  // The Mock wallet as the borrower side.
   {
     key: "borrower-window",
     state: "active",
@@ -486,7 +477,6 @@ export const SEEDS: Seed[] = [
     orphan: true,
     earnedAda: 2,
   },
-  // Closed: the Position page still answers.
   {
     key: "closed",
     state: "closed",
@@ -500,7 +490,6 @@ export const SEEDS: Seed[] = [
   },
 ];
 
-/** A seed as the backend's `PositionView` (parsed types: bigints). */
 export function viewOf(s: Seed, i: number, now = NOW): PositionView {
   const id = hex(100 + i, 28);
   const principal = units(s.amount);
@@ -598,11 +587,9 @@ export function viewOf(s: Seed, i: number, now = NOW): PositionView {
   };
 }
 
-/** JSON as the wire carries it. */
 export type Json =
   string | number | boolean | null | Json[] | { [key: string]: Json };
 
-/** A parsed view back to the wire (amounts as decimal strings). */
 export function wire(v: unknown): Json {
   return JSON.parse(
     JSON.stringify(v, (_k, x: unknown) =>
@@ -732,9 +719,7 @@ export const healthFixture = {
   priceUpdater: { state: "ok", lastRunAt: NOW - 120_000, lastError: null },
 };
 
-/** The principal's Mesh unit. */
 export const PRINCIPAL_UNIT = `${POLICY}${TICKER_HEX}`;
 
 export const MOCK_TX_HASH = hex(999, 32);
-/** The id a mocked Create gives its new position. */
 export const MOCK_NEW_POSITION_ID = hex(998, 28);
