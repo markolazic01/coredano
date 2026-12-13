@@ -76,6 +76,32 @@
 .borrow-table :is(th, td):first-child {
   text-align: left;
 }
+/* Fixed columns (owner, 13 Dec): the rows change with the term filter, and with automatic widths
+   every column moved to fit that view's longest value. Below 641px the rows are cards instead. */
+@media (min-width: 641px) {
+  .borrow-table {
+    table-layout: fixed;
+    min-width: 660px;
+  }
+  .borrow-table th:nth-child(1) {
+    width: 20%;
+  }
+  .borrow-table th:nth-child(2) {
+    width: 17%;
+  }
+  .borrow-table th:nth-child(3) {
+    width: 12%;
+  }
+  .borrow-table th:nth-child(4) {
+    width: 17%;
+  }
+  .borrow-table th:nth-child(5) {
+    width: 17%;
+  }
+  .borrow-table th:nth-child(6) {
+    width: 17%;
+  }
+}
 .borrow-table .borrow-th-risk,
 .borrow-table .borrow-risk {
   text-align: left;

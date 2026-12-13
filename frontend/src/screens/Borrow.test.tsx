@@ -75,11 +75,11 @@ describe("Borrow: the offer book (only waiting offers)", () => {
     expect(renewable).toHaveTextContent(/covered unless ADA falls more than/i);
   });
 
-  it("without a wallet: every row is a quiet Review, and the wallet card asks to connect", async () => {
+  it("without a wallet: every row is a quiet Borrow, and the wallet card asks to connect", async () => {
     renderApp("/");
     const r = await rows();
     for (const row of r)
-      expect(within(row).getByRole("button")).toHaveTextContent("Review");
+      expect(within(row).getByRole("button")).toHaveTextContent("Borrow");
     const connect = within(walletCard()).getByRole("button", {
       name: "Connect wallet",
     });

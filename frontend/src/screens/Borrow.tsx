@@ -550,7 +550,7 @@ function OfferTable({
                         onTake(o);
                       }}
                     >
-                      Review
+                      Borrow
                     </Button>
                   ) : (
                     // Not takeable now: the position page says why and what else is possible.
