@@ -176,6 +176,38 @@ describe("Portfolio", () => {
     ).toHaveLength(1);
   });
 
+  it("an ended lender card has no transfer warning, even with a fixed payout", async () => {
+    const { portfolioOf, wire, MOCK_ADDRESS } =
+      await import("../lib/api/mocks/fixtures");
+    const ended = fixtureId("lender-paid-out");
+    interface Item {
+      position: { id: string; terms: Record<string, unknown> };
+    }
+    const items = (portfolioOf([MOCK_ADDRESS]) as Item[]).map((i) =>
+      i.position.id === ended
+        ? {
+            ...i,
+            position: {
+              ...i.position,
+              terms: { ...i.position.terms, rewardsTo: MOCK_ADDRESS },
+            },
+          }
+        : i,
+    );
+    server.use(
+      http.get(`${TEST_API}/api/portfolio`, () =>
+        HttpResponse.json(wire({ items: items as never, syncing: false })),
+      ),
+    );
+    const { container } = renderApp("/portfolio", { wallet: fakeWallet() });
+    await screen.findByRole("list", { name: "Lending" });
+    const card = container.querySelector(`[data-position-id="${ended}"]`);
+    expect(card).not.toBeNull();
+    expect(card).not.toHaveTextContent(
+      "A transfer keeps paying the old address.",
+    );
+  });
+
   it("a lender card: rewards so far, the ribbon while rewards accrue, the custom payout warning", async () => {
     renderApp("/portfolio", { wallet: fakeWallet() });
     const list = await screen.findByRole("list", { name: "Lending" });

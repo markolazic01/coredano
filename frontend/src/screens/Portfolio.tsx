@@ -27,6 +27,7 @@ import {
   cardsOf,
   faceOf,
   FILTERS,
+  groupOf,
   matches,
   needLine,
   needsYou,
@@ -340,8 +341,10 @@ export function PositionCard({ card, ctx }: { card: Card; ctx: PortfolioCtx }) {
   const v = item.position;
   const pending = useTx().pending.has(v.id);
   const f = faceOf(card, ctx);
+  // Only while a transfer could still matter: an ended position has nothing left to pay.
   const custom =
     item.side === "lender" &&
+    groupOf(card) !== "ended" &&
     (v.terms.rewardsTo !== null || v.terms.proceedsTo !== null);
   return (
     <Panel

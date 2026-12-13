@@ -298,8 +298,8 @@ export function describeTx(
         to === null
           ? {
               label: "Goes to",
-              value: "This position",
-              tip: "Close the position to collect it, with the reserve and the last rewards.",
+              value: "Held for you",
+              tip: "Kept at the loan until you collect it with Close, together with the reserve and the last rewards.",
             }
           : { label: "Goes to", value: shortAddress(to) };
       return {

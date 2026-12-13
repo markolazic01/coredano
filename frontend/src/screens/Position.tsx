@@ -375,8 +375,9 @@ function LenderHero({
           <h2 id={`${p.id}-rw`} className="ps-label">
             Rewards so far
             <InfoTooltip label="rewards">
-              ADA staking rewards from the locked ADA, your share after the
-              treasury. Paid every epoch. Variable, not guaranteed.
+              ADA staking rewards from the locked ADA, paid every epoch.
+              Variable, not guaranteed. When withdrawn, 10% goes to the protocol
+              and the rest is yours.
             </InfoTooltip>
           </h2>
           <p className="ps-fig">

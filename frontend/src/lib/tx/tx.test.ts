@@ -297,7 +297,7 @@ describe("describeTx: what the user signs, as label / value rows (spec 7, UC1-UC
       config,
       ctx,
     );
-    expect(row(own.rows, "Goes to")).toBe("This position");
+    expect(row(own.rows, "Goes to")).toBe("Held for you");
     expect(row(own.doneRows, "Next")).toBe("Close to collect");
     const p = view("lender-claimable");
     const tagged = describeTx(

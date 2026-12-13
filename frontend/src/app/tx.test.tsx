@@ -254,6 +254,20 @@ describe("the sheet: review", () => {
 });
 
 describe("the stepper", () => {
+  it("a done sheet other than Borrow / Post ends with Done, not Close (owner QA, 13 Dec)", async () => {
+    indexedAfter(2);
+    const { click } = open(
+      { kind: "repay", position: loan },
+      { wallet: richWallet(4120, 5000) },
+    );
+    await click();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Repay / }),
+    );
+    expect(await screen.findByText("Repaid.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+  });
+
   it("UC2: is done only once indexed: success copy, See loan, Add to calendar", async () => {
     indexedAfter(2);
     const wallet = richWallet(4120);

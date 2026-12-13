@@ -351,8 +351,9 @@ function Done({
             {action.kind === "take" ? "See loan" : "See offer"}
           </Link>
         ) : (
+          // "Done", not "Close": a lender's next step is the Close action, and the two read alike.
           <Button importance="primary" wide onClick={close}>
-            Close
+            Done
           </Button>
         )}
         {w && (
