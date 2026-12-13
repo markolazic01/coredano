@@ -2,7 +2,7 @@ import { loadAdaHistory } from "../lib/adaHistory";
 import { createApiClient } from "../lib/api/client";
 import type { AppEnv } from "../lib/env";
 import { sdkTxBuilders } from "../lib/tx/sdk";
-import { cip30Adapters } from "../lib/wallet/cip30";
+import { chainProbe, cip30Adapters } from "../lib/wallet/cip30";
 import type { WalletAdapter } from "../lib/wallet/types";
 import type { AppDeps } from "./deps";
 
@@ -31,7 +31,8 @@ export function defaultDeps(env: AppEnv): AppDeps {
     listWallets: () =>
       env.network === "devnet"
         ? devnetDemoWallets(env)
-        : cip30Adapters(env.network),
+        : // Preview and preprod share a network id: the probe tells a wallet on the other one.
+          cip30Adapters(env.network, undefined, chainProbe(chainUrl(env))),
     builders: sdkTxBuilders({
       network: env.network,
       chainUrl: chainUrl(env),

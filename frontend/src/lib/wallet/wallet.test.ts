@@ -2,6 +2,7 @@ import type { UTxO } from "@meshsdk/common";
 import { describe, expect, it, vi } from "vitest";
 import { blockfrostUtxoFetcher } from "./blockfrostUtxos";
 import {
+  chainProbe,
   cip30Adapters,
   type BrowserWalletLike,
   type Cip30Module,
@@ -127,6 +128,88 @@ describe("CIP-30 adapters", () => {
     const w = await a?.connect();
     await expect(w?.signTx("84")).resolves.toBe("84signed");
     expect(signTx).toHaveBeenCalledWith("84", true, true);
+  });
+
+  describe("a wallet on the other testnet (preview and preprod share network id 0)", () => {
+    const connectWith = async (
+      probe: (txHash: string) => Promise<boolean | null>,
+      wallet = browserWallet(),
+    ) => {
+      const [a] = await cip30Adapters("preview", cip30Module(wallet), probe);
+      return a?.connect();
+    };
+
+    it("is on another network when the chain knows none of its coins", async () => {
+      const w = await connectWith(() => Promise.resolve(false));
+      await expect(w?.check?.()).resolves.toMatchObject({ networkOk: false });
+    });
+
+    it("is fine once the chain knows one of its coins, and is not asked again", async () => {
+      const probe = vi.fn(() => Promise.resolve(true));
+      const w = await connectWith(probe);
+      await expect(w?.check?.()).resolves.toMatchObject({ networkOk: true });
+      await expect(w?.check?.()).resolves.toMatchObject({ networkOk: true });
+      expect(probe).toHaveBeenCalledTimes(1);
+    });
+
+    it("recovers when the wallet is switched to the app's network", async () => {
+      let known = false;
+      const w = await connectWith(() => Promise.resolve(known));
+      await expect(w?.check?.()).resolves.toMatchObject({ networkOk: false });
+      known = true;
+      await expect(w?.check?.()).resolves.toMatchObject({ networkOk: true });
+    });
+
+    it("gives the benefit of the doubt when the chain cannot tell or fails", async () => {
+      const unsure = await connectWith(() => Promise.resolve(null));
+      await expect(unsure?.check?.()).resolves.toMatchObject({
+        networkOk: true,
+      });
+      const failing = await connectWith(() =>
+        Promise.reject(new Error("down")),
+      );
+      await expect(failing?.check?.()).resolves.toMatchObject({
+        networkOk: true,
+      });
+    });
+
+    it("says nothing about an empty wallet, or one that will not list its coins", async () => {
+      const probe = vi.fn(() => Promise.resolve(false));
+      const empty = await connectWith(
+        probe,
+        browserWallet({ getUtxos: () => Promise.resolve([]) }),
+      );
+      await expect(empty?.check?.()).resolves.toMatchObject({
+        networkOk: true,
+      });
+      const silent = await connectWith(
+        probe,
+        browserWallet({ getUtxos: () => Promise.reject(new Error("no")) }),
+      );
+      await expect(silent?.check?.()).resolves.toMatchObject({
+        networkOk: true,
+      });
+      expect(probe).not.toHaveBeenCalled();
+    });
+
+    it("chainProbe reads the backend's tx-status answer", async () => {
+      const answer = (status: number, body: unknown) =>
+        vi.fn(() =>
+          Promise.resolve(new Response(JSON.stringify(body), { status })),
+        );
+      const yes = answer(200, { confirmed: true });
+      await expect(chainProbe("/api/chain", yes)("ab")).resolves.toBe(true);
+      expect(yes).toHaveBeenCalledWith("/api/chain/tx-status/ab");
+      await expect(
+        chainProbe("/api/chain", answer(200, { confirmed: false }))("ab"),
+      ).resolves.toBe(false);
+      await expect(
+        chainProbe("/api/chain", answer(503, {}))("ab"),
+      ).resolves.toBeNull();
+      await expect(
+        chainProbe("/api/chain", answer(200, {}))("ab"),
+      ).resolves.toBeNull();
+    });
   });
 
   it("maps a CIP-30 decline (code 2) to sign-declined", async () => {

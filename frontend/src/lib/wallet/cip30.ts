@@ -40,6 +40,53 @@ const NETWORK_ID: Record<Network, number> = {
   devnet: 0,
 };
 
+/** Asks the app's chain about a transaction: known, unknown, or null when it could not tell. */
+export type ChainProbe = (txHash: string) => Promise<boolean | null>;
+
+/** The probe over the backend's `/api/chain/tx-status/<hash>`, which answers `{ confirmed }`. */
+export function chainProbe(
+  chainUrl: string,
+  fetchFn: typeof fetch = fetch,
+): ChainProbe {
+  return async (txHash) => {
+    const res = await fetchFn(`${chainUrl}/tx-status/${txHash}`);
+    if (!res.ok) return null;
+    const body: unknown = await res.json();
+    return typeof body === "object" &&
+      body !== null &&
+      "confirmed" in body &&
+      typeof body.confirmed === "boolean"
+      ? body.confirmed
+      : null;
+  };
+}
+
+/**
+ * Preview and preprod share network id 0, so a wallet left on the other testnet passes the CIP-30
+ * check. Its coins give it away: when the wallet holds UTxOs and the app's chain knows none of the
+ * transactions that made them, the wallet is on another chain ("foreign"). An empty wallet, or a
+ * chain that does not answer, proves nothing ("unknown").
+ */
+async function whereItsCoinsAre(
+  wallet: BrowserWalletLike,
+  probe: ChainProbe,
+): Promise<"here" | "foreign" | "unknown"> {
+  let utxos: UTxO[];
+  try {
+    utxos = await wallet.getUtxos();
+  } catch {
+    return "unknown";
+  }
+  const hashes = [...new Set(utxos.map((u) => u.input.txHash))].slice(0, 3);
+  const known = await Promise.all(
+    hashes.map((hash) => probe(hash).catch(() => null)),
+  );
+  if (known.some((k) => k === true)) return "here";
+  return known.length > 0 && known.every((k) => k === false)
+    ? "foreign"
+    : "unknown";
+}
+
 /** CIP-30 errors are `{ code, info }`; code 2 from signTx is a user decline. */
 function signError(e: unknown): WalletError {
   const info =
@@ -61,7 +108,11 @@ async function connectCip30(
   id: string,
   name: string,
   network: Network,
+  probe?: ChainProbe,
 ): Promise<ConnectedWallet> {
+  // Once the chain has known this wallet's coins it is not asked again: a wallet's newest output
+  // is unknown for a few seconds after each of its own transactions.
+  let seenOnChain = probe === undefined;
   let wallet: BrowserWalletLike;
   try {
     wallet = await mod.BrowserWallet.enable(id);
@@ -99,8 +150,14 @@ async function connectCip30(
           wallet.getRewardAddresses(),
           wallet.getChangeAddress(),
         ]);
+        let foreign = false;
+        if (!seenOnChain && probe !== undefined) {
+          const coins = await whereItsCoinsAre(wallet, probe);
+          seenOnChain = coins === "here";
+          foreign = coins === "foreign";
+        }
         return {
-          networkOk: net === NETWORK_ID[network],
+          networkOk: net === NETWORK_ID[network] && !foreign,
           stakeAddress: stake,
           address: change,
         };
@@ -145,6 +202,7 @@ function isEnabledFor(id: string): () => Promise<boolean> {
 export async function cip30Adapters(
   network: Network,
   load: () => Promise<Cip30Module> = loadMeshWallet,
+  probe?: ChainProbe,
 ): Promise<WalletAdapter[]> {
   const mod = await load();
   const installed = await mod.BrowserWallet.getAvailableWallets();
@@ -153,7 +211,7 @@ export async function cip30Adapters(
     name: w.name,
     icon: w.icon,
     kind: "cip30",
-    connect: () => connectCip30(mod, w.id, w.name, network),
+    connect: () => connectCip30(mod, w.id, w.name, network, probe),
     isEnabled: isEnabledFor(w.id),
   }));
 }
