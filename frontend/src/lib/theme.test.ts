@@ -21,7 +21,7 @@ const runPaintScript = () => {
   const html = readFileSync(resolve(process.cwd(), "index.html"), "utf8");
   const code = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
   if (code === undefined) throw new Error("no inline theme script");
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- runs index.html's own inline script, as the browser does
   const run = new Function(code) as () => void;
   run();
 };

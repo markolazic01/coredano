@@ -25,4 +25,4 @@ The few things that bite. Check exact APIs in the installed types (`node_modules
 
 **Devnet (Yaci DevKit)**
 - Blockfrost-compatible API at `http://localhost:8080/api/v1/`. The admin API, for top-ups, is in `.env` (`YACI_ADMIN_URL`).
-- Only one devnet can run per machine (fixed ports). Never run a bare `yaci-devkit` command (even `--version` or `--help`) while one runs: it kills it. Epoch length is set by `just demo` (60 s).
+- Only one devnet can run per machine (fixed ports); a bare `yaci-devkit` command kills it (`scripts/hooks/guard-bash.sh` blocks it). Epoch length is set by `just demo` (60 s).

@@ -107,6 +107,18 @@ const cases: [
       "// SM-S03: only the borrower side sets the vote.\nexport const x = 1;\n",
     ],
   ],
+  [
+    "yieldloan/disable-needs-reason",
+    /add ` -- /,
+    [
+      "lib/x.ts",
+      "// eslint-disable-next-line eqeqeq\nexport const x = 1 == 1;\n",
+    ],
+    [
+      "lib/x.ts",
+      "// eslint-disable-next-line eqeqeq -- comparing a parsed number to its string\nexport const x = 1 == 1;\n",
+    ],
+  ],
 ];
 
 describe("project lint rules", () => {

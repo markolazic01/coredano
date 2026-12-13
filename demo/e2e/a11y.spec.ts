@@ -1,4 +1,4 @@
-// QUALITY.md, Tests: an axe accessibility scan of every screen of the live demo, including a
+// spec/v1.md 7: an axe accessibility scan of every screen of the live demo, including a
 // position page in each state the seeding holds (src/scenarios.ts), and the not-found page.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";

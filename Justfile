@@ -90,6 +90,7 @@ check:
     fi
     scans="echo '▶ repo scripts · node --test'; node --test scripts/*.test.mjs || rc=1"
     scans+="; echo '▶ rule ids · scripts/check-rule-ids.mjs'; node scripts/check-rule-ids.mjs || rc=1"
+    scans+="; echo '▶ conventions · scripts/check-conventions.mjs'; node scripts/check-conventions.mjs || rc=1"
     scans+="; echo '▶ secrets · gitleaks'; gitleaks detect --no-banner --redact --source . || rc=1"
     existing=$(for d in off-chain backend frontend demo; do if [ -d "$d/src" ]; then echo "$d"; fi; done)
     if [ -n "$existing" ]; then

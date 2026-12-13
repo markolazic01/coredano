@@ -83,6 +83,7 @@ export default defineConfig(
         },
       ],
       "yieldloan/no-dated-breadcrumbs": "error",
+      "yieldloan/disable-needs-reason": "error",
       "no-restricted-properties": [
         "error",
         {

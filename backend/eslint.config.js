@@ -20,6 +20,7 @@ export default tseslint.config(
       eqeqeq: "error",
       "no-console": "error",
       "yieldloan/no-dated-breadcrumbs": "error",
+      "yieldloan/disable-needs-reason": "error",
     },
   },
   {

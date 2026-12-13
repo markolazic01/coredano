@@ -31,4 +31,28 @@ const noDatedBreadcrumbs = {
   }),
 };
 
-export const yieldloan = { rules: { "no-dated-breadcrumbs": noDatedBreadcrumbs } };
+const DISABLE = /^\s*eslint-disable(-next-line|-line)?\b/;
+
+const disableNeedsReason = {
+  meta: {
+    type: "suggestion",
+    messages: {
+      reason:
+        "eslint-disable without a reason: add ` -- <why this case is an exception>` on the same line, or fix the code.",
+    },
+    schema: [],
+  },
+  create: (context) => ({
+    Program() {
+      for (const comment of context.sourceCode.getAllComments()) {
+        if (DISABLE.test(comment.value) && !comment.value.includes(" -- ")) {
+          context.report({ loc: comment.loc, messageId: "reason" });
+        }
+      }
+    },
+  }),
+};
+
+export const yieldloan = {
+  rules: { "no-dated-breadcrumbs": noDatedBreadcrumbs, "disable-needs-reason": disableNeedsReason },
+};
