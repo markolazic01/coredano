@@ -122,6 +122,13 @@ function BorrowBody({
                   </div>
                 );
               }
+              // A connected wallet whose funds are still loading: hold the skeleton, so the
+              // rows don't reorder (and Borrow buttons flip to badges) a second later.
+              if (wallet && funds?.state === "loading") {
+                return (
+                  <Skeleton lines={6} height={36} label="Loading offers" />
+                );
+              }
               const book = buildBook(
                 list,
                 {

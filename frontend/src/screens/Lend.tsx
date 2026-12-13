@@ -232,8 +232,9 @@ function LendBody({ config }: { config: AppConfig }) {
   const yieldPct = estYieldPct(config.stakingRateEstimatePct, ratio);
   const protocolPct = settings.treasuryShareBps / 100;
   const priceNow = price.state === "ready" ? price.data : null;
+  // No amount yet: no lock to show (it read "~5 ADA", the floor, for an empty field).
   const lock =
-    priceNow === null
+    priceNow === null || principal === 0n
       ? null
       : collateralFor(principal, ratio, MIN_COLLATERAL_LOVELACE, priceNow);
   const shownYield = useTween(yieldPct) ?? yieldPct;
@@ -417,7 +418,9 @@ function LendBody({ config }: { config: AppConfig }) {
                   : undefined,
                 testId: "risk-line",
               },
-              lockRow(priceNow, shownLock, config),
+              principal === 0n
+                ? { label: "Borrower locks", value: "—", testId: "lock" }
+                : lockRow(priceNow, shownLock, config),
               { label: "Term", value: termWords(termMs, dayMs) },
               {
                 label: "Your share",

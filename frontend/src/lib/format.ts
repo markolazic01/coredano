@@ -119,7 +119,7 @@ export function formatLeft(at: number, now: number): string {
  */
 export function formatWhen(ms: number, dayMs = 86_400_000): string {
   if (dayMs >= 86_400_000) return formatDate(ms);
-  return `${formatDayMonth(ms)}, ${clock(ms)} UTC`;
+  return `${formatDayMonth(ms)}, ${clockFor(ms, dayMs)} UTC`;
 }
 
 const two = (n: number) => String(n).padStart(2, "0");
@@ -130,6 +130,12 @@ const clock = (ms: number) => {
 };
 
 const MINUTE = 60_000;
+/** Down to the minute, everywhere: one moment always reads the same (it read 13:07 in the
+ * header and 13:08 in the timeline when the window's start rounded up), and a shown deadline is
+ * never later than the real one. A start shown early is harmless: the action stays disabled. */
+const floorMinute = (ms: number) => Math.floor(ms / MINUTE) * MINUTE;
+const clockFor = (ms: number, dayMs: number) =>
+  dayMs >= 3_600_000 ? clock(ms) : clock(floorMinute(ms));
 
 /**
  * A window as one value: "12 Dec, 21:42–21:44 UTC" on a devnet, "3–10 Mar 2027" on a real
@@ -142,10 +148,10 @@ export function formatSpan(
   dayMs = 86_400_000,
 ): string {
   if (dayMs >= 86_400_000) return formatDateRange(from, to);
-  const a = Math.min(Math.ceil(from / MINUTE) * MINUTE, to);
-  const b = Math.max(Math.floor(to / MINUTE) * MINUTE, a);
+  const a = floorMinute(from);
+  const b = Math.max(floorMinute(to), a);
   return formatDayMonth(a) === formatDayMonth(b)
-    ? `${formatDayMonth(a)}, ${clock(a)}–${clock(b)} UTC`
+    ? `${formatDayMonth(a)}, ${clockFor(a, dayMs)}–${clockFor(b, dayMs)} UTC`
     : `${formatWhen(a, dayMs)} – ${formatWhen(b, dayMs)}`;
 }
 

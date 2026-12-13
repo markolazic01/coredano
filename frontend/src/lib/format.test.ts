@@ -118,10 +118,14 @@ describe("v1 helpers", () => {
     expect(formatWhen(t, 60_000)).toBe("11 Dec, 14:32 UTC");
     expect(formatWhen(t, 60_000)).not.toMatch(/:\d\d:\d\d/);
   });
-  it("formatSpan: one value per window; the devnet's shown window sits inside the real one", () => {
+  it("formatSpan: one value per window; devnet times round down, like formatWhen", () => {
     const from = Date.parse("2026-12-12T21:41:30Z");
     const to = Date.parse("2026-12-12T21:44:50Z");
-    expect(formatSpan(from, to, 60_000)).toBe("12 Dec, 21:42–21:44 UTC");
+    expect(formatSpan(from, to, 60_000)).toBe("12 Dec, 21:41–21:44 UTC");
+    // Regression: the same moment reads the same in a span and alone (13:07 vs 13:08).
+    expect(formatSpan(from, to, 60_000)).toContain(
+      formatWhen(from, 60_000).split(", ")[1]?.replace(" UTC", "") ?? "x",
+    );
     // Across midnight: both ends with their day.
     expect(
       formatSpan(

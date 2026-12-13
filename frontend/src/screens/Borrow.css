@@ -251,6 +251,8 @@
 /* ---------- Wallet card ---------- */
 .borrow-wallet.yl-card {
   flex: 1 1 300px;
+  /* Hug the content: stretched to the table's height it showed a large empty gap. */
+  align-self: flex-start;
   display: flex;
   flex-direction: column;
 }

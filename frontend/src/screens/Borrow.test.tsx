@@ -176,6 +176,18 @@ describe("Borrow: the offer book (only waiting offers)", () => {
     ).toHaveAttribute("href", "/lend");
   });
 
+  it("a connected wallet still loading its funds: the skeleton, not rows that reorder", async () => {
+    renderApp("/", {
+      wallet: richWallet(4120, 0, {
+        getUtxos: () => new Promise(() => undefined),
+      }),
+    });
+    expect(await screen.findByLabelText("Loading offers")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Review: borrow/ }),
+    ).toBeNull();
+  });
+
   it("a stale price: says so, and nothing is takeable (spec 4.3)", async () => {
     server.use(
       http.get(`${TEST_API}/api/offers`, () =>

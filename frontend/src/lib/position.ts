@@ -865,7 +865,8 @@ export function stepsOf(
       { label: "Taken", when: when(openedAt), done: now >= openedAt },
       {
         label: "Repay window",
-        when: formatSpan(repayFrom, due, dayMs),
+        // Grace included, as in the borrow sheet: repayable until the lender may claim.
+        when: formatSpan(repayFrom, claimFrom, dayMs),
         done: now >= repayFrom,
       },
       {

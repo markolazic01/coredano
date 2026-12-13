@@ -335,6 +335,8 @@ describe("Lend: the form states", () => {
     expect(amount).toHaveValue("");
     expect(screen.getByRole("alert")).toHaveTextContent(/^Enter an amount$/);
     expect(postButton()).toHaveTextContent(/^Enter an amount$/);
+    // Regression: an empty amount shows no lock (it read "~5 ADA", the floor).
+    expect(screen.getByTestId("lock")).toHaveTextContent(/—/);
     await userEvent.click(
       screen.getByRole("button", { name: /^Max, 2,000(\.0+)? tUSDC$/ }),
     );

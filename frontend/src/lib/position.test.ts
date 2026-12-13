@@ -4,6 +4,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { view } from "../test/views";
+import { formatSpan, formatWhen } from "./format";
 import {
   MOCK_ADDRESS,
   MOCK_NOW,
@@ -812,6 +813,14 @@ describe("redesign: the four steps of a dated loan (frame Position)", () => {
     // inside the window: between the third and the fourth step
     expect(s?.today).toBeGreaterThanOrEqual(0.5);
     expect(s?.today).toBeLessThan(0.75);
+  });
+  it("the repay window ends where the lender may claim (grace included, as in the borrow sheet)", () => {
+    const v = view("borrower-window");
+    const s = stepsOf(v, [], "borrower", NOW, 60_000);
+    const repayFrom = v.repayFrom ?? 0;
+    const claimFrom = v.claimFrom ?? 0;
+    expect(s?.steps[2]?.when).toBe(formatSpan(repayFrom, claimFrom, 60_000));
+    expect(s?.steps[3]?.when).toBe(`from ${formatWhen(claimFrom, 60_000)}`);
   });
   it("today moves with the clock and stays on the bar", () => {
     const v = view("lender-lent");
