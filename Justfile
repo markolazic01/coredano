@@ -146,7 +146,7 @@ deep: _prepare
     [ "$rc" = 0 ] && echo "✓ deep passed" || { echo "✗ deep failed (above)"; exit 1; }
 
 # --- Frontend ---
-# Start the app against the network in .env (preprod on a fresh clone): the
+# Start the app against the network in .env (preview on a fresh clone): the
 # backend on 8787 and the frontend on 5173. Needs BLOCKFROST_PROJECT_ID in .env.
 frontend: _env
     @sh scripts/frontend.sh

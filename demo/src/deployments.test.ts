@@ -82,6 +82,18 @@ void describe("deployment files", () => {
     assert.match(table, /\| Loan script hash = position token policy id \| `1{56}` \|/);
     assert.match(table, /\(1 of 1\)/);
     assert.match(
+      table,
+      /\| Loan script address \(offers\) \| \[`addr_test1wloan`\]\(https:\/\/preview\.cardanoscan\.io\/address\/addr_test1wloan\) \|/,
+    );
+    assert.match(table, /\| Settings script address \| `addr_test1wsettings` \|/);
+    assert.match(table, /\| Price record script address \| `addr_test1wprice` \|/);
+    assert.match(table, /\| Price admin script hash \(M-of-N\) \| not in this deployment \|/);
+    const withPriceAdmin = renderTable({
+      preview: { ...sampleDeployment("preview"), priceAdmin: sampleDeployment().admin },
+    });
+    assert.match(withPriceAdmin, /\| Price admin script hash \(M-of-N\) \| `6{56}` \(1 of 1\) \|/);
+    assert.match(table, /\| Staking script of each position \| made per position/);
+    assert.match(
       renderTable({}),
       /\| Loan script hash = position token policy id \| not deployed yet \|/,
     );
