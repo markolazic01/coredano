@@ -253,7 +253,7 @@ On every test network (devnet, preview, preprod) the app offers test money; on m
 | | devnet | preview / preprod |
 |---|---|---|
 | tUSDC (lenders) | 500 per claim, from the faucet wallet | 500 per claim, from the faucet wallet |
-| tADA (borrowers) | 1,000 per claim, from the faucet wallet | the official [Cardano testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet) (captcha, never automated): one click copies your address and opens it; plus `FAUCET_ADA_AMOUNT` (default 50) from the faucet wallet while it holds that much |
+| tADA (borrowers) | 1,000 per claim, from the faucet wallet | the official [Cardano testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet) (captcha, never automated): one click copies your address and opens it. The faucet wallet gives no tADA unless `FAUCET_ADA_AMOUNT` is set |
 | Limit | one claim per asset per address, and per IP, every minute | every 6 hours |
 
 Where: a quiet **Test funds** chip in the header (in the wallet menu on a phone) opens two rows, tUSDC and tADA. Lend offers "Get 500 test tUSDC" when the amount is above your balance; Borrow offers "Get test ADA" when no offer is affordable.
@@ -270,7 +270,7 @@ just -f off-chain/Justfile fund-faucet 1000000 0   # the deployer mints tUSDC (a
 |---|---|---|
 | `FAUCET_MNEMONIC` | none | the faucet wallet; without it the faucet is off (no chip) |
 | `FAUCET_USDC_AMOUNT` | `500` | whole tUSDC per claim |
-| `FAUCET_ADA_AMOUNT` | `1000` devnet, `50` elsewhere | whole tADA per claim; `0`: only the external faucet link |
+| `FAUCET_ADA_AMOUNT` | `1000` devnet, `0` elsewhere | whole tADA per claim; `0`: only the external faucet link |
 | `FAUCET_COOLDOWN_SECONDS` | `60` devnet, `21600` elsewhere | one claim per asset per address in this window |
 | `FAUCET_CLAIMS_PER_IP` | `1` | claims per asset per IP in the window |
 

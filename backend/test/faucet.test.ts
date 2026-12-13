@@ -396,11 +396,16 @@ describe("faucet config", () => {
     });
   });
 
-  it("testnet defaults: 50 tADA and 6 hours; every key can be set", () => {
-    expect(loadConfig({ CARDANO_NETWORK: "preprod" }).faucet).toMatchObject({
-      adaLovelace: 50_000_000n,
-      cooldownMs: 21_600_000,
-    });
+  it("testnet defaults: no tADA from the faucet wallet and 6 hours; every key can be set", () => {
+    for (const network of ["preview", "preprod"]) {
+      expect(loadConfig({ CARDANO_NETWORK: network }).faucet).toMatchObject({
+        adaLovelace: 0n,
+        cooldownMs: 21_600_000,
+      });
+    }
+    expect(
+      loadConfig({ CARDANO_NETWORK: "preview", FAUCET_ADA_AMOUNT: "5" }).faucet.adaLovelace,
+    ).toBe(5_000_000n);
     expect(
       loadConfig({
         CARDANO_NETWORK: "preview",

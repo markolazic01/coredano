@@ -532,7 +532,7 @@ New in v1:
 | `STAKING_RATE_ESTIMATE_PCT` | `2.1` | lender yield estimate shown in the app |
 | `ADMIN_MEMBERS`, `ADMIN_THRESHOLD` | deployer key hash, `1` | deploy: the admin script |
 | `FAUCET_MNEMONIC` | none (`keygen` writes it to `off-chain/.env`) | the test-funds faucet wallet: only sends tUSDC (pre-funded by the deployer) and tADA; never the deployer's or the price signer's key |
-| `FAUCET_USDC_AMOUNT`, `FAUCET_ADA_AMOUNT` | `500`; `1000` devnet, `50` elsewhere | whole units per claim; tADA `0`: only the external faucet link |
+| `FAUCET_USDC_AMOUNT`, `FAUCET_ADA_AMOUNT` | `500`; `1000` devnet, `0` elsewhere | whole units per claim; tADA `0`: only the external faucet link |
 | `FAUCET_COOLDOWN_SECONDS`, `FAUCET_CLAIMS_PER_IP` | `60` devnet, `21600` elsewhere; `1` | one claim per asset per address (and N per IP) in the window, persisted in SQLite |
 | `DEPLOYMENT_FILE` | `deployments/<network>.json` | process env only; absolute or relative to the repo root, must end in `.json`. The SDK deploy writes it and the backend reads it, so a second deployment on one devnet keeps its own file (accepted at integration: demo IR-1) |
 

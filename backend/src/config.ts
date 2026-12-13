@@ -130,11 +130,14 @@ export interface FaucetConfig {
   keyed: boolean;
 }
 
-/** Devnet: 1,000 tADA and a minute between claims; preview / preprod: 50 tADA and 6 hours. */
+/**
+ * Devnet: 1,000 tADA and a minute between claims. Preview / preprod: no tADA from the faucet
+ * wallet (people use the official Cardano testnet faucet) and 6 hours between tUSDC claims.
+ */
 export const FAUCET_DEFAULTS: Record<Network, { adaWhole: bigint; cooldownSeconds: number }> = {
   devnet: { adaWhole: 1000n, cooldownSeconds: 60 },
-  preview: { adaWhole: 50n, cooldownSeconds: 6 * 3600 },
-  preprod: { adaWhole: 50n, cooldownSeconds: 6 * 3600 },
+  preview: { adaWhole: 0n, cooldownSeconds: 6 * 3600 },
+  preprod: { adaWhole: 0n, cooldownSeconds: 6 * 3600 },
 };
 
 export interface Config {

@@ -1,0 +1,96 @@
+diff --git a/.env.example b/.env.example
+index a52b3aa..cb8990d 100644
+--- a/.env.example
++++ b/.env.example
+@@ -33,7 +33,7 @@ CARDANO_NODE_API_URL=
+ 
+ # Test funds (README, Test funds). Never on mainnet. The faucet key (FAUCET_MNEMONIC) lives in
+ # off-chain/.env (gitignored; `just -f off-chain/Justfile keygen` writes it). Blank keeps defaults:
+-# 500 tUSDC per claim; tADA 1000 on the devnet, 50 on preview/preprod (0: only the external
++# 500 tUSDC per claim; tADA 1000 on the devnet, 0 on preview/preprod (0: only the external
+ # testnet faucet link); one claim per asset per address every 60 s on the devnet, 6 h elsewhere.
+ FAUCET_USDC_AMOUNT=
+ FAUCET_ADA_AMOUNT=
+diff --git a/README.md b/README.md
+index c4b33c7..0588840 100644
+--- a/README.md
++++ b/README.md
+@@ -253,7 +253,7 @@ On every test network (devnet, preview, preprod) the app offers test money; on m
+ | | devnet | preview / preprod |
+ |---|---|---|
+ | tUSDC (lenders) | 500 per claim, from the faucet wallet | 500 per claim, from the faucet wallet |
+-| tADA (borrowers) | 1,000 per claim, from the faucet wallet | the official [Cardano testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet) (captcha, never automated): one click copies your address and opens it; plus `FAUCET_ADA_AMOUNT` (default 50) from the faucet wallet while it holds that much |
++| tADA (borrowers) | 1,000 per claim, from the faucet wallet | the official [Cardano testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet) (captcha, never automated): one click copies your address and opens it. The faucet wallet gives no tADA unless `FAUCET_ADA_AMOUNT` is set |
+ | Limit | one claim per asset per address, and per IP, every minute | every 6 hours |
+ 
+ Where: a quiet **Test funds** chip in the header (in the wallet menu on a phone) opens two rows, tUSDC and tADA. Lend offers "Get 500 test tUSDC" when the amount is above your balance; Borrow offers "Get test ADA" when no offer is affordable.
+@@ -270,7 +270,7 @@ just -f off-chain/Justfile fund-faucet 1000000 0   # the deployer mints tUSDC (a
+ |---|---|---|
+ | `FAUCET_MNEMONIC` | none | the faucet wallet; without it the faucet is off (no chip) |
+ | `FAUCET_USDC_AMOUNT` | `500` | whole tUSDC per claim |
+-| `FAUCET_ADA_AMOUNT` | `1000` devnet, `50` elsewhere | whole tADA per claim; `0`: only the external faucet link |
++| `FAUCET_ADA_AMOUNT` | `1000` devnet, `0` elsewhere | whole tADA per claim; `0`: only the external faucet link |
+ | `FAUCET_COOLDOWN_SECONDS` | `60` devnet, `21600` elsewhere | one claim per asset per address in this window |
+ | `FAUCET_CLAIMS_PER_IP` | `1` | claims per asset per IP in the window |
+ 
+diff --git a/backend/src/config.ts b/backend/src/config.ts
+index 184f2dc..2ecb3ae 100644
+--- a/backend/src/config.ts
++++ b/backend/src/config.ts
+@@ -130,11 +130,14 @@ export interface FaucetConfig {
+   keyed: boolean;
+ }
+ 
+-/** Devnet: 1,000 tADA and a minute between claims; preview / preprod: 50 tADA and 6 hours. */
++/**
++ * Devnet: 1,000 tADA and a minute between claims. Preview / preprod: no tADA from the faucet
++ * wallet (people use the official Cardano testnet faucet) and 6 hours between tUSDC claims.
++ */
+ export const FAUCET_DEFAULTS: Record<Network, { adaWhole: bigint; cooldownSeconds: number }> = {
+   devnet: { adaWhole: 1000n, cooldownSeconds: 60 },
+-  preview: { adaWhole: 50n, cooldownSeconds: 6 * 3600 },
+-  preprod: { adaWhole: 50n, cooldownSeconds: 6 * 3600 },
++  preview: { adaWhole: 0n, cooldownSeconds: 6 * 3600 },
++  preprod: { adaWhole: 0n, cooldownSeconds: 6 * 3600 },
+ };
+ 
+ export interface Config {
+diff --git a/backend/test/faucet.test.ts b/backend/test/faucet.test.ts
+index adfefb8..69f8028 100644
+--- a/backend/test/faucet.test.ts
++++ b/backend/test/faucet.test.ts
+@@ -396,11 +396,16 @@ describe("faucet config", () => {
+     });
+   });
+ 
+-  it("testnet defaults: 50 tADA and 6 hours; every key can be set", () => {
+-    expect(loadConfig({ CARDANO_NETWORK: "preprod" }).faucet).toMatchObject({
+-      adaLovelace: 50_000_000n,
+-      cooldownMs: 21_600_000,
+-    });
++  it("testnet defaults: no tADA from the faucet wallet and 6 hours; every key can be set", () => {
++    for (const network of ["preview", "preprod"]) {
++      expect(loadConfig({ CARDANO_NETWORK: network }).faucet).toMatchObject({
++        adaLovelace: 0n,
++        cooldownMs: 21_600_000,
++      });
++    }
++    expect(
++      loadConfig({ CARDANO_NETWORK: "preview", FAUCET_ADA_AMOUNT: "5" }).faucet.adaLovelace,
++    ).toBe(5_000_000n);
+     expect(
+       loadConfig({
+         CARDANO_NETWORK: "preview",
+diff --git a/docs/v1/INTERFACES.md b/docs/v1/INTERFACES.md
+index 28ff7d8..35a5a62 100644
+--- a/docs/v1/INTERFACES.md
++++ b/docs/v1/INTERFACES.md
+@@ -532,7 +532,7 @@ New in v1:
+ | `STAKING_RATE_ESTIMATE_PCT` | `2.1` | lender yield estimate shown in the app |
+ | `ADMIN_MEMBERS`, `ADMIN_THRESHOLD` | deployer key hash, `1` | deploy: the admin script |
+ | `FAUCET_MNEMONIC` | none (`keygen` writes it to `off-chain/.env`) | the test-funds faucet wallet: only sends tUSDC (pre-funded by the deployer) and tADA; never the deployer's or the price signer's key |
+-| `FAUCET_USDC_AMOUNT`, `FAUCET_ADA_AMOUNT` | `500`; `1000` devnet, `50` elsewhere | whole units per claim; tADA `0`: only the external faucet link |
++| `FAUCET_USDC_AMOUNT`, `FAUCET_ADA_AMOUNT` | `500`; `1000` devnet, `0` elsewhere | whole units per claim; tADA `0`: only the external faucet link |
+ | `FAUCET_COOLDOWN_SECONDS`, `FAUCET_CLAIMS_PER_IP` | `60` devnet, `21600` elsewhere; `1` | one claim per asset per address (and N per IP) in the window, persisted in SQLite |
+ | `DEPLOYMENT_FILE` | `deployments/<network>.json` | process env only; absolute or relative to the repo root, must end in `.json`. The SDK deploy writes it and the backend reads it, so a second deployment on one devnet keeps its own file (accepted at integration: demo IR-1) |
+ 
