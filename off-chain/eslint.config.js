@@ -4,7 +4,18 @@ import tseslint from "typescript-eslint";
 import { yieldloan } from "../scripts/eslint/yieldloan.js";
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "node_modules", "settings", "src/**/*.generated.ts"] },
+  {
+    ignores: [
+      "dist",
+      "coverage",
+      "node_modules",
+      ".stryker-tmp",
+      "reports",
+      "stryker-setup-*.js",
+      "settings",
+      "src/**/*.generated.ts",
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,

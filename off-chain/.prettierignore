@@ -3,3 +3,7 @@ coverage
 node_modules
 package-lock.json
 src/**/*.generated.ts
+.stryker-tmp
+reports
+stryker-setup-*.js
+_apalache-out

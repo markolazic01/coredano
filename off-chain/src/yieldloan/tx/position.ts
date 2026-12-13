@@ -531,7 +531,9 @@ export async function buildGiveNotice(
   const unit = w.as === "lender" ? position.units.lender : (position.units.borrower ?? "");
   const tokenUtxo = holderUtxo(w, unit, w.as);
   const [network, horizonMs] = await Promise.all([networkOf(ctx), horizonOf(ctx)]);
-  const range = rangeUntil(network, now, now + TTL_MS, horizonMs);
+  // SM-N01: the validator admits a range at most one term wide.
+  const until = Math.min(now + TTL_MS, now - LAG_MS + d.terms.termMs);
+  const range = rangeUntil(network, now, until, horizonMs);
   const next: ActiveDatum = { ...d, due: noticeDue(d, range.validTo ?? now) };
   return build(
     ctx,

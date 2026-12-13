@@ -57,6 +57,9 @@ While working, run the fast checks of the component you touch (`just -f <dir>/Ju
 |---|---|
 | Every `SM-`/`NP-`/`EC-`/`UC` id has a test in each layer its row names; named test files exist | `scripts/check-rule-ids.mjs` (just check) |
 | Standard Cardano attacks are refused (`SEC-02`..`SEC-14`) | `on-chain/lib/yieldloan/tests/attacks.ak` |
+| Every transaction the SDK builds passes the compiled scripts; every SDK refusal is a real script rejection | `off-chain/src/yieldloan/validator.model.test.ts` (fast-check, 50 runs in check, 5,000 in deep) |
+| Value is conserved, collateral only reaches its rightful owner, one offer backs one loan, no position gets stuck | Quint model `off-chain/formal/yieldloan.qnt` (`just -f off-chain/Justfile formal`, in deep) |
+| SDK rule math is fully tested | Stryker `off-chain/stryker.config.json` (deep) |
 | Every validator condition is killed by some test | `scripts/mutate-onchain.mjs`, `on-chain/mutants.allow` (just deep) |
 | Validator cost and size grow at most 5%; script at most 12 KiB | `scripts/check-budgets.mjs` + `on-chain/budgets.json`, `scripts/check-blueprint.mjs` |
 | Deployed script hashes equal the current build | `scripts/check-deployments.mjs` |

@@ -49,3 +49,17 @@ integration: _install
 
 clean:
     @rm -rf node_modules dist coverage
+
+# The slow tier (root `just deep`): the differential test against the compiled validators at
+# 5,000 seeded runs (validator.model.test.ts; about 0.3 s a run), the protocol model, and
+# Stryker on the SDK rules (stryker.config.json; breaks below its threshold).
+deep: _install formal
+    DIFF_RUNS=5000 npx vitest run src/yieldloan/validator.model.test.ts --testTimeout=0
+    npx stryker run
+
+# The protocol model (formal/yieldloan.qnt), Quint 0.35.0: the simulator checks every safety
+# invariant on 20,000 random traces of 30 steps (seeded; about 20 s), then Apalache model-checks
+# them on every execution up to 6 steps (about 2 min; Java 17+, downloads Apalache once).
+formal:
+    npx -y @informalsystems/quint@0.35.0 run formal/yieldloan.qnt --invariant safety --max-steps 30 --max-samples 20000 --seed 0x59e1d
+    npx -y @informalsystems/quint@0.35.0 verify formal/yieldloan.qnt --invariant safety --max-steps 6

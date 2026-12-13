@@ -8,3 +8,5 @@
 - Builders take scripts from reference UTxOs (loan, price, admin) or inline (the per-position stake script, from the template); only deploy reads the blueprint.
 - Builders refuse early with a `YieldLoanError` code (`errorCopy` gives the UI text). With `evaluator: null` every redeemer carries `DECLARED_BUDGET`.
 - Tests (`src/yieldloan/test/`): `FakeChain` is an in-memory ledger; `check.ts` is an executable mirror of the validator rules (STATE_MACHINES.md); `scenario.ts` builds, checks and applies. Model tests are named by rule id (`SM-T04 ...`): a passing build and a failing one (builder refusal or a mutated transaction the mirror rejects).
+- `validator.model.test.ts`: the SDK against the compiled scripts (fast-check `fc.commands`, MeshJS `OfflineEvaluator`): every built transaction must pass, every refusal that is a validator rule is forced and must fail. 50 seeded runs in `check`, 5,000 in `just deep`.
+- `just formal`: the protocol model `formal/yieldloan.qnt` (Quint 0.35.0; invariants name their rule ids). `just deep` also runs Stryker on the SDK rules (`stryker.config.json`).

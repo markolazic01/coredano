@@ -1,2 +1,6 @@
 coverage/
 .env
+.stryker-tmp/
+reports/
+stryker-setup-*.js
+_apalache-out/
