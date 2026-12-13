@@ -6,7 +6,7 @@ https://github.com/user-attachments/assets/01fe9ead-315c-4cd6-9809-f27d28cdb94e
 
 *The 90-second film. If it doesn't play here, [watch it on our site](https://coredano.onrender.com/media/YieldLoan-Share.mp4).*
 
-**Try it:** <https://coredano.onrender.com/app/> on Cardano Preview (a free host: the first load can take a minute). Use a wallet set to Preview; the app's faucet gives test tADA and tUSDC. **Pitch:** [YieldLoan-Cardano-DevX-Hackathon-2026-Pitch.pdf](YieldLoan-Cardano-DevX-Hackathon-2026-Pitch.pdf).
+**Try it:** <https://coredano.onrender.com/app/> on Cardano Preview (a free host: the first load can take a minute). Use a wallet set to Preview; the app's faucet gives test tADA and tUSDC. **Pitch:** [YieldLoad-Pitch.pdf](YieldLoad-Pitch.pdf).
 
 1. A lender posts an offer: an amount of stablecoin, a collateral ratio, a term, and what happens at the end.
 2. A borrower takes it: locks ADA worth `ratio × amount` at the published price and gets the stablecoin.
