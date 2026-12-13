@@ -1,6 +1,12 @@
 # YieldLoan
 
-**Borrow a stablecoin against your ADA. The lender's interest is your ADA's staking rewards.**
+**Lend stablecoins, get paid in ADA. Borrow stablecoins against your ADA with no interest and no liquidation: your ADA's staking rewards pay the lender, and your ADA keeps your vote.**
+
+https://github.com/user-attachments/assets/01fe9ead-315c-4cd6-9809-f27d28cdb94e
+
+*The 90-second film. If it doesn't play here, [watch it on our site](https://coredano.onrender.com/media/YieldLoan-Share.mp4).*
+
+**Try it:** <https://coredano.onrender.com/app/> on Cardano Preview (a free host: the first load can take a minute). Use a wallet set to Preview; the app's faucet gives test tADA and tUSDC. **Pitch:** [YieldLoan-Cardano-DevX-Hackathon-2026-Pitch.pdf](YieldLoan-Cardano-DevX-Hackathon-2026-Pitch.pdf).
 
 1. A lender posts an offer: an amount of stablecoin, a collateral ratio, a term, and what happens at the end.
 2. A borrower takes it: locks ADA worth `ratio × amount` at the published price and gets the stablecoin.
@@ -10,11 +16,19 @@
 
 No interest in cash. No liquidation. The borrower's ADA keeps the borrower's vote.
 
-**Live on Cardano Preview:** <https://coredano.onrender.com> (a free host: the first load can take a minute). Use a wallet set to Preview; the app has a faucet for test tUSDC.
-
 Built by team Coredano for the Cardano DevX Hackathon (10 to 13 December 2026). The source of truth is [`spec/v1.md`](spec/v1.md); shapes are in [`docs/v1/INTERFACES.md`](docs/v1/INTERFACES.md), every rule with its tests in [`docs/v1/STATE_MACHINES.md`](docs/v1/STATE_MACHINES.md).
 
-Contents: [How it works](#how-it-works) · [Flows](#the-flows-one-by-one) · [On-chain or app](#what-the-chain-enforces-and-what-the-app-adds) · [Libraries](#libraries-used-and-rejected) · [Deployments](#deployments) · [Limitations](#honest-limitations) · [Run it](#run-it-locally) · [Testing](#how-it-is-tested) · [Layout](#repository-layout)
+Contents: [For the judges](#for-the-judges) · [How it works](#how-it-works) · [Flows](#the-flows-one-by-one) · [On-chain or app](#what-the-chain-enforces-and-what-the-app-adds) · [Libraries](#libraries-used-and-rejected) · [Deployments](#deployments) · [Limitations](#honest-limitations) · [Run it](#run-it-locally) · [Testing](#how-it-is-tested) · [Layout](#repository-layout)
+
+## For the judges
+
+| Criterion | Where to look |
+|---|---|
+| Technical execution | Aiken validators (Plutus V3) in [`on-chain/`](on-chain/), a TypeScript SDK in [`off-chain/`](off-chain/), an indexer and API in [`backend/`](backend/), the web app in [`frontend/`](frontend/). One quality gate, `just check`, runs in about a minute and in CI on every push. |
+| Innovation | Staking rewards replace cash interest, so a loan has no interest rate and no liquidation, and the borrower keeps their governance vote. Both sides of every loan are tokens that can be sold. |
+| Completion | Every flow works end to end on Preview and on a local devnet: lend, borrow, repay, claim, renew, give notice, withdraw rewards, change payouts, close. See [The flows, one by one](#the-flows-one-by-one). |
+| Security | [How it is tested](#how-it-is-tested): attack tests, mutation testing of the validators, a check of the SDK against the compiled scripts, and a formal model of the protocol. [Honest limitations](#honest-limitations) says what is not covered yet. |
+| Tools | The first commit (`b582e8d`) is the cardano-init scaffold, and `just build`, `just test` and the devnet come from it. ContractsLibrary provides Settings, the price record, the M-of-N admin and the zero-withdrawal credential; [Libraries used and rejected](#libraries-used-and-rejected) says which modules we used and why we left the others out. |
 
 ## How it works
 
@@ -289,13 +303,23 @@ API: `GET /api/faucet[?address=]` and `POST /api/faucet { address, asset: "usdc"
 
 ## How it is tested
 
-Every rule, never-possible item and edge case in [`docs/v1/STATE_MACHINES.md`](docs/v1/STATE_MACHINES.md) has a passing and a failing test in each layer named on its row, and the test's name carries the rule id:
+Every rule, never-possible item and edge case in [`docs/v1/STATE_MACHINES.md`](docs/v1/STATE_MACHINES.md) has a passing and a failing test in each layer named on its row, and the test's name carries the rule id. A script fails the build if any id has no test.
 
-- **On-chain** (Aiken): unit and property tests per transition.
-- **SDK**: an executable model of the state machine with a clock; every builder's guard is checked against it; codec byte vectors shared with the validators.
-- **Devnet**: every flow through the SDK, and adversarial transactions the node must refuse (checked by the node, not only by local evaluation).
-- **End to end** (Playwright, [`demo/e2e/`](demo/e2e/)): UC1 to UC9 from both sides in separate browser contexts, with the chain state checked through the API against oracles written from the spec; an axe scan of every screen and of a position in every state.
-- **Demo tooling**: the seeding runner is a pure state machine tested against a model of the chain (interrupted runs always converge, reruns do nothing).
+- **On-chain** (Aiken): unit and property tests per transition, and 98 attack tests (`SEC-02` to `SEC-14`): a valid transaction for each action, changed one way at a time (one unit short, a redirected payout, one output paying two loans, junk tokens, an oversized datum, a missing signature, a time range off by 1 ms, swapped datums, an extra mint, a second loan input). Every attack is refused.
+- **Mutation testing of the validators**: a script removes or weakens each condition in the validators, one at a time, and the build fails if the tests still pass. It found one rule whose test failed for an unrelated reason; it now has its own tests.
+- **The SDK against the compiled scripts**: random sequences of actions (fast-check); every transaction the SDK builds must pass the real scripts, and everything the SDK refuses must also be refused by them. It found a real bug (a notice transaction's time range was too wide for short terms), now fixed.
+- **A formal model** of the loan state machine in [Quint](https://quint-lang.org): value is conserved, collateral only ever reaches the borrower or, after a default, the lender, one offer backs at most one loan, and no open position gets stuck.
+- **Costs and deployments**: each validator's memory and CPU per action and its size are recorded, and a change that makes any of them more than 5% worse fails the build. The scripts in `deployments/*.json` must match a fresh build.
+- **Devnet**: every flow through the SDK, and adversarial transactions the node must refuse.
+- **End to end** (Playwright, [`demo/e2e/`](demo/e2e/)): UC1 to UC9 from both sides in separate browser contexts, with the chain state checked through the API; an axe accessibility scan of every screen. `just verify` drives the real app on a devnet and saves a screenshot of every state.
+- **Rules in code, not prose**: shared input/output examples keep the rule copies in each component in agreement with the spec; lints enforce component boundaries and frontend conventions; [`AGENTS.md`](AGENTS.md) lists each rule with what enforces it.
+
+| Command | What it runs | When |
+|---|---|---|
+| `just check` | format, lint, types, all unit and property tests, rule ids, architecture, costs, deployments, audit, secrets, semgrep (about a minute) | every change; CI on every push |
+| `just deep` | validator mutation testing, 10,000-run fuzzing, 5,000 SDK-against-script sequences, the formal model, SDK mutation testing | nightly in CI, and before changing a contract |
+| `just test` | everything above `check` needs plus the devnet integration tests | before a release |
+| `just verify` | the real app on a devnet, with screenshots | after a UI change |
 
 ## Repository layout
 
