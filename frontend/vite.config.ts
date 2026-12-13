@@ -34,6 +34,8 @@ export default defineConfig({
   },
   build: { reportCompressedSize: true },
   test: {
+    // CI runners are about 3x slower than a dev machine; screen tests render the whole app.
+    testTimeout: process.env.CI ? 30_000 : 5_000,
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["./src/test/setup.ts"],
