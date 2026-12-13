@@ -414,11 +414,11 @@ body {
     inset 0 0 0 1.5px var(--accent),
     var(--focus-ring);
 }
+/* On document.body, placed by InfoTooltip (placeTip): never clipped by a card or sheet. */
 .tip-pop {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 8px);
-  left: -10px;
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
   width: max-content;
   max-width: min(260px, 80vw);
   padding: 12px 14px;
@@ -433,10 +433,6 @@ body {
   text-align: left;
   white-space: normal;
   animation: yl-tip-in 160ms var(--ease) both;
-}
-.tip--end .tip-pop {
-  left: auto;
-  right: -10px;
 }
 .tip-pop[hidden] {
   display: none;

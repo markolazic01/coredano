@@ -1117,11 +1117,6 @@ legend {
   gap: var(--sp-2);
 }
 
-/* The end of a line: its tip opens leftward, inside the card. */
-.warn-line .tip-pop {
-  inset-inline-start: auto;
-  inset-inline-end: -4px;
-}
 /* Facts in a strip (market, portfolio totals): label over value, side by side. */
 .rows.stat-line {
   display: flex;

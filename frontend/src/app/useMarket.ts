@@ -6,7 +6,7 @@ export const useConfig = (): Loadable<AppConfig> =>
   useApi((a) => a.config(), "config", { pollMs: 30_000 });
 
 /** The protocol's published price (spec 4.3); re-read every 30 s so staleness shows. */
-export const usePrice = (): Loadable<PriceView> =>
+export const usePrice = (): Loadable<PriceView | null> =>
   useApi((a) => a.price(), "price", { pollMs: 30_000, keepStale: false });
 
 /** Stake pools for the Lend form's Advanced section and "Change pool". */

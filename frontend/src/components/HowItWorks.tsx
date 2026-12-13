@@ -51,7 +51,7 @@ export function HowItWorks({ close }: { close: () => void }) {
             ]}
           />
         </div>
-        {price.state === "ready" && (
+        {price.state === "ready" && price.data !== null && (
           <p className="small muted">
             Today: 1 ADA = {price.data.adaPrice.toFixed(2)} tUSDC
           </p>

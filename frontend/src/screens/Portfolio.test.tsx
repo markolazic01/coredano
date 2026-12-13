@@ -261,7 +261,7 @@ describe("Portfolio", () => {
     });
   });
 
-  it("syncing: says a recent change may take a minute", async () => {
+  it("syncing: stays quiet (no catching-up line)", async () => {
     const { portfolioOf, wire, MOCK_ADDRESS } =
       await import("../lib/api/mocks/fixtures");
     server.use(
@@ -272,9 +272,9 @@ describe("Portfolio", () => {
       ),
     );
     renderApp("/portfolio", { wallet: fakeWallet() });
-    expect(
-      await screen.findByText(/Catching up with the chain\./),
-    ).toBeInTheDocument();
+    await screen.findByRole("heading", { level: 1 });
+    // Owner, 13 Dec: syncing shows nothing extra; the list just updates.
+    expect(screen.queryByText(/Catching up with the chain/)).toBeNull();
   });
 
   it("error: plain cause and Retry", async () => {

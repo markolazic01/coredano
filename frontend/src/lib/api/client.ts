@@ -117,7 +117,14 @@ export function createApiClient(
   return {
     health: () => request(healthSchema, "/api/health"),
     config: () => request(configSchema, "/api/config"),
-    price: () => request(priceViewSchema, "/api/price"),
+    // null: no price record indexed yet. A normal state (the app treats it like a stale
+    // price), so an older backend's 503 price_unavailable is read the same way.
+    price: () =>
+      request(priceViewSchema.nullable(), "/api/price").catch((e: unknown) => {
+        if (e instanceof ApiError && e.code === "price_unavailable")
+          return null;
+        throw e;
+      }),
     offers: (q: OfferQuery = {}) =>
       request(offersSchema, `/api/offers${query({ ...q })}`),
     positions: (q: { state?: string; limit?: number; cursor?: string } = {}) =>

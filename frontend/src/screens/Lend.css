@@ -188,11 +188,6 @@
   color: var(--muted);
   font-size: 13px;
 }
-/* The (i) at the end of a summary row opens leftward, inside the card. */
-.lend-summary .yl-kv .tip-pop {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
-}
 
 /* ---------- Your offers ---------- */
 .lend-offers {

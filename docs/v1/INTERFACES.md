@@ -441,7 +441,7 @@ interface PriceView {
 |---|---|
 | `GET /api/health` | `{ ok, network, tip: { slot, time } \| null, indexer: IndexerReport, priceUpdater: { state: "off" \| "ok" \| "error", lastRunAt, lastError } }` |
 | `GET /api/config` | `{ network, dayMs, deployment, settings: SettingsView, presets: { termDays: [30,90,180], ratioBps: [25000,30000,40000] }, risk: RiskTable, stakingRateEstimatePct, epochLengthMs, explorerUrl \| null }` (`RiskTable` = the `rows` of risk.json, camelCased; `SettingsView` = `ProtocolSettings` with bigints as strings) |
-| `GET /api/price` | `PriceView`, or 503 `price_unavailable` before the first record |
+| `GET /api/price` | `PriceView`, or `null` before the first record is indexed (a normal state; the app treats it like a stale price) |
 | `GET /api/offers?ratio=&termDays=&end=&minAmount=&maxAmount=` | `{ offers: OfferRow[], price: PriceView \| null, syncing }`; `OfferRow = PositionView & { quote: { collateralLovelace: string; priceAsOf: number } \| null }` (phase `waiting` only; `quote` null without a fresh price) |
 | `GET /api/positions?state=&limit=&cursor=` | `{ positions: PositionView[], next: string \| null, syncing }` |
 | `GET /api/positions/:id` | `PositionView & { events: EventView[] }`, 404 `not_found` |

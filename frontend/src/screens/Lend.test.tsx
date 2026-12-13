@@ -11,6 +11,7 @@ import {
   MOCK_LOAN_ADDRESS,
   MOCK_NEW_POSITION_ID,
   MOCK_PAYOUT,
+  priceFixture,
 } from "../lib/api/mocks/fixtures";
 import type { NewTerms, WalletInputs } from "../lib/tx/builders";
 import { mockTxBuilders } from "../lib/tx/builders";
@@ -400,6 +401,27 @@ describe("Lend: the form states", () => {
     expect(
       within(screen.getByTestId("lock")).getByRole("button"),
     ).toHaveAccessibleDescription(/^No published price yet/);
+  });
+
+  it("no published price (null, the backend's normal answer): no error, the lock is set later", async () => {
+    server.use(
+      http.get(`${TEST_API}/api/price`, () => HttpResponse.json(null)),
+    );
+    renderApp("/lend");
+    await screen.findByRole("form", { name: "New offer" });
+    expect(await screen.findByText("Set when they borrow")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a stale price: no global banner (owner, 13 Dec); only Borrow says it, in its own line", async () => {
+    server.use(
+      http.get(`${TEST_API}/api/price`, () =>
+        HttpResponse.json({ ...priceFixture, fresh: false }),
+      ),
+    );
+    renderApp("/lend");
+    await screen.findByRole("form", { name: "New offer" });
+    expect(screen.queryByText(/The price is being updated/)).toBeNull();
   });
 
   it("devnet: terms are in network days, with the footnote", async () => {

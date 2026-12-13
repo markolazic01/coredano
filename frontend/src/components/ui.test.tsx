@@ -8,7 +8,7 @@ describe("InfoTip (owner decision, 12 Dec: explanations in a tip, not inline)", 
     render(<InfoTip label="Risk">Covered unless ADA falls a lot.</InfoTip>);
     const btn = screen.getByRole("button", { name: "About Risk" });
     expect(btn).toHaveAccessibleDescription("Covered unless ADA falls a lot.");
-    expect(screen.getByRole("tooltip", { hidden: true })).not.toBeVisible();
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
   it("opens on keyboard focus and closes on Escape without closing what is around it", async () => {
@@ -22,7 +22,7 @@ describe("InfoTip (owner decision, 12 Dec: explanations in a tip, not inline)", 
     expect(screen.getByRole("button", { name: "About Risk" })).toHaveFocus();
     expect(screen.getByRole("tooltip")).toBeVisible();
     await userEvent.keyboard("{Escape}");
-    expect(screen.getByRole("tooltip", { hidden: true })).not.toBeVisible();
+    expect(screen.queryByRole("tooltip")).toBeNull();
     expect(outer).not.toHaveBeenCalled();
     // A second Escape, with the tip closed, reaches the sheet.
     await userEvent.keyboard("{Escape}");
@@ -38,7 +38,7 @@ describe("InfoTip (owner decision, 12 Dec: explanations in a tip, not inline)", 
     expect(screen.getByRole("tooltip")).toBeVisible();
     await userEvent.unhover(btn);
     await userEvent.click(document.body);
-    expect(screen.getByRole("tooltip", { hidden: true })).not.toBeVisible();
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 });
 

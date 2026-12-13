@@ -1,6 +1,6 @@
 import { useDeps } from "./deps";
 import { useApi } from "./useApi";
-import { useConfig, usePrice } from "./useMarket";
+import { useConfig } from "./useMarket";
 import { useWallet } from "./wallet";
 
 /** How far behind the chain tip the indexer may be before we say so. */
@@ -50,7 +50,6 @@ export function Banners() {
       : env.network === "preview"
         ? "Preview"
         : "Preprod";
-  const price = usePrice();
   const hs = healthState(health, now());
   return (
     <div className="banners">
@@ -82,20 +81,9 @@ export function Banners() {
           New loans are paused. Existing loans are not affected.
         </div>
       )}
-      {price.state === "ready" && !price.data.fresh && (
-        <div className="banner" role="status">
-          The price is being updated. New loans wait until it is fresh; existing
-          loans are not affected.
-        </div>
-      )}
       {hs === "unreachable" && (
         <div className="banner" role="status">
           Can't reach the YieldLoan server. Showing the last numbers we had.
-        </div>
-      )}
-      {hs === "behind" && (
-        <div className="banner" role="status">
-          Catching up with the chain. Numbers may be a few minutes old.
         </div>
       )}
     </div>

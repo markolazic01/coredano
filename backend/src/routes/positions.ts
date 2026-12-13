@@ -112,9 +112,9 @@ export function positionRoutes(app: Hono, deps: PositionRoutesDeps): void {
   app.get("/api/price", (c) => {
     const ctx = context();
     const state = price();
-    if (state === null) {
-      throw new ApiError(503, "price_unavailable", "no protocol price record on chain yet");
-    }
+    // No record indexed yet (a fresh deployment, or the indexer just started) is a normal
+    // state, not an error: null, and the app treats it like a stale price.
+    if (state === null) return c.json(null);
     return c.json(priceView(state, ctx));
   });
 

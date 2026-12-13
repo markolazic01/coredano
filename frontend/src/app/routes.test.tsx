@@ -127,7 +127,7 @@ describe("health bar (DATA-2)", () => {
     ).toBeInTheDocument();
   });
 
-  it("says when the indexer is behind the chain", async () => {
+  it("stays quiet when the indexer is behind the chain", async () => {
     server.use(
       http.get(`${TEST_API}/api/health`, () =>
         HttpResponse.json({
@@ -138,12 +138,12 @@ describe("health bar (DATA-2)", () => {
       ),
     );
     renderApp("/");
-    expect(
-      await screen.findByText(/Catching up with the chain/),
-    ).toBeInTheDocument();
+    await screen.findByRole("heading", { level: 1 });
+    // Owner, 13 Dec: no banner for an indexer that is catching up; the data just updates.
+    expect(screen.queryByText(/Catching up with the chain/)).toBeNull();
   });
 
-  it("says when the backend reports the indexer stale (API-1)", async () => {
+  it("stays quiet when the backend reports the indexer stale (API-1)", async () => {
     server.use(
       http.get(`${TEST_API}/api/health`, () =>
         HttpResponse.json({
@@ -155,8 +155,8 @@ describe("health bar (DATA-2)", () => {
       ),
     );
     renderApp("/");
-    expect(
-      await screen.findByText(/Catching up with the chain/),
-    ).toBeInTheDocument();
+    await screen.findByRole("heading", { level: 1 });
+    // Owner, 13 Dec: no banner for an indexer that is catching up; the data just updates.
+    expect(screen.queryByText(/Catching up with the chain/)).toBeNull();
   });
 });

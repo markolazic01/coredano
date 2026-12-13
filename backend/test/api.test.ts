@@ -180,10 +180,10 @@ describe("GET /api/price (SM-PR01, NP-18)", () => {
     expect(p.pending).toEqual({ num: "460000", den: "1", applyAt: NOW + 60_000 });
   });
 
-  it("answers 503 price_unavailable before any record is indexed", async () => {
+  it("answers null (200) before any record is indexed: a normal state, not an error", async () => {
     const { status, body } = await get(market({ price: null }), "/api/price");
-    expect(status).toBe(503);
-    expect(errorSchema.parse(body).error.code).toBe("price_unavailable");
+    expect(status).toBe(200);
+    expect(body).toBeNull();
   });
 });
 

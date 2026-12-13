@@ -110,7 +110,7 @@ function PortfolioBody({
         </>
       }
     >
-      {({ items, syncing }) => {
+      {({ items }) => {
         if (items.length === 0) {
           return (
             <>
@@ -192,14 +192,6 @@ function PortfolioBody({
                 )}
               </dl>
             </div>
-            {syncing && (
-              <p className="pf-sync" role="status">
-                Catching up with the chain.
-                <InfoTooltip label="syncing">
-                  A recent change may take a minute to show.
-                </InfoTooltip>
-              </p>
-            )}
             <NeedsYou cards={needsYou(cards)} ctx={ctx} />
             <Positions cards={cards} ctx={ctx} />
           </>

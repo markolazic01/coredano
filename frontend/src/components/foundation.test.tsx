@@ -8,7 +8,7 @@ import { Button, CloseButton } from "./Button";
 import { Card } from "./Card";
 import { Dot, FilterChip, StatusChip } from "./Chip";
 import { ConfirmMoment } from "./ConfirmMoment";
-import { InfoTooltip } from "./InfoTooltip";
+import { InfoTooltip, placeTip } from "./InfoTooltip";
 import { LabelValue, LabelValues } from "./LabelValue";
 import { Logo, LogoMark } from "./Logo";
 import { Ribbon } from "./Ribbon";
@@ -89,30 +89,31 @@ describe("InfoTooltip", () => {
       <InfoTooltip label="the window">Repay any time in 7 days.</InfoTooltip>,
     );
     const btn = screen.getByRole("button", { name: "About the window" });
-    const tip = screen.getByRole("tooltip", { hidden: true });
-    expect(tip).not.toBeVisible();
+    expect(screen.queryByRole("tooltip")).toBeNull();
     await userEvent.tab();
     expect(btn).toHaveFocus();
-    expect(tip).toBeVisible();
+    expect(screen.getByRole("tooltip")).toBeVisible();
     expect(btn).toHaveAccessibleDescription("Repay any time in 7 days.");
     await userEvent.keyboard("{Escape}");
-    expect(tip).not.toBeVisible();
+    expect(screen.queryByRole("tooltip")).toBeNull();
     await userEvent.click(btn);
-    expect(tip).toBeVisible();
+    expect(screen.getByRole("tooltip")).toBeVisible();
     fireEvent.blur(btn);
-    expect(tip).not.toBeVisible();
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
-  it("opens on hover and leftward at the end of a line", async () => {
+  it("opens on hover, rendered on the page body so no card clips it", async () => {
     const { container } = render(
       <InfoTooltip label="x" align="end">
         Text
       </InfoTooltip>,
     );
-    expect(container.firstChild).toHaveClass("tip", "tip--end");
+    expect(screen.queryByRole("tooltip")).toBeNull();
     await userEvent.hover(screen.getByRole("button"));
     expect(screen.getByRole("tooltip")).toBeVisible();
+    // Not inside the (i)'s own wrapper: a card that clips its overflow can't cut it off.
+    expect(container.querySelector(".tip [role=tooltip]")).toBeNull();
     await userEvent.unhover(screen.getByRole("button"));
-    expect(screen.getByRole("tooltip", { hidden: true })).not.toBeVisible();
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 });
 
@@ -343,5 +344,44 @@ describe("axe: the shared components together", () => {
       resultTypes: ["violations"],
     });
     expect(r.violations.map((v) => v.id)).toEqual([]);
+  });
+});
+
+describe("placeTip: the tip always stays inside the window", () => {
+  const view = { width: 400, height: 800 };
+  const tip = { width: 260, height: 60 };
+  it("opens below the (i), aligned to its left", () => {
+    expect(
+      placeTip(
+        { left: 100, right: 120, top: 100, bottom: 120 },
+        tip,
+        view,
+        "start",
+      ),
+    ).toEqual({ left: 90, top: 128 });
+  });
+  it("is pushed back inside when it would run off the left or right edge", () => {
+    expect(
+      placeTip({ left: 2, right: 22, top: 0, bottom: 20 }, tip, view, "end")
+        .left,
+    ).toBe(8);
+    expect(
+      placeTip(
+        { left: 380, right: 400, top: 0, bottom: 20 },
+        tip,
+        view,
+        "start",
+      ).left,
+    ).toBe(132);
+  });
+  it("flips above when there is no room below", () => {
+    expect(
+      placeTip(
+        { left: 100, right: 120, top: 760, bottom: 780 },
+        tip,
+        view,
+        "start",
+      ).top,
+    ).toBe(692);
   });
 });

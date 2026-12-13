@@ -43,8 +43,27 @@ describe("api client against the mocks (INTERFACES 4)", () => {
 
   it("reads the published price as a fraction", async () => {
     const p = await api.price();
-    expect(p.num).toBe(620_000n);
-    expect(p.fresh).toBe(true);
+    expect(p?.num).toBe(620_000n);
+    expect(p?.fresh).toBe(true);
+  });
+
+  it("reads no price record yet as null, from null or an older backend's 503", async () => {
+    server.use(http.get(`${BASE}/api/price`, () => HttpResponse.json(null)));
+    expect(await api.price()).toBeNull();
+    server.use(
+      http.get(`${BASE}/api/price`, () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "price_unavailable",
+              message: "no protocol price record on chain yet",
+            },
+          },
+          { status: 503 },
+        ),
+      ),
+    );
+    expect(await api.price()).toBeNull();
   });
 
   it("offers: only waiting positions, each with a quote, amounts as bigint", async () => {

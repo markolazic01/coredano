@@ -244,10 +244,10 @@ describe("the sheet: review", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "About Liquidation" }),
     );
-    expect(within(dialog).getByRole("tooltip")).toBeVisible();
+    expect(screen.getByRole("tooltip")).toBeVisible();
     await userEvent.keyboard("{Escape}");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(within(dialog).queryByRole("tooltip")).toBeNull();
+    expect(screen.queryByRole("tooltip")).toBeNull();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

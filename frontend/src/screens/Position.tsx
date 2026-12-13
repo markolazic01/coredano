@@ -128,7 +128,7 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
   const { viewer, items } = useViewer(p.id);
   const price = usePrice();
   const quotePrice =
-    price.state === "ready" && price.data.fresh ? price.data : null;
+    price.state === "ready" && price.data?.fresh === true ? price.data : null;
   const { decimals, ticker } = config.principal;
   const dayMs = config.dayMs;
   const side: Side | null = viewer.lender
