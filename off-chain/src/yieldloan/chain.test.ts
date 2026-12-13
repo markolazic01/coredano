@@ -77,7 +77,7 @@ describe("network and horizon", () => {
 });
 
 describe("Settings and price by NFT", () => {
-  it("not-deployed without the NFT, with two, or with a malformed datum", async () => {
+  it("not-deployed with two NFTs or a malformed datum; none found is a chain error to retry", async () => {
     const chain = new FakeChain(0, settings, priceAt(0));
     const ctx = chain.ctx();
     expect((await readSettings(ctx)).settings).toEqual(settings);
@@ -88,7 +88,7 @@ describe("Settings and price by NFT", () => {
     expect((await refused(readSettings(ctx))).code).toBe("not-deployed");
     for (const [k, u] of chain.live)
       if (u.output.address === deployment.settings.address) chain.live.delete(k);
-    expect((await refused(readSettings(ctx))).code).toBe("not-deployed");
+    expect((await refused(readSettings(ctx))).code).toBe("chain");
     chain.add(withDatum(real, cborOf(con(0))));
     expect((await refused(readSettings(ctx))).code).toBe("not-deployed");
   });

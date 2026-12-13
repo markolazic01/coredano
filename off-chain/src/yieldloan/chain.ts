@@ -120,7 +120,11 @@ async function holderOf(ctx: Ctx, address: string, unit: Unit, what: string): Pr
   const found = await chainCall(what, () => ctx.fetcher.fetchAddressUTxOs(address, unit));
   const holders = found.filter((u) => quantityOf(u, unit) === 1n);
   const [utxo] = holders;
-  if (utxo === undefined || holders.length > 1) {
+  // MeshJS's Blockfrost provider answers [] on any HTTP error, so none found is a failed read, not a missing deployment.
+  if (utxo === undefined) {
+    throw new YieldLoanError("chain", `the chain did not answer: no UTxO holds the ${what} NFT`);
+  }
+  if (holders.length > 1) {
     throw new YieldLoanError("not-deployed", `no single unspent UTxO holds the ${what} NFT`);
   }
   return utxo;

@@ -398,7 +398,7 @@ describe("NP and EC rows", () => {
     const fake = s.chain.fund(deployment.price.address, { lovelace: 5_000_000n });
     s.chain.setPriceUtxo(fake);
     const error = await refused(buildTake(s.ctx, { ...s.wallet("borrower"), positionId: id }));
-    expect(error.code).toBe("not-deployed");
+    expect(error.code).toBe("chain");
   });
 
   it("NP-19 a Settings change after Take does not move the loan's repay window", async () => {
