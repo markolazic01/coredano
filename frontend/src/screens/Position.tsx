@@ -49,6 +49,7 @@ import {
   actionsFor,
   chipOf,
   NEEDS_FORM,
+  NOTICE_MARGIN_MS,
   noticesOf,
   phaseAt,
   primaryAction,
@@ -746,7 +747,7 @@ function LoanClock({
               },
               {
                 label: "Notice by",
-                value: formatWhen(r.noticeBy, dayMs),
+                value: formatWhen(r.noticeBy - NOTICE_MARGIN_MS, dayMs),
                 tip: "Notice by then ends it at the next renewal.",
               },
             ]}

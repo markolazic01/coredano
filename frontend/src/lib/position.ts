@@ -16,6 +16,13 @@ export const slotFloor = (t: number): number =>
 export const takeClosed = (expiresAt: number | null, now: number): boolean =>
   expiresAt !== null && slotFloor(expiresAt) - now < SUBMIT_MARGIN_MS;
 
+/** The SDK times a notice from its transaction's upper bound, up to this long after it is built (off-chain TTL_MS). */
+export const NOTICE_MARGIN_MS = 180_000;
+
+/** The last moment notice still ends the loan at `periodEnd`, with the SDK's validity window allowed for (spec 12.6). */
+export const noticeDeadline = (periodEnd: number, noticeMs: number): number =>
+  periodEnd - noticeMs - NOTICE_MARGIN_MS;
+
 export type Side = "lender" | "borrower";
 
 /** Who is looking: the token(s) the wallet holds for this position. */
@@ -385,14 +392,15 @@ export function statusOf(
     case "running": {
       const opened = v.openedAt ?? c.now;
       const next = nextPeriodEnd(opened, v.terms.termMs, c.now);
-      const noticeBy = v.clock ? next - v.clock.noticeMs : next;
+      const noticeMs = v.clock?.noticeMs ?? 0;
+      const noticeBy = noticeDeadline(next, noticeMs);
       const dueIfNow = v.clock
-        ? noticeDue(opened, v.terms.termMs, v.clock.noticeMs, c.now)
+        ? noticeDue(opened, v.terms.termMs, noticeMs, c.now + NOTICE_MARGIN_MS)
         : next;
-      // Spec 4.1 (Renewable): "Renews on [next period end]; give notice by [period end - notice]".
-      // After this period's notice date, the date shown is the next period end notice can still reach.
+      // Spec 4.1 (Renewable): "Renews on [next period end]; give notice by [period end - notice]",
+      // less the SDK's validity window. Past it, the date shown is the next one notice can still reach.
       const reachableBy =
-        noticeBy > c.now ? noticeBy : dueIfNow - (next - noticeBy);
+        noticeBy > c.now ? noticeBy : noticeDeadline(dueIfNow, noticeMs);
       return {
         pill: "Renewing",
         tone: "ok",

@@ -33,6 +33,8 @@ import {
   timelineOf,
   viewerOf,
   type Side,
+  NOTICE_MARGIN_MS,
+  noticeDeadline,
 } from "./position";
 
 const DAY = 86_400_000;
@@ -610,6 +612,31 @@ describe("statusOf: every state has words (spec 7: no blank states)", () => {
     expect(row(statusOf(v, "lender", true, sctx), "Notice by")).toBe(
       "17 Dec 2026",
     );
+  });
+
+  it("SM-N01 Notice by leaves room for the SDK's validity window", () => {
+    const v = view("lender-running");
+    const end = v.renewal?.nextPeriodEnd ?? 0;
+    const noticeMs = v.clock?.noticeMs ?? 0;
+    expect(noticeDeadline(end, noticeMs)).toBe(
+      end - noticeMs - NOTICE_MARGIN_MS,
+    );
+    // At the deadline, notice built now still lands on this period end (its upper bound is at most now + margin).
+    const at = noticeDeadline(end, noticeMs);
+    expect(
+      noticeDue(
+        v.openedAt ?? 0,
+        v.terms.termMs,
+        noticeMs,
+        at + NOTICE_MARGIN_MS,
+      ),
+    ).toBe(end);
+    // One instant later the card already points at the next period's deadline.
+    const tipAfter = statusOf(v, "lender", true, {
+      ...sctx,
+      now: at + 1,
+    }).rows.find((r) => r.label === "Notice by")?.tip;
+    expect(tipAfter).toMatch(/^Notice given now makes it due on/);
   });
 
   it("closed after repayment or default says so", () => {
