@@ -39,3 +39,25 @@ export function fundsOf(utxos: UTxO[], principalUnit: string): Funds {
     hasCollateral: pickCollateral(utxos) !== undefined,
   };
 }
+
+/** How long the app waits for a wallet to list a transaction it just submitted (TX-8). */
+export const WALLET_CATCH_UP_MS = 300_000;
+
+export interface Awaited {
+  txHash: string;
+  /** after this the app stops waiting (the transaction dropped, or the wallet lists no change) */
+  until: number;
+}
+
+/**
+ * TX-8: the submitted transactions whose change the wallet does not list yet. While any is
+ * left, its UTxO set may still hold the inputs that transaction spent, so its figures are stale.
+ */
+export function behind(
+  utxos: UTxO[],
+  awaited: Awaited[],
+  now: number,
+): Awaited[] {
+  const seen = new Set(utxos.map((u) => u.input.txHash));
+  return awaited.filter((a) => now < a.until && !seen.has(a.txHash));
+}

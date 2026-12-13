@@ -76,10 +76,12 @@ Settings `paused` blocks only Create and Take.
 |---|---|---|
 | `oc/create` `oc/take` `oc/repay` `oc/claim` `oc/notice` `oc/payouts` `oc/close` `oc/mint` `oc/general` `oc/props` | `on-chain/lib/yieldloan/tests/<name>.ak` | 1a |
 | `oc/stake-register` `oc/stake-delegate` `oc/stake-withdraw` `oc/stake-deregister` | `on-chain/lib/stake/tests/<name minus "stake-">.ak` | 1b |
+| `oc/attacks` | `on-chain/lib/yieldloan/tests/attacks.ak` (SEC-* attacks by mutation; NP-20 several position tokens in one wallet) | verify |
 | `oc/security` | `on-chain/lib/yieldloan/tests/security.ak` (security review regressions) | verify |
 | `oc/price` `oc/admin` | `on-chain/lib/price/tests/<name>.ak` | 1b |
 | `oc/settings` | `on-chain/validators/settings.ak` (inline tests) | 1b |
 | `sdk/model` | `off-chain/src/yieldloan/lifecycle*.model.test.ts` (Create and Take in `lifecycle`, Repay / ClaimDefault / GiveNotice in `lifecycle-loan`, SetPayouts, SM-G and the NP / EC rows in `lifecycle-rows`) and `flows.model.test.ts`: an executable model of 4.1 / 4.2 with a clock; every builder's guard is checked against it (pass and refuse) | 1c |
+| `sdk/holdings` | `off-chain/src/yieldloan/holdings.model.test.ts`: a wallet holding several position tokens (both sides, several per UTxO, fast-check over groupings) acts on or transfers one; every other token stays put, and each built transaction passes the compiled scripts | 1c |
 | `sdk/stake` | `off-chain/src/yieldloan/stake.model.test.ts` | 1c |
 | `sdk/codec` | `off-chain/src/yieldloan/codec.test.ts` (round trips + byte vectors shared with `oc/general`) | 1c |
 | `dn/neg` | `off-chain/test/v1/negative.integration.test.ts`: adversarial transactions on the devnet. Each test builds the honest SDK transaction, changes one part (`BuiltTx.parts`, `rebuild`) and expects two refusals: local evaluation, and the node with `evaluator: null` (section 8.9). Helpers: `off-chain/test/v1/harness.ts` | 1c |
@@ -240,6 +242,7 @@ Spec 4.1 "Never possible" (NP-01 to NP-12), plus the stake and price negatives t
 | NP-17 | A reward withdrawal without the treasury share | SM-S08 | oc/stake-withdraw | sdk/stake | dn/neg |
 | NP-18 | Taking an offer against a price record without the `price_nft` | SM-T04 | oc/take | sdk/model | dn/neg |
 | NP-19 | The Settings admin changing a running loan's dates (window, grace, notice are copied into `clock`) | SM-T07, SM-R02, SM-N03 | oc/repay, oc/notice | sdk/model | — |
+| NP-20 | Acting on one position (any action, or transferring one side) moving, burning, locking or re-minting another position token the same wallet holds: other loans' tokens, the other side of the same loan, several tokens in one UTxO | the exact mint / burn of every action, `output: tokens` / `same value` / `create: Offer tokens` on the position output; the SDK returns every untouched token as change | oc/attacks | sdk/holdings | — |
 
 ## 6. Edge cases, EC-*
 

@@ -169,10 +169,6 @@ export function describeTx(
             label: "Your share",
             value: lenderShareText(config.settings.treasuryShareBps),
           },
-          {
-            label: "Least ADA locked",
-            value: formatAda(t.minCollateralLovelace),
-          },
           { label: "Rewards to", value: payoutText(t.rewardsTo) },
           { label: "Repayments to", value: payoutText(t.proceedsTo) },
           { label: "Stake deposit", value: "2 ADA, back on close" },

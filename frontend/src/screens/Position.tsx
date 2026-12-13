@@ -1,3 +1,4 @@
+import { usePortfolio } from "../app/usePortfolio";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { useTx } from "../app/txContext";
@@ -63,6 +64,13 @@ import {
   type Viewer,
 } from "../lib/position";
 import { END_TEXT, termWords } from "../lib/terms";
+import type { TxAction } from "../lib/tx/summary";
+import {
+  checkFunds,
+  fundsReason,
+  type FundsState,
+  type Units,
+} from "../lib/wallet/needs";
 import { RoleToken } from "./Portfolio";
 import "./Position.css";
 
@@ -123,11 +131,7 @@ export default function Position() {
 function useViewer(id: string): { viewer: Viewer; items: PortfolioItem[] } {
   const { wallet } = useWallet();
   const address = wallet?.address ?? null;
-  const portfolio = useApi(
-    (a) => a.portfolio(address === null ? [] : [address]),
-    address === null ? null : `portfolio:${address}`,
-    { pollMs: 20_000 },
-  );
+  const portfolio = usePortfolio(address);
   const items =
     portfolio.state === "ready"
       ? portfolio.data.items.filter((i) => i.positionId === id)
@@ -139,7 +143,7 @@ const ACCRUING = new Set(["running", "before-window", "repay-window", "grace"]);
 
 function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
   const now = useNow();
-  const { wallet } = useWallet();
+  const { wallet, funds } = useWallet();
   const { viewer, items } = useViewer(p.id);
   const price = usePrice();
   const quotePrice =
@@ -163,12 +167,28 @@ function PositionBody({ p, config }: { p: PositionDetail; config: AppConfig }) {
   });
   const chip = chipOf(p, side, current, now, dayMs, p.events);
   const phase = phaseAt(p, now);
-  const acts = actionsFor(p, viewer, {
+  const raw = actionsFor(p, viewer, {
     now,
     dayMs,
     address: wallet?.address ?? null,
     paused: config.settings.paused,
   });
+  const gate =
+    (s: Side | null) =>
+    (list: ActionState[]): ActionState[] =>
+      list.map((a) =>
+        gateFunds(
+          a,
+          txActionOf(a.id, p, s, quotePrice),
+          funds,
+          config.principal,
+        ),
+      );
+  const acts = {
+    lender: gate("lender")(raw.lender),
+    borrower: gate("borrower")(raw.borrower),
+    anyone: gate(side)(raw.anyone),
+  };
   const unitOf = (s: Side) =>
     items.find((i) => i.side === s && (s === "lender" || i.current))?.unit ??
     null;
@@ -641,10 +661,6 @@ function History({
           },
           { label: "Collateral", value: ratioText(p.terms.ratioBps) },
           {
-            label: "Least ADA locked",
-            value: formatAda(p.terms.minCollateralLovelace),
-          },
-          {
             label: "Rewards to",
             value:
               p.terms.rewardsTo === null
@@ -951,6 +967,77 @@ function ActionButton({
 
 const NOTE: Partial<Record<ActionId, string>> = { transfer: "send or sell" };
 
+/** The transaction each button starts; null for the in-page forms and the SDK-only actions. */
+export function txActionOf(
+  id: ActionId,
+  p: PositionDetail,
+  side: Side | null,
+  price: PriceView | null,
+): TxAction | null {
+  switch (id) {
+    case "take":
+      return {
+        kind: "take",
+        offer: {
+          ...p,
+          quote:
+            price === null
+              ? null
+              : {
+                  collateralLovelace: collateralFor(
+                    p.terms.principalAmount,
+                    p.terms.ratioBps,
+                    p.terms.minCollateralLovelace,
+                    price,
+                  ),
+                  priceAsOf: price.asOf,
+                },
+        },
+      };
+    case "repay":
+    case "claim":
+    case "close":
+    case "withdraw":
+      return { kind: id, position: p };
+    case "giveNotice":
+      return { kind: "giveNotice", position: p, as: side ?? "lender" };
+    // FUNDS-1: the forms' own sends; their wallet needs do not depend on the fields
+    case "setPayouts":
+      return {
+        kind: "setPayouts",
+        position: p,
+        rewardsTo: null,
+        proceedsTo: null,
+      };
+    case "transfer":
+      return {
+        kind: "transfer",
+        position: p,
+        side: side ?? "lender",
+        unit: "",
+        to: "",
+      };
+    case "changePool":
+    case "changeVote":
+      return null;
+  }
+}
+
+/** FUNDS-1: an enabled button whose transaction the wallet cannot pay for is off, and says which asset. */
+export function gateFunds(
+  a: ActionState,
+  tx: TxAction | null,
+  funds: FundsState | null,
+  units: Units,
+): ActionState {
+  if (!a.enabled || tx === null || funds === null) return a;
+  const c = checkFunds(tx, funds);
+  // a take without a fresh price opens the sheet, which prices it at signing
+  return c.kind === "ok" || c.kind === "no-quote"
+    ? a
+    : { ...a, enabled: false, reason: fundsReason(c, units) };
+}
+
 function useRun(
   p: PositionDetail,
   side: Side | null,
@@ -959,45 +1046,12 @@ function useRun(
 ) {
   const { start } = useTx();
   return (id: ActionId) => {
-    switch (id) {
-      case "take":
-        start({
-          kind: "take",
-          offer: {
-            ...p,
-            quote:
-              price === null
-                ? null
-                : {
-                    collateralLovelace: collateralFor(
-                      p.terms.principalAmount,
-                      p.terms.ratioBps,
-                      p.terms.minCollateralLovelace,
-                      price,
-                    ),
-                    priceAsOf: price.asOf,
-                  },
-          },
-        });
-        return;
-      case "repay":
-      case "claim":
-      case "close":
-      case "withdraw":
-        start({ kind: id, position: p });
-        return;
-      case "giveNotice":
-        start({ kind: "giveNotice", position: p, as: side ?? "lender" });
-        return;
-      case "setPayouts":
-      case "transfer":
-        open(id);
-        return;
-      case "changePool":
-      case "changeVote":
-        // Not offered in the app: the SDK keeps them.
-        return;
+    if (id === "setPayouts" || id === "transfer") {
+      open(id);
+      return;
     }
+    const tx = txActionOf(id, p, side, price);
+    if (tx) start(tx);
   };
 }
 

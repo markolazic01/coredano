@@ -1,8 +1,8 @@
+import { usePortfolio } from "../app/usePortfolio";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useDeps } from "../app/deps";
 import { useTx } from "../app/txContext";
-import { useApi } from "../app/useApi";
 import { useConfig, usePools, usePrice } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
 import { AmountInput } from "../components/AmountInput";
@@ -162,7 +162,13 @@ function LendBody({ config }: { config: AppConfig }) {
     proceedsTo: proceedsAddr,
     pool,
     loanAddress: config.deployment.loan.address,
-    wallet: wallet ? { principalBalance: balance } : null,
+    wallet: wallet
+      ? {
+          principalBalance: balance,
+          lovelace:
+            funds?.state === "ready" ? funds.data.spendableLovelace : null,
+        }
+      : null,
   });
   const problem = amountProblem({
     text: amount,
@@ -249,6 +255,7 @@ function LendBody({ config }: { config: AppConfig }) {
             hint={amountHint}
           />
           {check.kind === "exceeds-balance" && <FaucetNudge asset="usdc" />}
+          {check.kind === "exceeds-ada" && <FaucetNudge asset="ada" />}
           <div className="lend-field">
             <h2 className="lend-label">Term</h2>
             <SegmentedControl
@@ -567,9 +574,7 @@ function YourOffers({
   config: AppConfig;
 }) {
   const { now } = useDeps();
-  const mine = useApi((a) => a.portfolio([address]), `portfolio:${address}`, {
-    pollMs: 20_000,
-  });
+  const mine = usePortfolio(address);
   const { decimals, ticker } = config.principal;
   return (
     <section className="lend-offers" aria-label="Your offers">

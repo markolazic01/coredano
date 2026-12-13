@@ -111,3 +111,12 @@
   border-top: 0;
   padding-top: 0;
 }
+
+/* FUNDS-1: a wallet tile the action is short of */
+.txs-tile--short .txs-tile-value,
+.txs-tile-short {
+  color: var(--danger);
+}
+.txs-tile-short {
+  font-size: 0.85em;
+}

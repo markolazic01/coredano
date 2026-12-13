@@ -18,6 +18,15 @@ import {
 } from "../lib/tx/machine";
 import { describeTx, type TxAction, type TxSummary } from "../lib/tx/summary";
 import { termWords } from "../lib/terms";
+import {
+  assetName,
+  checkFunds,
+  figure,
+  fundsReason,
+  needOf,
+  type Asset,
+  type FundsCheck,
+} from "../lib/wallet/needs";
 import { Button } from "./Button";
 import { ConfirmMoment } from "./ConfirmMoment";
 import { ErrorMessage } from "./ErrorMessage";
@@ -94,7 +103,7 @@ function SheetBody({
   config: AppConfig;
   close: () => void;
 }) {
-  const { state, sign, start } = useTx();
+  const { state, start } = useTx();
   switch (sheet.kind) {
     case "review":
       return (
@@ -118,9 +127,9 @@ function SheetBody({
     case "declined":
       return (
         <Ending tone="neutral" text="Declined. Nothing was sent.">
-          <Button importance="primary" wide onClick={sign}>
+          <SignButton action={sheet.action} config={config}>
             Try again
-          </Button>
+          </SignButton>
         </Ending>
       );
     case "taken":
@@ -144,9 +153,9 @@ function SheetBody({
       return (
         <>
           <ErrorMessage error={sheet.error} />
-          <Button importance="primary" wide onClick={sign}>
+          <SignButton action={sheet.action} config={config}>
             Try again
-          </Button>
+          </SignButton>
         </>
       );
     case "tracking": {
@@ -408,7 +417,7 @@ function Review({
   close: () => void;
 }) {
   const { wallet, funds, machine, open } = useWallet();
-  const { sign, pending } = useTx();
+  const { pending } = useTx();
   const offerId = action.kind === "take" ? action.offer.id : null;
   const book = useApi((a) => a.offers(), offerId ? "offers" : null, {
     pollMs: 20_000,
@@ -450,18 +459,20 @@ function Review({
             : stale
               ? "Price updating. Try again in a minute."
               : null;
+  const fc = checkFunds(action, funds);
   return (
     <div className="review">
       {action.kind === "take" && (
-        <>
-          <TakeHero offer={fresh ?? action.offer} config={config} />
-          <BeforeAfter
-            offer={fresh ?? action.offer}
-            config={config}
-            funds={funds}
-          />
-        </>
+        <TakeHero offer={fresh ?? action.offer} config={config} />
       )}
+      <WalletTiles
+        action={
+          action.kind === "take" && fresh ? { ...action, offer: fresh } : action
+        }
+        check={fc}
+        config={config}
+        funds={funds}
+      />
       <LabelValues rows={summary.rows} label="Summary" closed />
       {summary.lines.length > 0 && (
         <details className="details">
@@ -480,17 +491,11 @@ function Review({
           )}
         </p>
       )}
-      {blocked && <p className="txs-line txs-line--warn">{blocked}</p>}
       <div className="txs-foot">
         {wallet ? (
-          <Button
-            importance="primary"
-            wide
-            disabled={blocked !== null}
-            onClick={sign}
-          >
+          <SignButton action={action} config={config} blocked={blocked}>
             {summary.title}
-          </Button>
+          </SignButton>
         ) : (
           <Button importance="primary" wide onClick={open}>
             Connect wallet
@@ -502,38 +507,109 @@ function Review({
   );
 }
 
-function BeforeAfter({
-  offer,
+/**
+ * FUNDS-1: the only sign button. It signs with the proof `checkFunds` gives, so a short wallet,
+ * a loading balance or a stale one (TX-8) cannot reach the wallet, and it says why it is off.
+ */
+function SignButton({
+  action,
+  config,
+  blocked = null,
+  children,
+}: {
+  action: TxAction;
+  config: AppConfig;
+  blocked?: string | null;
+  children: ReactNode;
+}) {
+  const { funds } = useWallet();
+  const { sign } = useTx();
+  const fc = checkFunds(action, funds);
+  const why = blocked ?? fundsReason(fc, config.principal);
+  return (
+    <>
+      {why && (
+        <p className="txs-line txs-line--warn" data-testid="sign-blocked">
+          {why}
+        </p>
+      )}
+      <Button
+        importance="primary"
+        wide
+        disabled={why !== null || fc.kind !== "ok"}
+        onClick={() => {
+          if (fc.kind === "ok") sign(fc.ok);
+        }}
+      >
+        {children}
+      </Button>
+    </>
+  );
+}
+
+/** Each asset the action moves: what the wallet has → what it would have; a short one in red. */
+function WalletTiles({
+  action,
+  check,
   config,
   funds,
 }: {
-  offer: OfferRow;
+  action: TxAction;
+  check: FundsCheck;
   config: AppConfig;
   funds: ReturnType<typeof useWallet>["funds"];
 }) {
-  if (funds?.state !== "ready" || offer.quote === null) return null;
-  const d = config.principal.decimals;
-  const ada = funds.data.spendableLovelace;
-  const after = ada - offer.quote.collateralLovelace;
+  if (funds?.state !== "ready") return null;
+  const need = needOf(action);
+  if (need === null) return null;
+  const short = check.kind === "short" ? check.shorts : [];
+  const isShort = (a: Asset) => short.some((x) => x.asset === a);
+  const take = action.kind === "take";
+  const tiles: { asset: Asset; have: bigint; after: bigint }[] = [];
+  if (take || isShort("ada"))
+    tiles.push({
+      asset: "ada",
+      have: funds.data.spendableLovelace,
+      after: funds.data.spendableLovelace - need.lovelace,
+    });
+  if (take)
+    tiles.push({
+      asset: "principal",
+      have: funds.data.principal,
+      after: funds.data.principal + action.offer.terms.principalAmount,
+    });
+  else if (need.principal > 0n)
+    tiles.push({
+      asset: "principal",
+      have: funds.data.principal,
+      after: funds.data.principal - need.principal,
+    });
+  if (tiles.length === 0) return null;
+  const u = config.principal;
   return (
     <div className="txs-tiles">
-      <div className="txs-tile">
-        <span className="txs-tile-label">ADA in wallet</span>
-        <span className="num txs-tile-value">
-          {formatWhole(ada, 6)} <span className="txs-arrow">→</span>{" "}
-          {formatWhole(after < 0n ? 0n : after, 6)}
-        </span>
-      </div>
-      <div className="txs-tile">
-        <span className="txs-tile-label">
-          {config.principal.ticker} in wallet
-        </span>
-        <span className="num txs-tile-value">
-          {formatWhole(funds.data.principal, d)}{" "}
-          <span className="txs-arrow">→</span>{" "}
-          {formatWhole(funds.data.principal + offer.terms.principalAmount, d)}
-        </span>
-      </div>
+      {tiles.map((t) => (
+        <div
+          key={t.asset}
+          className={`txs-tile${isShort(t.asset) ? " txs-tile--short" : ""}`}
+          data-testid={`tile-${t.asset}`}
+        >
+          <span className="txs-tile-label">
+            {assetName(t.asset, u)} in wallet
+          </span>
+          <span className="num txs-tile-value">
+            {figure(t.asset, t.have, u, false)}{" "}
+            <span className="txs-arrow">→</span>{" "}
+            {figure(t.asset, t.after, u, false)}
+          </span>
+          {isShort(t.asset) && (
+            <span className="txs-tile-short">
+              needs {figure(t.asset, t.have - t.after, u)} · short{" "}
+              {figure(t.asset, -t.after, u)}
+            </span>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

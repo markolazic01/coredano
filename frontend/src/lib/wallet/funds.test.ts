@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import type { UTxO } from "@meshsdk/common";
 import { describe, expect, it } from "vitest";
-import { fundsOf, TOKEN_UTXO_MIN_ADA } from "./funds";
+import { behind, fundsOf, TOKEN_UTXO_MIN_ADA } from "./funds";
 
 const UNIT = "policyusdc";
 const utxo = (lovelace: bigint, tokens: [string, bigint][] = []): UTxO => ({
@@ -65,5 +65,26 @@ describe("wallet funds", () => {
         },
       ),
     );
+  });
+});
+
+describe("behind (TX-8)", () => {
+  const at = (txHash: string): UTxO => ({
+    input: { txHash, outputIndex: 0 },
+    output: {
+      address: "addr_test1",
+      amount: [{ unit: "lovelace", quantity: "1" }],
+    },
+  });
+  const a = { txHash: "new", until: 100 };
+
+  it("TX-8 waits while the wallet lists no UTxO of the submitted transaction", () => {
+    expect(behind([at("old")], [a], 50)).toEqual([a]);
+  });
+  it("TX-8 caught up once a UTxO of it is listed", () => {
+    expect(behind([at("old"), at("new")], [a], 50)).toEqual([]);
+  });
+  it("TX-8 stops waiting at its deadline (dropped, or no change to the wallet)", () => {
+    expect(behind([at("old")], [a], 100)).toEqual([]);
   });
 });

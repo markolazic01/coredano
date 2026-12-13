@@ -301,3 +301,8 @@
     gap: var(--sp-5);
   }
 }
+
+/* FUNDS-1: the wallet cannot pay for this card's action */
+.pf-need-short {
+  color: var(--danger);
+}

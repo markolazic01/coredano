@@ -33,6 +33,17 @@ const local = {
       [":not(ImportSpecifier) > Identifier[name='SUBMIT_MARGIN_MS']"],
       "Deadline margin math outside lib/position.ts: use takeClosed (or add a helper there that rounds the deadline with slotFloor), so the app enables an action exactly when the SDK accepts it.",
     ),
+    "use-portfolio": banSyntax(
+      ["CallExpression[callee.property.name='portfolio']"],
+      "Portfolio read outside src/app/usePortfolio.ts: call usePortfolio(address), so every page drops a token this tab just transferred away (TX-7).",
+    ),
+    "use-funds-check": banSyntax(
+      [
+        "TSAsExpression > TSTypeReference[typeName.name='FundsOk']",
+        "TSTypeAssertion > TSTypeReference[typeName.name='FundsOk']",
+      ],
+      "A FundsOk made by hand: get it from checkFunds(action, funds) in lib/wallet/needs.ts, so nothing is signed while the wallet is short or its balances are loading (FUNDS-1).",
+    ),
     "effects-in-hooks": banSyntax(
       [
         "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name=/^use(Layout)?Effect$/]",
@@ -104,6 +115,8 @@ export default defineConfig(
       "local/sdk-types-only": "error",
       "local/effects-in-hooks": "error",
       "local/use-deadline": "error",
+      "local/use-portfolio": "error",
+      "local/use-funds-check": "error",
     },
   },
   // Where each rule's fix lives, and test code (fixtures build dates, tests import freely).
@@ -118,6 +131,14 @@ export default defineConfig(
   },
   { files: ["src/lib/tx/sdk.ts"], rules: { "local/sdk-types-only": "off" } },
   { files: ["src/lib/position.ts"], rules: { "local/use-deadline": "off" } },
+  {
+    files: ["src/lib/wallet/needs.ts"],
+    rules: { "local/use-funds-check": "off" },
+  },
+  {
+    files: ["src/app/usePortfolio.ts", "src/lib/api/client.ts"],
+    rules: { "local/use-portfolio": "off" },
+  },
   {
     files: ["src/app/clipboard.ts"],
     rules: { "no-restricted-properties": "off" },
@@ -144,6 +165,7 @@ export default defineConfig(
       "local/use-error-message": "off",
       "local/effects-in-hooks": "off",
       "local/use-deadline": "off",
+      "local/use-portfolio": "off",
       "no-restricted-properties": "off",
     },
   },

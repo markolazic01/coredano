@@ -1,8 +1,10 @@
+import { usePortfolio } from "../app/usePortfolio";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useTx } from "../app/txContext";
-import { useApi } from "../app/useApi";
 import { useConfig } from "../app/useMarket";
+import type { TxAction } from "../lib/tx/summary";
+import { checkFunds, fundsReason } from "../lib/wallet/needs";
 import { useNow } from "../app/useNow";
 import { useWallet } from "../app/wallet";
 import borrowerMark from "../assets/brand/borrower.svg";
@@ -98,9 +100,7 @@ function PortfolioBody({
   config: AppConfig;
 }) {
   const now = useNow();
-  const data = useApi((a) => a.portfolio([address]), `portfolio:${address}`, {
-    pollMs: 20_000,
-  });
+  const data = usePortfolio(address);
   const { decimals, ticker } = config.principal;
   const ctx: PortfolioCtx = { now, dayMs: config.dayMs, ticker, decimals };
   return (
@@ -206,6 +206,8 @@ function PortfolioBody({
 
 function NeedsYou({ cards, ctx }: { cards: Card[]; ctx: PortfolioCtx }) {
   const { pending } = useTx();
+  const { funds } = useWallet();
+  const config = useConfig();
   if (cards.length === 0) return null;
   return (
     <section className="pf-need" aria-labelledby="pf-need-h">
@@ -219,6 +221,21 @@ function NeedsYou({ cards, ctx }: { cards: Card[]; ctx: PortfolioCtx }) {
           const action = needAction(c, ctx);
           const claim = action === "claim";
           const busy = pending.has(v.id);
+          const tx: TxAction | null =
+            action === "repay" ||
+            action === "claim" ||
+            action === "close" ||
+            action === "withdraw"
+              ? { kind: action, position: v }
+              : action === "giveNotice"
+                ? { kind: "giveNotice", position: v, as: c.item.side }
+                : null;
+          const fc = tx && funds ? checkFunds(tx, funds) : null;
+          // FUNDS-1: the card says so before the position page's button does
+          const short =
+            fc && config.state === "ready"
+              ? fundsReason(fc, config.data.principal)
+              : null;
           return (
             <Panel
               as="article"
@@ -231,6 +248,9 @@ function NeedsYou({ cards, ctx }: { cards: Card[]; ctx: PortfolioCtx }) {
               <div className="pf-need-text">
                 <p className="pf-need-head num">{c.status.headline}</p>
                 <p className="pf-need-sub num">{needLine(c, ctx)}</p>
+                {short && fc?.kind !== "checking" && (
+                  <p className="pf-need-sub pf-need-short">{short}</p>
+                )}
               </div>
               {busy ? (
                 <span className="pf-pending">Pending</span>

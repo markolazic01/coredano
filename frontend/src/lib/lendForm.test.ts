@@ -129,6 +129,24 @@ describe("address and DRep checks", () => {
   });
 });
 
+describe("FUNDS-1: posting needs the ADA for the reserve, stake deposit and fee", () => {
+  it("FUNDS-1: short of ADA is its own state; loading ADA is checking; enough is ready", () => {
+    const w = (lovelace: bigint | null) =>
+      input({ wallet: { principalBalance: 10n ** 12n, lovelace } });
+    expect(lendCheck(w(5_999_999n))).toEqual({
+      kind: "exceeds-ada",
+      principal: 500_000_000n,
+      need: 6_000_000n,
+      have: 5_999_999n,
+    });
+    expect(lendCheck(w(null)).kind).toBe("checking");
+    expect(lendCheck(w(6_000_000n)).kind).toBe("ready");
+    expect(lendMessage(lendCheck(w(1_000_000n)), "tUSDC", 6, DAY)).toMatch(
+      /^Not enough ADA: needs 6, you have 1/,
+    );
+  });
+});
+
 describe("the sentence under Post", () => {
   const all: LendCheck[] = [
     { kind: "paused" },
@@ -141,6 +159,7 @@ describe("the sentence under Post", () => {
     { kind: "no-pool" },
     { kind: "checking", principal: 1n },
     { kind: "exceeds-balance", principal: 2n, have: 1_000_000n },
+    { kind: "exceeds-ada", principal: 2n, need: 6_000_000n, have: 1n },
   ];
   it("explains every blocked state", () => {
     for (const c of all) expect(lendMessage(c, "tUSDC", 6, DAY)).toBeTruthy();

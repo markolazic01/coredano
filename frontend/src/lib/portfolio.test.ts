@@ -20,7 +20,9 @@ import {
   sortCards,
   totalsOf,
   type Group,
+  withoutSent,
 } from "./portfolio";
+import type { Tracked, TrackStatus } from "./tx/machine";
 
 const DAY = 86_400_000;
 const c = { now: MOCK_NOW, dayMs: DAY, ticker: "tUSDC", decimals: 6 };
@@ -329,6 +331,57 @@ describe("Needs you: every card links to a button that is enabled on the positio
         },
       ),
       { numRuns: 2_000 },
+    );
+  });
+});
+
+describe("withoutSent (TX-7)", () => {
+  const items = portfolioItems([MOCK_ADDRESS]);
+  const sent = (unit: string, o: Partial<Tracked> = {}): Tracked => ({
+    txHash: "e".repeat(64),
+    kind: "transfer",
+    name: null,
+    unit,
+    from: MOCK_ADDRESS,
+    title: "",
+    doneText: "",
+    submittedAt: 0,
+    deadline: 1,
+    status: "confirming",
+    dismissed: false,
+    ...o,
+  });
+
+  it("TX-7 drops exactly the units of live transfers from this address, for any subset sent", () => {
+    fc.assert(
+      fc.property(
+        fc.subarray(items.map((i) => i.unit)),
+        fc.constantFrom<TrackStatus>("confirming", "slow"),
+        (units, status) => {
+          const left = withoutSent(
+            items,
+            units.map((u) => sent(u, { status })),
+            MOCK_ADDRESS,
+          );
+          expect(left.map((i) => i.unit)).toEqual(
+            items.map((i) => i.unit).filter((u) => !units.includes(u)),
+          );
+        },
+      ),
+    );
+  });
+
+  it.each<[string, Partial<Tracked>]>([
+    ["a dropped transfer", { status: "dropped" }],
+    ["an indexed transfer (the backend speaks)", { status: "done" }],
+    ["an unknown submit outcome", { status: "unknown" }],
+    ["a transfer from another address", { from: MOCK_BORROWER }],
+    ["another kind of transaction", { kind: "repay" }],
+  ])("TX-7 keeps every item for %s", (_label, o) => {
+    const first = items[0];
+    if (first === undefined) throw new Error("no items");
+    expect(withoutSent(items, [sent(first.unit, o)], MOCK_ADDRESS)).toEqual(
+      items,
     );
   });
 });

@@ -39,6 +39,9 @@ export interface Tracked {
   deadline: number;
   status: TrackStatus;
   dismissed: boolean;
+  /** a transfer's token and the address it left (TX-7); absent for other kinds and older entries */
+  unit?: string;
+  from?: string;
 }
 
 export interface TxState {

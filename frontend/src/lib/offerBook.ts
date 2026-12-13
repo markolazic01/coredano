@@ -3,8 +3,9 @@ import type { OfferRow, RiskLabel } from "./api/schemas";
 import { collateralFor, type PriceFraction } from "./loan";
 import { takeClosed } from "./position";
 
-/** Fee (~0.5) + min-UTxO for the received tUSDC and the borrower token (~1.5). */
-export const NETWORK_COSTS_LOVELACE = 2_000_000n;
+import { checkHoldings, NETWORK_COSTS_LOVELACE, needOf } from "./wallet/needs";
+
+export { NETWORK_COSTS_LOVELACE } from "./wallet/needs";
 
 /** The collateral floor the app's Lend form sets on new offers (Lend.tsx MIN_COLLATERAL_LOVELACE). */
 export const APP_MIN_COLLATERAL_LOVELACE = 5_000_000n;
@@ -53,17 +54,25 @@ export function fillability(offer: OfferRow, ctx: BookContext): Fillability {
   if (takeClosed(offer.expiresAt, ctx.now)) return { kind: "expiring" };
   if (offer.holders.lender === ctx.wallet.address) return { kind: "own" };
   if (ctx.pending.has(offer.id)) return { kind: "pending" };
-  const need = offer.quote.collateralLovelace + NETWORK_COSTS_LOVELACE;
-  const have = ctx.wallet.spendableLovelace;
-  if (have < need) {
+  // FUNDS-1: the same need and check as the sheet and the sign step.
+  const action = { kind: "take", offer } as const;
+  const need = needOf(action);
+  if (need === null) return { kind: "price-stale" };
+  const c = checkHoldings(action, need, {
+    spendableLovelace: ctx.wallet.spendableLovelace,
+    principal: 0n,
+    hasCollateral: ctx.wallet.hasCollateral,
+  });
+  if (c.kind === "short") {
+    const have = ctx.wallet.spendableLovelace;
     return {
       kind: "need-ada",
-      shortLovelace: need - have,
-      needLovelace: need,
+      shortLovelace: need.lovelace - have,
+      needLovelace: need.lovelace,
       haveLovelace: have,
     };
   }
-  if (!ctx.wallet.hasCollateral) return { kind: "no-collateral" };
+  if (c.kind === "no-collateral") return { kind: "no-collateral" };
   return { kind: "fillable" };
 }
 

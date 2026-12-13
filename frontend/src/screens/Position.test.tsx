@@ -71,7 +71,8 @@ describe("the holder's buttons match the state machine (STATE_MACHINES 1.3)", ()
   it.each(mine)("%s", async (key) => {
     const side = key.startsWith("lender") ? "lender" : "borrower";
     const v = view(key);
-    renderApp(at(key), { wallet: richWallet(4120) });
+    // FUNDS-1: enough of both assets, so only the state machine decides the buttons
+    renderApp(at(key), { wallet: richWallet(4120, 1000) });
     if (key === "borrower-defaulted") {
       expect(await panel("Your old borrower token")).toHaveTextContent(
         "Old borrower token: no longer does anything.",
@@ -430,5 +431,26 @@ describe("not found and errors", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The indexer broke.",
     );
+  });
+});
+
+describe("FUNDS-1: the position page's buttons check the wallet", () => {
+  it("FUNDS-1: Borrow with 86 ADA is off and says how much ADA it needs", async () => {
+    renderApp(at("book-safe"), { wallet: richWallet(86) });
+    const r = await panel("What you can do");
+    const borrow = within(r).getByRole("button", { name: "Borrow" });
+    await waitFor(() => {
+      expect(borrow).toBeDisabled();
+    });
+    expect(r).toHaveTextContent(/Not enough ADA: needs [\d,]+, you have 86/);
+  });
+
+  it("FUNDS-1: Repay without the tUSDC is off and names tUSDC", async () => {
+    renderApp(at("borrower-window"), { wallet: richWallet(4120, 10) });
+    const r = await panel("Your borrower side");
+    await waitFor(() => {
+      expect(r).toHaveTextContent(/Not enough tUSDC: needs 620, you have 10/);
+    });
+    expect(within(r).getByRole("button", { name: /^Repay/ })).toBeDisabled();
   });
 });

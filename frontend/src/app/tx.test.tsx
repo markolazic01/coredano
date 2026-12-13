@@ -107,7 +107,7 @@ describe("the sheet: review", () => {
     await click();
     const dialog = await screen.findByRole("dialog", { name: TITLE });
     await waitFor(() => {
-      expect(dialog).toHaveTextContent("4,120 → 1,701");
+      expect(dialog).toHaveTextContent("4,120 → 1,698"); // collateral and ~2 ADA network costs, holdings rounded down
     });
     expect(dialog).toHaveTextContent("0 → 500");
     const facts = within(dialog).getByLabelText("Summary");
@@ -385,7 +385,14 @@ describe("the stepper", () => {
       await screen.findByText("Didn't go through. Nothing changed."),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("button", { name: TITLE })).toBeEnabled();
+    // FUNDS-1: "Checking your wallet…" until the wallet's next read after the dropped tx (TX-8)
+    const again = await screen.findByRole("button", { name: TITLE });
+    await waitFor(
+      () => {
+        expect(again).toBeEnabled();
+      },
+      { timeout: 5_000 },
+    );
   });
 
   it("outcome unknown on 502: no second signature until the chain answers (TX-4)", async () => {
@@ -477,7 +484,8 @@ describe("the stepper", () => {
     indexedAfter(0);
     const { click } = open(
       { kind: "repay", position: loan },
-      { confirmed: true },
+      // FUNDS-1: the repay needs the principal in the wallet
+      { confirmed: true, wallet: richWallet(4120, 1000) },
     );
     await click();
     expect(await screen.findByText(/^Repaid\./)).toBeInTheDocument();

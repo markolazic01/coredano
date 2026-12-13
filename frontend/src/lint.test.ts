@@ -75,6 +75,18 @@ const cases: [
     ["lib/tx/sdk.ts", 'export const x = () => import("coredano-off-chain");\n'],
   ],
   [
+    "local/use-funds-check",
+    /checkFunds/,
+    [
+      "components/X.tsx",
+      'import type { FundsOk } from "../lib/wallet/needs";\nexport const x = {} as FundsOk;\n',
+    ],
+    [
+      "lib/wallet/needs.ts",
+      'import type { FundsOk } from "./x";\nexport const x = {} as FundsOk;\n',
+    ],
+  ],
+  [
     "local/use-deadline",
     /takeClosed/,
     [
@@ -82,6 +94,18 @@ const cases: [
       'import { SUBMIT_MARGIN_MS } from "./position";\nexport const x = (e: number, n: number) => n >= e - SUBMIT_MARGIN_MS;\n',
     ],
     ["lib/position.ts", "export const SUBMIT_MARGIN_MS = 60_000;\n"],
+  ],
+  [
+    "local/use-portfolio",
+    /usePortfolio/,
+    [
+      "screens/X.tsx",
+      "export const x = (a: { portfolio: (x: string[]) => void }) => {\n  a.portfolio([]);\n};\n",
+    ],
+    [
+      "app/usePortfolio.ts",
+      "export const x = (a: { portfolio: (x: string[]) => void }) => {\n  a.portfolio([]);\n};\n",
+    ],
   ],
   [
     "local/effects-in-hooks",

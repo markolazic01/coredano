@@ -352,7 +352,7 @@ describe("Borrow: UC2 take, end to end against the mocks", () => {
     expect(r.filter((x) => x.classList.contains("is-sel"))).toHaveLength(1);
     expect(sheet).toHaveTextContent("You get500 tUSDC");
     expect(sheet).toHaveTextContent("for 90 days");
-    expect(sheet).toHaveTextContent("4,120 → 1,701");
+    expect(sheet).toHaveTextContent("4,120 → 1,698"); // collateral and ~2 ADA network costs, holdings rounded down
     const facts = within(sheet).getByLabelText("Summary");
     expect(facts).toHaveTextContent("You lock2,419 ADA");
     expect(facts).toHaveTextContent("You get500 tUSDC");

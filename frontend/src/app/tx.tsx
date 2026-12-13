@@ -28,6 +28,7 @@ import { useDeps } from "./deps";
 import { useRefresh } from "./refresh";
 import { useConfig } from "./useMarket";
 import { TxContext, type TxApi } from "./txContext";
+import { checkFunds, type FundsOk } from "../lib/wallet/needs";
 import { useWallet } from "./wallet";
 
 const LAND_MARGIN_MS = 180_000;
@@ -46,7 +47,7 @@ export function deadlineFor(
 /** Review → sign → submit → track until indexed. */
 export function TxProvider({ children }: { children: ReactNode }) {
   const { api, builders, now, confirmPollMs } = useDeps();
-  const { wallet } = useWallet();
+  const { wallet, awaitTx, funds } = useWallet();
   const refresh = useRefresh();
   const config = useConfig();
   const [state, dispatch] = useReducer(txReducer, initialTxState, (s) => ({
@@ -62,6 +63,8 @@ export function TxProvider({ children }: { children: ReactNode }) {
   const signFlow = useCallback(
     (flow: number, action: TxAction) => {
       if (!wallet || config.state !== "ready") return;
+      // FUNDS-1: nothing is signed while the wallet is short, or its balances are still loading.
+      if (checkFunds(action, funds).kind !== "ok") return;
       const cfg = config.data;
       dispatch({ type: "sign", flow });
       const track = (sent: Sent, status: TrackStatus): Tracked => {
@@ -83,6 +86,9 @@ export function TxProvider({ children }: { children: ReactNode }) {
           deadline: deadlineFor(cfg, at, sent.validTo),
           status,
           dismissed: false,
+          ...(action.kind === "transfer"
+            ? { unit: action.unit, from: wallet.address }
+            : {}),
         };
       };
       runTx(
@@ -99,6 +105,7 @@ export function TxProvider({ children }: { children: ReactNode }) {
         },
       ).then(
         (sent) => {
+          awaitTx(sent.txHash);
           dispatch({
             type: "submitted",
             flow,
@@ -139,7 +146,7 @@ export function TxProvider({ children }: { children: ReactNode }) {
         },
       );
     },
-    [wallet, config, builders, api, now, refresh],
+    [wallet, funds, config, builders, api, now, refresh, awaitTx],
   );
 
   // Track every live transaction until indexed, dropped or past its deadline (TX-4, LC-10).
@@ -186,9 +193,10 @@ export function TxProvider({ children }: { children: ReactNode }) {
           });
         }
       },
-      sign: () => {
+      sign: (ok: FundsOk) => {
         const s = ref.current.sheet;
-        if (s.kind !== "closed") signFlow(s.flow, s.action);
+        if (s.kind !== "closed" && ok.action === s.action)
+          signFlow(s.flow, s.action);
       },
     }),
     [state, signFlow],

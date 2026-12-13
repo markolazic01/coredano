@@ -2,6 +2,7 @@
 import { amountBlockedLabel, type AmountProblem } from "./amountInput";
 import type { EndOfTerm } from "./api/schemas";
 import { formatUnits, formatWhen, parseUnits } from "./format";
+import { createNeed } from "./wallet/needs";
 
 export type EndChoice = "payBack" | "keepLending" | "renewable";
 
@@ -16,6 +17,8 @@ export type LendCheck =
   | { kind: "no-wallet"; principal: bigint }
   | { kind: "checking"; principal: bigint }
   | { kind: "exceeds-balance"; principal: bigint; have: bigint }
+  /** FUNDS-1: the reserve, stake deposit and fee need more ADA than the wallet has */
+  | { kind: "exceeds-ada"; principal: bigint; need: bigint; have: bigint }
   | { kind: "ready"; principal: bigint; end: EndOfTerm };
 
 export interface LendInput {
@@ -34,7 +37,7 @@ export interface LendInput {
   /** the loan script's address: never a payout address (SM-C03) */
   loanAddress: string;
   /** null: no wallet */
-  wallet: { principalBalance: bigint | null } | null;
+  wallet: { principalBalance: bigint | null; lovelace?: bigint | null } | null;
 }
 
 const BECH32 = "[qpzry9x8gf2tvdw0s3jn54khce6mua7l]";
@@ -86,6 +89,12 @@ export function lendCheck(i: LendInput): LendCheck {
       principal,
       have: i.wallet.principalBalance,
     };
+  if (i.wallet.lovelace !== undefined) {
+    if (i.wallet.lovelace === null) return { kind: "checking", principal };
+    const need = createNeed(principal).lovelace;
+    if (i.wallet.lovelace < need)
+      return { kind: "exceeds-ada", principal, need, have: i.wallet.lovelace };
+  }
   return { kind: "ready", principal, end };
 }
 
@@ -119,6 +128,8 @@ export function lendMessage(
       return "Checking your wallet…";
     case "exceeds-balance":
       return `You have ${tok(c.have)}. Lower the amount or get test funds.`;
+    case "exceeds-ada":
+      return `Not enough ADA: needs ${formatUnits(c.need, 6)}, you have ${formatUnits(c.have, 6)} (reserve, stake deposit and fee).`;
     case "no-wallet":
     case "ready":
       return null;
@@ -143,6 +154,8 @@ export function postBlockedLabel(
       return amountBlockedLabel(c, decimals, ticker);
     case "exceeds-balance":
       return `Not enough ${ticker}`;
+    case "exceeds-ada":
+      return "Not enough ADA";
     case "bad-until":
       return "Pick a later date";
     case "bad-address":

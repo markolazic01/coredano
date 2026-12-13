@@ -32,6 +32,7 @@ Each check's failure message names the fix. Fast ones run in `just check`; (deep
 |---|---|
 | Every rule id has its tests in each layer its row names | `scripts/check-rule-ids.mjs` |
 | Standard Cardano attacks refused (`SEC-02`..`SEC-14`) | `on-chain/lib/yieldloan/tests/attacks.ak` |
+| Acting on or transferring one position token never moves, burns, locks or re-mints another the wallet holds: other loans, the other side, several per UTxO (NP-20) | `on-chain/lib/yieldloan/tests/attacks.ak` (`np_20_*`), `off-chain/src/yieldloan/holdings.model.test.ts` (fast-check over token groupings, judged by the compiled scripts) |
 | Every SDK-built transaction passes the compiled scripts; every SDK refusal is a real script rejection | `off-chain/src/yieldloan/validator.model.test.ts` |
 | Value conserved, collateral reaches its rightful owner, one offer one loan, nothing stuck | Quint `off-chain/formal/yieldloan.qnt` (deep) |
 | SDK rule math and every validator condition killed by a test | Stryker, `scripts/mutate-onchain.mjs` (deep) |
@@ -40,6 +41,9 @@ Each check's failure message names the fix. Fast ones run in `just check`; (deep
 | Duplicated pure rules and who-may-act agree across SDK, backend and app | `docs/v1/vectors/*.json` + each component's `vectors.test.ts`, `frontend/src/lib/position.matrix.test.ts` |
 | Every enabled button is a transaction SDK and validator accept at that instant, and vice versa | `frontend/src/lib/position.matrix.test.ts` |
 | Component boundaries: frontend imports SDK types only, apps never import each other, no cycles, no test code in product code | `just arch` (dependency-cruiser) |
+| Pages read holdings only through `usePortfolio`: a token this tab sent leaves the sender's pages at once, returns if the transfer drops (TX-7); with several tokens per wallet, one moves or acts alone (UC9) | frontend eslint `local/use-portfolio`, `frontend/src/screens/multitoken.test.tsx`, `backend/test/multitoken.test.ts` |
+| Wallet figures never show coins a transaction of this tab already spent: they wait until the wallet lists its change (5 min cap); every wallet re-reads its coins on the pulse, so incoming payments show (TX-8) | `frontend/src/lib/wallet/funds.test.ts` (`behind`), `frontend/src/screens/multitoken.test.tsx` (TX-8) |
+| No action can be signed while the wallet is short of any asset it needs or its balances are loading (FUNDS-1); buttons and the sheet name the asset and the gap | one `checkFunds` in `frontend/src/lib/wallet/needs.ts` (offer book, position buttons, Lend, Portfolio, sheet, `signFlow`); `TxApi.sign` takes a `FundsOk` only `checkFunds` makes, frontend eslint `local/use-funds-check` bans forging one (`frontend/src/lint.test.ts`); fast-check property `frontend/src/lib/wallet/needs.test.ts`, screens `frontend/src/app/funds.test.tsx` |
 | Frontend: deadline math, dropdowns, dates, errors, effects, `lazy`, clipboard each live in one place | frontend eslint `local/*`, `frontend/src/lint.test.ts` |
 | No dated breadcrumbs in comments; every `eslint-disable` carries ` -- <reason>` | eslint `yieldloan/*` (`scripts/eslint/yieldloan.js`) |
 | Every dependency pinned exactly; the strict tsconfig flags in every package; every path an agent text names exists | `scripts/check-conventions.mjs` |

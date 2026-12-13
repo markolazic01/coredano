@@ -1,5 +1,6 @@
 // Portfolio (spec/v1.md 7; frame Portfolio): one card per token held; phases come from the clock (LOAN-1).
 import type { ActionId, Phase, PortfolioItem } from "./api/schemas";
+import type { Tracked } from "./tx/machine";
 import { formatAda, formatToken, formatWhen, formatWhole } from "./format";
 import { ratioText } from "./loan";
 import {
@@ -369,4 +370,28 @@ export function lenderRewards(items: PortfolioItem[]): bigint {
     total += i.position.stake.earnedLovelace;
   }
   return total;
+}
+
+/**
+ * TX-7: the holdings `address` shows, less each token it sent in a transfer the wallet accepted
+ * and that has not failed. The backend lists a transferred token until its holder sync sees the
+ * move; a dropped transfer brings the token back. Only the sending address's view changes, so a
+ * receiver in the same tab sees what it got.
+ */
+export function withoutSent(
+  items: PortfolioItem[],
+  tracked: Tracked[],
+  address: string,
+): PortfolioItem[] {
+  const sent = new Set(
+    tracked.flatMap((t) =>
+      t.kind === "transfer" &&
+      t.unit !== undefined &&
+      t.from === address &&
+      (t.status === "confirming" || t.status === "slow")
+        ? [t.unit]
+        : [],
+    ),
+  );
+  return sent.size === 0 ? items : items.filter((i) => !sent.has(i.unit));
 }

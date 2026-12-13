@@ -933,3 +933,232 @@ test sec_14_payouts_with_another_script_input_fails() fail {
 test sec_14_close_with_another_script_input_fails() fail {
   passes(edit(close(), script_input))
 }
+
+// ## NP-20: a wallet holding several position tokens
+
+/// Another position's lender token and its borrower tokens of two cycles,
+/// all in one UTxO.
+fn others() -> assets.Assets {
+  assets.from_asset(f.policy, ids.lender_name(other_id), 1)
+    |> assets.add(f.policy, ids.borrower_name(other_id, 0), 1)
+    |> assets.add(f.policy, ids.borrower_name(other_id, 1), 1)
+}
+
+fn is_wallet(address: Address) -> Bool {
+  address.payment_credential != Script(f.policy)
+}
+
+/// Every wallet input also holds `others()` (several tokens in one UTxO) and
+/// the first wallet output gets them back, as change.
+fn fat_wallets(tx: Transaction) -> Transaction {
+  let inputs = list.map(
+    tx.inputs,
+    fn(i) {
+      if is_wallet(i.output.address) {
+        Input {
+          ..i,
+          output: Output {
+            ..i.output,
+            value: assets.merge(i.output.value, others()),
+          },
+        }
+      } else {
+        i
+      }
+    },
+  )
+  let wallets = list.count(inputs, fn(i) { is_wallet(i.output.address) })
+  let back = list.foldl(
+    list.range(1, wallets),
+    assets.zero,
+    fn(_, acc) { assets.merge(acc, others()) },
+  )
+  let change = f.pay(f.key_address(f.lender_key), back)
+  Transaction { ..tx, inputs, outputs: list.concat(tx.outputs, [change]) }
+}
+
+/// The action also burns the other position's lender token.
+fn burns_another(tx: Transaction) -> Transaction {
+  Transaction {
+    ..fat_wallets(tx),
+    mint: assets.add(tx.mint, f.policy, ids.lender_name(other_id), -1),
+  }
+}
+
+/// The other position's borrower token is locked in the position output.
+fn locks_another(tx: Transaction) -> Transaction {
+  position_output(
+    fat_wallets(tx),
+    fn(o) {
+      Output {
+        ..o,
+        value: assets.add(o.value, f.policy, ids.borrower_name(other_id, 0), 1),
+      }
+    },
+  )
+}
+
+test np_20_every_action_passes_with_several_tokens_in_one_wallet_utxo() {
+  and {
+    f.mint_create(fat_wallets(f.create_tx())),
+    passes(edit(take(), fat_wallets)),
+    passes(edit(repay_proceeds(), fat_wallets)),
+    passes(edit(repay_payout(), fat_wallets)),
+    passes(edit(repay_repost(), fat_wallets)),
+    passes(edit(claim_keep(), fat_wallets)),
+    passes(edit(claim_payout(), fat_wallets)),
+    passes(edit(notice(), fat_wallets)),
+    passes(edit(payouts(), fat_wallets)),
+    passes(edit(close(), fat_wallets)),
+  }
+}
+
+/// Repay by a wallet that also holds this loan's lender token: the lender
+/// token is untouched (only the borrower token of the cycle burns).
+test np_20_repay_with_both_sides_in_one_utxo_passes() {
+  let c = repay_proceeds()
+  passes(
+    edit(
+      c,
+      fn(tx) {
+        let tx = fat_wallets(tx)
+        Transaction {
+          ..tx,
+          inputs: list.map(
+            tx.inputs,
+            fn(i) {
+              if is_wallet(i.output.address) {
+                Input {
+                  ..i,
+                  output: Output {
+                    ..i.output,
+                    value: assets.add(
+                      i.output.value,
+                      f.policy,
+                      f.lender_name(),
+                      1,
+                    ),
+                  },
+                }
+              } else {
+                i
+              }
+            },
+          ),
+        }
+      },
+    ),
+  )
+}
+
+test np_20_repay_also_burning_the_same_loans_lender_token_fails() fail {
+  passes(
+    edit(
+      repay_proceeds(),
+      fn(tx) {
+        Transaction {
+          ..tx,
+          mint: assets.add(tx.mint, f.policy, f.lender_name(), -1),
+        }
+      },
+    ),
+  )
+}
+
+test np_20_take_burning_another_positions_token_fails() fail {
+  passes(edit(take(), burns_another))
+}
+
+test np_20_repay_burning_another_positions_token_fails() fail {
+  passes(edit(repay_proceeds(), burns_another))
+}
+
+test np_20_repost_burning_another_positions_token_fails() fail {
+  passes(edit(repay_repost(), burns_another))
+}
+
+test np_20_claim_burning_another_positions_token_fails() fail {
+  passes(edit(claim_keep(), burns_another))
+}
+
+test np_20_notice_burning_another_positions_token_fails() fail {
+  passes(edit(notice(), burns_another))
+}
+
+test np_20_payouts_burning_another_positions_token_fails() fail {
+  passes(edit(payouts(), burns_another))
+}
+
+test np_20_close_burning_another_positions_token_fails() fail {
+  passes(edit(close(), burns_another))
+}
+
+test np_20_create_burning_another_positions_token_fails() fail {
+  f.mint_create(burns_another(f.create_tx()))
+}
+
+test np_20_take_locking_another_positions_token_fails() fail {
+  passes(edit(take(), locks_another))
+}
+
+test np_20_repay_locking_another_positions_token_fails() fail {
+  passes(edit(repay_proceeds(), locks_another))
+}
+
+test np_20_repost_locking_another_positions_token_fails() fail {
+  passes(edit(repay_repost(), locks_another))
+}
+
+test np_20_claim_locking_another_positions_token_fails() fail {
+  passes(edit(claim_keep(), locks_another))
+}
+
+test np_20_notice_locking_another_positions_token_fails() fail {
+  passes(edit(notice(), locks_another))
+}
+
+test np_20_payouts_locking_another_positions_token_fails() fail {
+  passes(edit(payouts(), locks_another))
+}
+
+test np_20_create_locking_another_positions_token_fails() fail {
+  f.mint_create(locks_another(f.create_tx()))
+}
+
+/// A duplicate of a token that exists: Create minting a second lender token
+/// of its own id, or the lender token of an existing position.
+test np_20_create_minting_two_lender_tokens_fails() fail {
+  let tx = f.create_tx()
+  f.mint_create(
+    Transaction {
+      ..tx,
+      mint: assets.add(tx.mint, f.policy, f.lender_name(), 1),
+    },
+  )
+}
+
+test np_20_create_minting_an_existing_positions_lender_token_fails() fail {
+  let tx = f.create_tx()
+  f.mint_create(
+    Transaction {
+      ..tx,
+      mint: assets.from_asset(f.policy, f.state_name(), 1)
+        |> assets.add(f.policy, ids.lender_name(other_id), 1),
+    },
+  )
+}
+
+/// Take minting a borrower token of an earlier cycle (one that may still sit
+/// in a wallet) instead of this cycle's.
+test np_20_take_minting_an_earlier_cycles_borrower_token_fails() fail {
+  let tx = take().tx
+  passes(
+    Case {
+      ..take(),
+      tx: Transaction {
+        ..tx,
+        mint: assets.add(tx.mint, f.policy, ids.borrower_name(f.id(), 1), 1),
+      },
+    },
+  )
+}
