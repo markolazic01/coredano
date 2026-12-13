@@ -39,8 +39,8 @@ The validator only forwards to `lib/stake/script.ak` (`publish`, `withdraw`), so
 
 | Function | Module | Use |
 |---|---|---|
-| `stake_hash(template, loan_policy, position_id) -> ScriptHash` | `stake/template` | Computes `blake2b_224(prefix ++ loan_policy ++ middle ++ position_id ++ suffix)`, for Create (register), Take (base address), Repay (abstain cert) and Close (deregister). |
-| `state_name(id)`, `lender_name(id)`, `borrower_name(id, cycle)` | `stake/names` | Token names. The vectors were computed outside Aiken (Python blake2b), for SM-G06. |
+| `stake_hash(template, loan_policy, position_id) -> ScriptHash` | `yieldloan/ids` | Computes `blake2b_224(prefix ++ loan_policy ++ middle ++ position_id ++ suffix)`, for Create (register), Take (base address), Repay (abstain cert) and Close (deregister). |
+| `state_name(id)`, `lender_name(id)`, `borrower_name(id, cycle)` | `yieldloan/ids` | Token names. The vectors were computed outside Aiken (Python blake2b), for SM-G06. |
 | `fresh_price(reference_inputs, lower, settings) -> PriceRecord` | `price/check` | **The price check of Take.** It finds the reference input holding Settings `price_nft`, which must carry only the NFT and ADA (NP-18), reads the `current` `PriceRecord` (a pending `next` is ignored), and fails unless `num > 0`, `den > 0`, `as_of <= lower`, `lower - as_of <= max_price_age_ms` and `min_price <= num/den <= max_price` (cross-multiplied). It returns the record for the collateral formula. `lower` is the tx's finite lower bound; the loan computes it, and SM-T02 (range width, `upper <= expires_at`) stays with the loan. |
 | `is_usable(record, lower, settings) -> Bool` | `price/check` | The same checks as a pure predicate. |
 | `read(reference_inputs, price_nft) -> PriceRecord` | `price/check` | Read only, no checks. |
@@ -49,7 +49,7 @@ Example (Take):
 
 ```aiken
 use price/check
-use stake/template.{stake_hash}
+use yieldloan/ids.{stake_hash}
 
 expect Finite(lower) = self.validity_range.lower_bound.bound_type
 let price = check.fresh_price(self.reference_inputs, lower, settings)

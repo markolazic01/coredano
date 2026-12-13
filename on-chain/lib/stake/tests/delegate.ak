@@ -8,13 +8,13 @@ use cardano/certificate.{
   DelegateCredential,
 }
 use cardano/transaction.{Input, Transaction}
-use stake/names.{borrower_name, lender_name}
 use stake/tests/fixtures.{
   active, borrower_key, borrower_wallet, create_tx, drep, ended, key_address,
   lender_wallet, offer, other_id, own_account, pool, pool_change_tx,
   position_input, position_output, position_output_of, publish, repay_tx,
   take_tx, to_pool, token, vote, vote_change_tx, wallet_input,
 } as f
+use yieldloan/ids.{borrower_name, lender_name}
 use yieldloan/types.{ProtocolSettings}
 
 fn both(d: certificate.DelegateRepresentative) -> Certificate {

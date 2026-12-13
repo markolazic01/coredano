@@ -2,11 +2,11 @@
 
 use cardano/assets
 use cardano/transaction.{Transaction}
-use stake/names.{borrower_name, lender_name, state_name}
 use stake/tests/fixtures.{
   active, borrower_wallet, close_tx, deregister, ended, lender_wallet, offer,
   other_id, pool_change_tx, position_id, publish, token, wallet_input,
 } as f
+use yieldloan/ids.{borrower_name, lender_name, state_name}
 
 // SM-S09 passes: Close of an Offer or an Ended position.
 

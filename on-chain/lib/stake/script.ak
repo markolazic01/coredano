@@ -28,11 +28,11 @@ use cardano/certificate.{
 }
 use cardano/transaction.{Transaction}
 use contracts_library/settings/utils.{get_settings_datum}
-use stake/names.{borrower_name, lender_name, state_name}
 use stake/position.{
   is_present, live_active_cycle, minted, paid_to, rewards_to, spent_active_cycle,
   withdrawal_datum,
 }
+use yieldloan/ids.{borrower_name, lender_name, state_name}
 use yieldloan/types.{
   Asset, Certify, Fraction, PositionId, ProtocolSettings, StakeAction, Withdraw,
   bps,

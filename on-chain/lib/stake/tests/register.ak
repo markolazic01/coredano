@@ -11,12 +11,12 @@ use cardano/certificate.{
   UnregisterDelegateRepresentative, UpdateDelegateRepresentative,
 }
 use cardano/transaction.{Transaction}
-use stake/names.{borrower_name, lender_name, state_name}
 use stake/script
 use stake/tests/fixtures.{
   create_tx, lender_wallet, other_id, own_account, own_hash, params, pool,
   position_id, publish, register, token,
 } as f
+use yieldloan/ids.{borrower_name, lender_name, state_name}
 use yieldloan/types.{Certify, Withdraw}
 
 // SM-S01 passes: Create mints the lender token and registers.

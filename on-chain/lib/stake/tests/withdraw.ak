@@ -7,7 +7,6 @@ use aiken/fuzz
 use cardano/address.{Script}
 use cardano/assets
 use cardano/transaction.{NoDatum, Output, Transaction}
-use stake/names.{lender_name}
 use stake/script.{treasury_minimum}
 use stake/tests/fixtures.{
   active, active_with, ada_input, borrower_wallet, close_tx, ended, keeper_key,
@@ -16,6 +15,7 @@ use stake/tests/fixtures.{
   settings_input, settings_input_of, settings_nft, tagged, terms,
   treasury_address, wallet_input, withdraw, withdraw_tx,
 } as f
+use yieldloan/ids.{borrower_name, lender_name}
 use yieldloan/types.{Asset, PositionDatum, ProtocolSettings}
 
 const amount = 10_000_000
@@ -399,7 +399,7 @@ test np_13_a_withdrawal_next_to_a_repay_fails() fail {
       ..withdraw_tx(amount),
       inputs: [position_input(active(0)), lender_wallet(), borrower_wallet(0)],
       reference_inputs: [settings_input()],
-      mint: f.token(names.borrower_name(position_id, 0), -1),
+      mint: f.token(borrower_name(position_id, 0), -1),
     },
   )
 }

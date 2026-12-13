@@ -4,7 +4,7 @@
 ////
 //// The parameter order is frozen: the loan validator computes this script's
 //// hash from a template cut around `loan_policy` and `position_id`
-//// (`docs/v1/INTERFACES.md` section 1.4, `lib/stake/template.ak`).
+//// (`docs/v1/INTERFACES.md` section 1.4, `lib/yieldloan/ids.ak`).
 
 use cardano/address.{Credential}
 use cardano/assets.{AssetName, PolicyId}

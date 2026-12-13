@@ -7,7 +7,7 @@ use aiken/collection/list
 use cardano/address.{Script}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{InlineDatum, Input, Output, Transaction}
-use stake/names.{state_name}
+use yieldloan/ids.{state_name}
 use yieldloan/types.{
   Active, Asset, Ended, LoanClock, LoanTerms, Nothing, Offer, PositionId,
   Renewable,

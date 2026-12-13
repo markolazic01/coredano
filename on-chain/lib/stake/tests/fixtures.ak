@@ -14,8 +14,8 @@ use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
 }
 use contracts_library/settings/types.{SettingsDatum} as library
-use stake/names.{borrower_name, lender_name, state_name}
 use stake/script.{Params}
+use yieldloan/ids.{borrower_name, lender_name, state_name}
 use yieldloan/types.{
   Active, Asset, Certify, Ended, Fraction, LoanClock, LoanTerms, Offer, PayBack,
   PositionDatum, PositionId, Proceeds, ProtocolSettings, Withdraw,
