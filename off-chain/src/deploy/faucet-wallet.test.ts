@@ -152,6 +152,20 @@ describe("openFaucet", () => {
     expect(parts).not.toContain("mint");
   });
 
+  it("FAU-COLL: tADA arrives in its own ADA-only output, so the wallet has collateral", async () => {
+    const env = envOf({ network: "preprod" });
+    const { conn, build } = fakeConn(env, { lovelace: 10n ** 12n, usdc: 900_000_000n });
+    const f = await openFaucet(preprodDeployment, env, { connect: () => Promise.resolve(conn) });
+    await f.send(addresses.borrower, { usdc: 500_000_000n, lovelace: 50_000_000n });
+    const parts = (build.mock.calls[0]?.[0] ?? []) as {
+      output: { amount: { coin?: string; multiasset?: unknown } };
+    }[];
+    expect(parts).toHaveLength(2);
+    expect(parts[0]?.output.amount).toEqual({ coin: "50000000" });
+    expect(parts[1]?.output.amount.coin).toBeUndefined();
+    expect(parts[1]?.output.amount.multiasset).toBeDefined();
+  });
+
   it("fails on a testnet when the wallet holds too little tUSDC or tADA", async () => {
     const env = envOf({ network: "preprod" });
     const { conn } = fakeConn(env, { lovelace: 10_000_000n, usdc: 1n });

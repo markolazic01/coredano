@@ -126,14 +126,15 @@ export async function openFaucet(
       ) {
         throw new Error("not enough tADA in the faucet wallet");
       }
-      const unitValue = amounts.usdc > 0n ? { [unit]: amounts.usdc } : {};
+      // tADA and tUSDC go in separate outputs: the tADA one holds ADA only, so the wallet has
+      // a collateral UTxO for its first script transaction (a token in the same output made
+      // the app say "your wallet needs 5 ADA set aside").
       const built = await conn.builder.build(
         [
-          output({
-            address,
-            value: { ...(lovelace > 0n ? { lovelace } : {}), ...unitValue },
-            label: "faucet",
-          }),
+          ...(lovelace > 0n ? [output({ address, value: { lovelace }, label: "faucet-ada" })] : []),
+          ...(amounts.usdc > 0n
+            ? [output({ address, value: { [unit]: amounts.usdc }, label: "faucet-usdc" })]
+            : []),
         ],
         { payer: conn.wallet },
       );
