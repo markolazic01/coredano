@@ -33,21 +33,38 @@ export function Sheet({
 
   useEffect(() => {
     const opener = document.activeElement;
+    const sheet = ref.current;
+    const layer = sheet?.parentElement;
     ref.current?.focus();
+    // The page behind is inert while the sheet is open: no focus, typing or clicks reach it,
+    // even when focus falls to <body> because the focused button inside went away.
+    const made = Array.from(document.body.children).filter(
+      (el): el is HTMLElement =>
+        el instanceof HTMLElement && el !== layer && !el.hasAttribute("inert"),
+    );
+    for (const el of made) el.setAttribute("inert", "");
+    const topmost = () => {
+      const layers = document.querySelectorAll(".sheet-layer");
+      return layers[layers.length - 1] === layer;
+    };
+    // On the document, not the sheet: keys still work when focus is lost to <body>.
     const onKey = (e: KeyboardEvent) => {
+      if (!sheet || !topmost()) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         close.current();
         return;
       }
-      if (e.key !== "Tab" || !ref.current) return;
-      const items = Array.from(
-        ref.current.querySelectorAll<HTMLElement>(FOCUSABLE),
-      );
+      if (e.key !== "Tab") return;
+      const items = Array.from(sheet.querySelectorAll<HTMLElement>(FOCUSABLE));
       const first = items[0];
       const last = items[items.length - 1];
       if (!first || !last) return;
-      if (e.shiftKey && document.activeElement === first) {
+      const inside = sheet.contains(document.activeElement);
+      if (!inside) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
         last.focus();
       } else if (!e.shiftKey && document.activeElement === last) {
@@ -55,10 +72,10 @@ export function Sheet({
         first.focus();
       }
     };
-    const node = ref.current;
-    node?.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey);
     return () => {
-      node?.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey);
+      for (const el of made) el.removeAttribute("inert");
       if (opener instanceof HTMLElement) opener.focus();
     };
   }, []);
@@ -69,7 +86,10 @@ export function Sheet({
       <div
         className="scrim"
         aria-hidden="true"
-        onClick={() => {
+        onClick={(e) => {
+          // The sheet can shrink under a double click (signing starts): its second click is no
+          // decision to close.
+          if (e.detail > 1) return;
           close.current();
         }}
       />

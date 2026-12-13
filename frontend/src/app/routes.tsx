@@ -1,14 +1,15 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Navigate, type RouteObject } from "react-router";
 import { Skeleton } from "../components/ui";
 import { Layout } from "./Layout";
+import { lazyScreen } from "./lazyScreen";
 import { NotFound, RouteError } from "./RouteError";
 
 // One chunk per screen (QUALITY.md, Performance: code-split by route).
-const Borrow = lazy(() => import("../screens/Borrow"));
-const Lend = lazy(() => import("../screens/Lend"));
-const Portfolio = lazy(() => import("../screens/Portfolio"));
-const Position = lazy(() => import("../screens/Position"));
+const Borrow = lazyScreen(() => import("../screens/Borrow"));
+const Lend = lazyScreen(() => import("../screens/Lend"));
+const Portfolio = lazyScreen(() => import("../screens/Portfolio"));
+const Position = lazyScreen(() => import("../screens/Position"));
 
 function page(node: ReactNode): ReactNode {
   return (

@@ -13,6 +13,7 @@ export default tseslint.config(
       ".run",
       ".run-*",
       "verify-artifacts",
+      "bombadil",
     ],
   },
   js.configs.recommended,

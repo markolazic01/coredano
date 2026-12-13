@@ -1,3 +1,4 @@
+import { copyText } from "./clipboard";
 import { useCallback, useState } from "react";
 import type { FaucetAsset, FaucetStatus } from "../lib/api/schemas";
 import {
@@ -79,12 +80,9 @@ export function useFaucet(): Faucet {
       if (address === null) return;
       // Open first, inside the click: a popup blocker allows only that.
       window.open(url, "_blank", "noopener,noreferrer");
-      void navigator.clipboard.writeText(address).then(
-        () => {
-          setCopied(true);
-        },
-        () => undefined,
-      );
+      void copyText(address).then((ok) => {
+        if (ok) setCopied(true);
+      });
     },
     [address],
   );

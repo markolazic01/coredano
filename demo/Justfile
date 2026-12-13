@@ -55,6 +55,20 @@ verify *args: _install
     npx playwright install --only-shell chromium >/dev/null
     npx playwright test -c verify.config.ts {{args}}
 
+# Seeded random walk through the real app (monkey/), checking its invariants after every step,
+# plus the wallet-switch checks. Needs a running stack (VERIFY_URL, default :5351); not in `check`.
+# A failure prints MONKEY_SEED and the step count that reproduce it. A branch's own frontend on
+# another port: VERIFY_URL=http://localhost:5371 MONKEY_CORS_SHIM=http://localhost:5350.
+monkey seed="" steps="150" *args: _install
+    npx playwright install --only-shell chromium >/dev/null
+    MONKEY_SEED={{seed}} MONKEY_STEPS={{steps}} npx playwright test -c monkey.config.ts {{args}}
+
+# Bombadil (antithesishq/bombadil v0.8.1, aarch64-darwin or x86_64-linux binary from the release on
+# PATH as `bombadil`): the same properties as the monkey (bombadil/spec.ts), for `time`.
+bombadil time="5m" url="http://localhost:5351":
+    mkdir -p verify-artifacts
+    bombadil browser test --headless --time-limit {{time}} --width 1280 --height 860 --output-path verify-artifacts/bombadil.trace --output-path-overwrite {{url}} bombadil/spec.ts
+
 # The last e2e report on http://localhost:5332.
 report: _install
     npx playwright show-report --port 5332

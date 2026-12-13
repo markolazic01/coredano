@@ -1,4 +1,10 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -439,6 +445,32 @@ describe("the stepper", () => {
       await new Promise((r) => setTimeout(r, 20));
     });
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  // Found by the monkey race (demo/monkey/race.spec.ts): the second click of a double click on
+  // Borrow landed on "Stop waiting", which took Borrow's place, and silently abandoned the loan.
+  it("a double click on the sign button does not stop waiting (TX-3)", async () => {
+    let resolve: (v: string) => void = () => undefined;
+    const wallet = richWallet(4120, 0, {
+      signTx: () =>
+        new Promise<string>((r) => {
+          resolve = r;
+        }),
+    });
+    const { click } = open(ACCEPT, { wallet });
+    await click();
+    const sign = await screen.findByRole("button", { name: TITLE });
+    fireEvent.click(sign, { detail: 1 });
+    const stop = await screen.findByRole("button", { name: "Stop waiting" });
+    fireEvent.click(stop, { detail: 2 });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Stop waiting" }),
+    ).toBeInTheDocument();
+    await act(async () => {
+      resolve("84a0a0f5f6");
+      await new Promise((r) => setTimeout(r, 20));
+    });
   });
 
   it("a confirmed action skips the review and goes straight to signing", async () => {

@@ -190,6 +190,43 @@ describe("wallet menu (WAL-5, WAL-6)", () => {
     ).toBeGreaterThan(0);
   });
 
+  // Found by the monkey (demo/monkey, MONKEY_SEED=14 MONKEY_STEPS=76): a browser that denies the
+  // clipboard made "Copy address" throw an uncaught rejection and show nothing.
+  it("Copy address when the clipboard is denied: says so, no uncaught error", async () => {
+    const writeText = vi
+      .fn<(text: string) => Promise<void>>()
+      .mockRejectedValue(
+        new DOMException("Write permission denied.", "NotAllowedError"),
+      );
+    const before = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      renderApp("/portfolio", { wallet: fakeWallet() });
+      await userEvent.click(
+        await screen.findByRole("button", { name: /^Wallet Test wallet/ }),
+      );
+      const menu = screen.getByRole("group", { name: "Wallet" });
+      await userEvent.click(
+        within(menu).getByRole("button", { name: "Copy address" }),
+      );
+      expect(writeText).toHaveBeenCalled();
+      expect(
+        await within(menu).findByRole("button", { name: /^Couldn't copy/ }),
+      ).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+      if (before) Object.defineProperty(navigator, "clipboard", before);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
   it("repeats both balances, since a narrow chip shows ADA only", async () => {
     renderApp("/portfolio", { wallet: richWallet(4120, 250) });
     await userEvent.click(

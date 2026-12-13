@@ -14,6 +14,7 @@ export function Button({
   children,
   type = "button",
   disabled,
+  onClick,
   ...rest
 }: {
   importance?: Importance;
@@ -43,6 +44,12 @@ export function Button({
       disabled={disabled === true || busy || blocked}
       aria-busy={busy || undefined}
       {...rest}
+      onClick={(e) => {
+        // The second click of a double click is not a new decision: the button under the
+        // pointer may have just replaced the one clicked (Borrow -> Stop waiting).
+        if (e.detail > 1) return;
+        onClick?.(e);
+      }}
     >
       {busy ? busyLabel : blocked ? disabledReason : children}
     </button>

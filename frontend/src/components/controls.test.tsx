@@ -1,9 +1,10 @@
 // SegmentedControl, AmountInput, CountUp and Sheet: the redesign's interactive pieces.
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AmountInput } from "./AmountInput";
+import { Button } from "./Button";
 import { between, CountUp, easeOut } from "./CountUp";
 import { SegmentedControl } from "./SegmentedControl";
 import { Sheet } from "./Sheet";
@@ -299,5 +300,85 @@ describe("Sheet", () => {
       screen.getByRole("button", { name: "Close Review loan" }),
     );
     expect(onClose).toHaveBeenCalled();
+  });
+  // Found by the monkey (demo/monkey, seed 14): when the focused button inside a sheet goes away
+  // (review -> signing -> done), focus falls to <body>; Escape then did nothing and the page
+  // behind the scrim stayed focusable and typeable, so the sheet could disagree with the form.
+  it("focus lost to the page: Escape still closes it, Tab comes back, the page behind is inert", async () => {
+    const onClose = vi.fn();
+    function Host() {
+      const [step, setStep] = useState<"review" | "done">("review");
+      return (
+        <>
+          <input aria-label="Amount behind" />
+          <Sheet title="Borrow" onClose={onClose}>
+            {step === "review" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setStep("done");
+                }}
+              >
+                Sign
+              </button>
+            ) : (
+              <p>Loan open.</p>
+            )}
+            <button type="button">Close</button>
+          </Sheet>
+        </>
+      );
+    }
+    const { container } = render(<Host />);
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    expect(document.activeElement).toBe(document.body);
+    expect(container).toHaveAttribute("inert");
+    await userEvent.tab();
+    expect(screen.getByRole("dialog")).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+    (document.activeElement as HTMLElement).blur();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+  // Found by the monkey race (demo/monkey/race.spec.ts): the sheet shrinks when signing starts,
+  // so the second click of a double click on Borrow landed on the scrim and abandoned the loan.
+  it("the scrim closes on a click, not on the second click of a double click", () => {
+    const onClose = vi.fn();
+    render(
+      <Sheet title="Borrow" onClose={onClose}>
+        <p>x</p>
+      </Sheet>,
+    );
+    const scrim = document.querySelector(".scrim");
+    if (!scrim) throw new Error("no scrim");
+    fireEvent.click(scrim, { detail: 2 });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(scrim, { detail: 1 });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+  it("lifts inert from the page when it closes", () => {
+    const { container, unmount } = render(
+      <Sheet title="Review" onClose={() => undefined}>
+        <p>x</p>
+      </Sheet>,
+    );
+    expect(container).toHaveAttribute("inert");
+    unmount();
+    expect(container).not.toHaveAttribute("inert");
+  });
+});
+
+describe("Button", () => {
+  it("acts on a click and on Enter, not on the second click of a double click", async () => {
+    const onClick = vi.fn();
+    render(<Button onClick={onClick}>Borrow</Button>);
+    const button = screen.getByRole("button", { name: "Borrow" });
+    fireEvent.click(button, { detail: 1 });
+    fireEvent.click(button, { detail: 2 });
+    expect(onClick).toHaveBeenCalledTimes(1);
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onClick).toHaveBeenCalledTimes(2);
   });
 });

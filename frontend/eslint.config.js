@@ -73,10 +73,25 @@ export default defineConfig(
               allowTypeImports: true,
               message: `Value import of ${SDK}: use \`import type\` and load the SDK through lib/tx/sdk.ts (AGENTS.md rule 2).`,
             },
+            {
+              name: "react",
+              importNames: ["lazy"],
+              message:
+                "React.lazy keeps a failed chunk load until the tab reloads (one offline blip breaks the screen): use lazyScreen from src/app/lazyScreen.ts.",
+            },
           ],
         },
       ],
       "yieldloan/no-dated-breadcrumbs": "error",
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "navigator",
+          property: "clipboard",
+          message:
+            "The clipboard can refuse (permission, focus, http): use copyText from src/app/clipboard.ts and show its false.",
+        },
+      ],
     },
   },
   {
@@ -103,6 +118,14 @@ export default defineConfig(
   { files: ["src/lib/tx/sdk.ts"], rules: { "local/sdk-types-only": "off" } },
   { files: ["src/lib/position.ts"], rules: { "local/use-deadline": "off" } },
   {
+    files: ["src/app/clipboard.ts"],
+    rules: { "no-restricted-properties": "off" },
+  },
+  {
+    files: ["src/app/lazyScreen.ts"],
+    rules: { "@typescript-eslint/no-restricted-imports": "off" },
+  },
+  {
     files: ["src/app/**", "src/components/**"],
     rules: { "local/effects-in-hooks": "off" },
   },
@@ -120,6 +143,7 @@ export default defineConfig(
       "local/use-error-message": "off",
       "local/effects-in-hooks": "off",
       "local/use-deadline": "off",
+      "no-restricted-properties": "off",
     },
   },
   // This file is plain JS and jsx-a11y ships no types, so type-aware rules cannot apply here.

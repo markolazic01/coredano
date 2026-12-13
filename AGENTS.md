@@ -72,6 +72,11 @@ While working, run the fast checks of the component you touch (`just -f <dir>/Ju
 | Dropdowns use `components/Select`; dates format only in `lib/format.ts`; errors reach the screen through `ErrorMessage`/`userMessage`; effects only in `src/app/` hooks or components | frontend eslint `local/*`, `frontend/src/lint.test.ts` |
 | No dated breadcrumbs in comments | eslint `yieldloan/no-dated-breadcrumbs` |
 | Layout: sheets fit the window, label rows don't wrap, background reaches the bottom | `frontend/src/styles.test.ts` (just check) and `just verify` (real browser) |
+| Unpredicted user actions (bad amounts, back/forward, reload, resize, theme, wallet switches, Escape, double clicks, offline) never throw, log a console error, show undefined/NaN/null/Invalid Date/[object Object] or a negative or empty amount, blank the page, stay busy over 20 s, or leave a primary button doing nothing | `just -f demo/Justfile monkey [seed] [steps]` (seeded walk, `demo/monkey/properties.ts`; needs a stack) and `just -f demo/Justfile bombadil` (same properties, `demo/bombadil/spec.ts`) |
+| After a wallet switch every page equals a fresh load with the new wallet (chip, your-side panels, actions, portfolio); two wallets racing for one offer get one loan and one "taken" | `demo/monkey/wallets.spec.ts`, `demo/monkey/race.spec.ts` (run by `monkey`) |
+| A screen loads again after an offline blip (React.lazy keeps a failed chunk load) | frontend eslint bans `lazy` from react outside `src/app/lazyScreen.ts`; `src/app/lazyScreen.test.ts` |
+| An open sheet is modal even when focus falls to `<body>`: page behind inert, Escape closes, Tab comes back | `frontend/src/components/controls.test.tsx` (Sheet) |
+| A refused clipboard shows "Couldn't copy", never an uncaught rejection | frontend eslint bans `navigator.clipboard` outside `src/app/clipboard.ts`; `WalletButton.test.tsx` |
 | Never kill the devnet or use a bare `git stash` | `.claude/settings.json` PreToolUse hook `scripts/hooks/guard-bash.sh` (tested by `scripts/guard-bash.test.mjs`) |
 
 Judgment calls nothing enforces: comments only for rule ids, API contracts, external quirks and suppression reasons; plain words in the UI.

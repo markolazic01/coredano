@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { copyText } from "../app/clipboard";
 import { useDeps } from "../app/deps";
 import { useTx } from "../app/txContext";
 import { useApi } from "../app/useApi";
@@ -215,7 +216,7 @@ export function Stepper({
 function TxHashLine({ txHash }: { txHash: string }) {
   const { env } = useDeps();
   const url = explorerUrl(env.network, txHash);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
   return (
     <span className="hash-line">
       <code className="mono">{`${txHash.slice(0, 4)}…${txHash.slice(-4)}`}</code>
@@ -223,12 +224,10 @@ function TxHashLine({ txHash }: { txHash: string }) {
         type="button"
         className="btn-link"
         onClick={() => {
-          void navigator.clipboard.writeText(txHash).then(() => {
-            setCopied(true);
-          });
+          void copyText(txHash).then(setCopied);
         }}
       >
-        {copied ? "Copied" : "Copy"}
+        {copied === null ? "Copy" : copied ? "Copied" : "Couldn't copy"}
       </button>
       {url && (
         <a href={url} target="_blank" rel="noreferrer">

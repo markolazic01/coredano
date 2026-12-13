@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { copyText } from "../app/clipboard";
 import { useDeps } from "../app/deps";
 import { useConfig } from "../app/useMarket";
 import { useWallet } from "../app/wallet";
@@ -97,7 +98,7 @@ function WalletMenu({
 }) {
   const { wallet, disconnect } = useWallet();
   const ref = useRef<HTMLDivElement>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
   useEffect(() => {
     ref.current?.querySelector("button")?.focus();
     const onKey = (e: KeyboardEvent) => {
@@ -140,12 +141,14 @@ function WalletMenu({
         type="button"
         className="wallet-menu-item"
         onClick={() => {
-          void navigator.clipboard.writeText(wallet.address).then(() => {
-            setCopied(true);
-          });
+          void copyText(wallet.address).then(setCopied);
         }}
       >
-        {copied ? "Address copied" : "Copy address"}
+        {copied === null
+          ? "Copy address"
+          : copied
+            ? "Address copied"
+            : "Couldn't copy. Select it above."}
       </button>
       <FaucetMenuItem />
       <div className="wallet-menu-sep" role="separator" />
