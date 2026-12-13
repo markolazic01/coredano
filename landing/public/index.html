@@ -153,7 +153,7 @@
         </button>
         <span class="sr" role="status"></span>
       </div>
-      <p class="stage-foot" aria-hidden="true">Example · $3,000 of ADA locked for 90 days</p>
+      <p class="stage-foot" aria-hidden="true">Example · 4,838.71 ADA locked for 90 days</p>
     </div>
   </div>
 </section>
@@ -181,7 +181,7 @@
 <section class="lab" id="simulator" aria-labelledby="lab-title">
   <div class="rail">
     <div class="label"><i></i> Loan calculator</div>
-    <div class="labtitle"><h2 id="lab-title">What if ADA falls?</h2><p>A price drop alone can’t force a sale. Move the ADA price and compare repayment with default.</p></div>
+    <div class="labtitle"><h2 id="lab-title">What if ADA falls?</h2><p>Move the price to see how much of the loan your ADA covers. A price drop alone can’t force a sale.</p></div>
     <div class="simulator">
       <div class="inputs">
         <label for="amount">Loan amount</label>
@@ -194,16 +194,22 @@
         <fieldset><legend>Loan term</legend>
           <div class="options"><label><input type="radio" name="term" value="30">30 days</label><label><input type="radio" name="term" value="90" checked>90 days</label><label><input type="radio" name="term" value="180">180 days</label></div>
         </fieldset>
-        <div class="price"><label for="shock">ADA price change</label><output id="pct" for="shock">−50%</output></div>
-        <input type="range" min="-100" max="100" step="1" value="-50" id="shock">
+        <div class="price"><label for="shock">ADA price change</label><output id="pct" for="shock">0%</output></div>
+        <input type="range" min="-100" max="100" step="1" value="0" id="shock">
         <div class="ends"><span>−100%</span><span>0%</span><span>+100%</span></div>
+        <div class="price-example"><span>1 ADA at opening (example)</span><span id="opening-price"></span></div>
       </div>
       <div class="results">
         <fieldset><legend class="sr">Repayment outcome</legend><div class="options"><label><input type="radio" name="status" value="paid" checked>Repaid on time</label><label><input type="radio" name="status" value="missed">Missed deadline</label></div></fieldset>
         <p id="empty" role="status" hidden>Enter a whole amount from 100 to 1,000,000 to see the outcome.</p><div class="readout" aria-live="polite" aria-atomic="true">
-          <div class="summary-label">Collateral at term <span id="unit-price"></span></div><div class="total"><span id="value" aria-hidden="true">$1,500</span><span id="final-value" class="sr"></span></div>
-          <div class="meter"><div></div><i></i></div>
-          <div class="legend"><span id="initial">Started at $3,000</span><span id="marker"></span><span id="cover">150% of loan</span></div>
+          <div class="summary-label">Locked collateral <span id="unit-price"></span></div>
+          <div class="total">
+            <span aria-hidden="true"><span id="value"></span> <span class="denomination">ADA</span></span>
+            <span id="final-value" class="sr"></span>
+          </div>
+          <div class="valuation">Worth <strong id="term-value"></strong> at term</div>
+          <div class="meter" aria-hidden="true"><div></div><i></i></div>
+          <div class="legend"><span id="marker"></span><span id="cover"></span></div>
           <div class="settle"><svg><use href="#sun"/></svg><div class="settlement"><div class="income">
               <strong>Lender</strong>
               <svg class="reward-strands" aria-hidden="true" focusable="false" preserveAspectRatio="none"></svg>
@@ -227,7 +233,7 @@
           <summary>Calculation &amp; assumptions <svg><use href="#plus"/></svg></summary>
           <dl>
             <div><dt>Rewards</dt><dd id="calculation"></dd></div>
-            <div><dt>Opening prices</dt><dd>1 USDCx = $1 · 1 ADA = $0.62</dd></div>
+            <div><dt>Collateral at opening</dt><dd id="collateral-math"></dd></div>
             <div><dt>Loan</dt><dd>Fixed term · 5 ADA minimum collateral · Standard payouts</dd></div>
             <div><dt>Protocol fee</dt><dd>One withdrawal · 10% rounded up to a lovelace · 1 ADA minimum on nonzero rewards</dd></div>
             <div><dt>Excluded</dt><dd>Network fees and refundable ADA deposits</dd></div>

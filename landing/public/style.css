@@ -772,11 +772,13 @@ summary {
 .money input,
 .total {
   font-weight: 500;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
   font-size: clamp(39px, 3.4vw, 64px);
   line-height: 1.2;
 }
 .money input {
+  min-width: 0;
   background: transparent;
   color: var(--ink);
   width: 100%;
@@ -871,12 +873,27 @@ legend {
   letter-spacing: -0.03em;
   color: var(--accent);
 }
+.price-example {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 15px;
+  border-top: 1px solid #d3dcef;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 15px;
+}
+#opening-price {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
 input[type='range'] {
   appearance: none;
   width: 100%;
   height: 6px;
   border-radius: 8px;
-  background: linear-gradient(to right, var(--accent) var(--progress, 25%), #d3dcef var(--progress, 25%));
+  background: linear-gradient(to right, var(--accent) var(--progress, 50%), #d3dcef var(--progress, 50%));
   margin: 8px 0 3px;
 }
 input[type='range']::-webkit-slider-thumb {
@@ -926,15 +943,31 @@ input[type='range']::-moz-range-thumb {
   color: var(--ink);
 }
 .readout {
-  margin-top: 2.4em;
+  container-type: inline-size;
+  margin-top: 1.8em;
 }
 .summary-label {
   color: #cfdaff;
 }
 .total {
   font-size: clamp(52px, 4.4vw, 80px);
-  margin: 4px 0 18px;
+  margin: 5px 0 2px;
+  white-space: nowrap;
+}
+.denomination {
+  font-size: 0.53em;
+  letter-spacing: -0.02em;
+  color: #cfdaff;
+}
+.valuation {
+  color: #cfdaff;
+  margin-bottom: 20px;
+  font-size: clamp(14px, 3.8cqi, 18px);
+}
+.valuation strong {
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  color: white;
 }
 .meter {
   height: 9px;
@@ -963,7 +996,7 @@ input[type='range']::-moz-range-thumb {
 .legend {
   color: #d8e0ff;
   font-size: 14px;
-  margin: 12px 0 32px;
+  margin: 12px 0 23px;
 }
 .settle {
   align-items: flex-start;
@@ -1923,9 +1956,13 @@ video {
     font-size: 12px;
   }
 }
-@media (max-width: 420px), (min-width: 851px) and (max-width: 970px) {
-  #initial {
-    display: none;
+.readout .total {
+  font-size: min(13.5cqi, 74px);
+}
+@container (max-width: 300px) {
+  .summary-label {
+    font-size: 13px;
+    gap: 4px;
   }
 }
 @media (max-width: 360px) {

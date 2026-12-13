@@ -221,3 +221,12 @@ The last checks reported `no leaks found`, `static analysis · semgrep` and
 Added separate static cards for the landing page and test-token app on
 coredano.onrender.com, including versioned JPEGs, icon fallbacks and alt text.
 Both metadata tests pass (`pass 2`, `fail 0`). No new interface requests.
+
+## 13 Dec · ADA calculator (UC1, UC2, UC3, UC7)
+
+The slider starts at 0%. The locked ADA quantity stays fixed during a price
+change. The USDCx value, coverage and shortfall move with the example price.
+The chart uses the full existing range from a total loss to a doubling.
+Verified mobile and desktop layouts and compared scenarios at both endpoints.
+`just -f landing/Justfile check` ended with `pass 23`, `fail 0`.
+No new interface requests.

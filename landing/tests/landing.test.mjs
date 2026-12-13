@@ -1,13 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { estimate } from '../public/loan.mjs'
+import { estimate, openingPrice } from '../public/loan.mjs'
 import { ribbon } from '../public/weave.mjs'
 import { readFileSync, statSync } from 'node:fs'
 
-test('UC1/UC3: default 90-day loan uses the demo price and rounds both obligations up', () => {
+test('UC1/UC2: the slider starts in the middle with unchanged price and coverage', () => {
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+  const shock = html.match(/<input[^>]*id="shock"[^>]*>/)[0]
+  assert.match(shock, /value="0"/)
+  assert.match(html, /<output[^>]*for="shock">0%<\/output>/)
+  const loan = estimate(1000, 300, 90, 0)
+  assert.equal(loan.termPrice, openingPrice)
+  assert.equal(loan.value, loan.opening)
+  assert.equal(loan.coverage, 300)
+})
+
+test('UC1/UC3: a 50% price drop halves the valuation without changing rewards', () => {
   const ex = estimate(1000, 300, 90, -50)
   assert.deepEqual(ex, {
     ada: 4838.709678,
+    termPrice: 0.31,
     opening: 3000,
     value: 1500,
     coverage: 150,
@@ -16,6 +28,36 @@ test('UC1/UC3: default 90-day loan uses the demo price and rounds both obligatio
     fee: 2.505524,
     net: 22.549712,
   })
+})
+
+test('UC2/UC7: locked ADA stays fixed from a total loss to a doubling of its price', () => {
+  assert.equal(openingPrice, 0.62)
+  for (const [move, price, worth, coverage] of [
+    [-100, 0, 0, 0],
+    [-67, 0.2046, 990, 99],
+    [-50, 0.31, 1500, 150],
+    [0, 0.62, 3000, 300],
+    [100, 1.24, 6000, 600],
+  ]) {
+    const loan = estimate(1000, 300, 90, move)
+    assert.equal(loan.ada, 4838.709678)
+    assert.equal(loan.termPrice, price)
+    assert.equal(loan.value, worth)
+    assert.equal(loan.coverage, coverage)
+    assert.equal(loan.shortfall, Math.max(1000 - worth, 0))
+    assert.equal(loan.net, 22.549712)
+  }
+})
+
+test('UC2/UC7: the calculator separates locked ADA from a USDCx valuation', () => {
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+  const calc = html.slice(html.indexOf('id="simulator"'), html.indexOf('id="faq"'))
+  assert.match(calc, /Locked collateral/)
+  assert.match(calc, /id="value"><\/span> <span class="denomination">ADA/)
+  assert.match(calc, /id="term-value"/)
+  assert.doesNotMatch(calc, /\$|\bUSD\b/)
+  const locked = estimate(1000, 300, 90, 0).ada.toLocaleString('en-US', { maximumFractionDigits: 2 })
+  assert.ok(html.includes(locked + ' ADA locked for 90 days'))
 })
 
 test('UC3: tiny reward withdrawal may cost more than it pays', () => {
@@ -48,6 +90,7 @@ test('UC1/UC2: all presets preserve ADA quantities when prices move', () => {
         for (let i = -100; i <= 100; i++) {
           const after = estimate(p, ratio, days, i)
           assert.equal(after.ada, ex.ada)
+          assert.equal(after.value, Math.round(after.ada * after.termPrice * 100) / 100)
           assert.equal(after.net, ex.net)
           assert.ok(Math.abs(after.value - (ex.value * (100 + i)) / 100) < 0.00501)
         }

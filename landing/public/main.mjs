@@ -1,6 +1,6 @@
 import { setupTokens } from './tokens.mjs'
 import { setupFilm } from './film.mjs'
-import { estimate, rewardSnapshots } from './loan.mjs'
+import { estimate, openingPrice, rewardSnapshots } from './loan.mjs'
 import { duration as transferDuration, transferAt } from './transfer.mjs'
 import { sculpture } from './sculpt.mjs'
 import { ease } from './weave.mjs'
@@ -86,7 +86,9 @@ window.addEventListener('hashchange', () => {
 // Loan simulator
 const formatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 const number = (n) => formatter.format(n)
-const usd = (n) => '$' + number(n)
+const usdcx = (n) => number(n) + '\u00a0USDCx'
+const price = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+$('#opening-price').textContent = price.format(openingPrice) + ' USDCx'
 const pick = (n) => $('input[name="' + n + '"]:checked').value
 const amount = $('#amount'),
   shock = $('#shock'),
@@ -119,23 +121,23 @@ function update(event) {
   const canMove = !paused && !reduced.matches
   const duration = canMove && lastStatus !== undefined && moved?.type === 'radio' ? 220 : 0
   const out = estimate(p, ratio, days, percent)
-  const { ada, opening, value, coverage, shortfall, gross, fee, net } = out
-  const max = Math.max(value, opening)
-  readout.style.setProperty('--now', (100 * value) / max + '%')
+  const { ada, termPrice, value, coverage, shortfall, gross, fee, net } = out
+  // A fixed axis from a total loss to twice the opening value. Only the
+  // fill moves when the price changes. The tick always means one principal.
+  readout.style.setProperty('--now', (100 * coverage) / (2 * ratio) + '%')
   readout.classList.toggle('direct', duration === 0)
-  readout.style.setProperty('--principal', (100 * p) / max + '%')
+  readout.style.setProperty('--principal', 10000 / (2 * ratio) + '%')
   readout.classList.toggle('under', shortfall > 0)
-  $('#final-value').textContent = usd(value)
-  animateValue($('#value'), value, duration, (n) => usd(Number.isInteger(value) ? Math.round(n) : n))
-  $('#unit-price').textContent =
-    '$' + ((0.62 * (100 + percent)) / 100).toFixed(4).replace(/(\.\d\d)00$/, '$1') + ' / ADA'
+  $('#final-value').textContent = number(ada) + ' ADA'
+  animateValue($('#value'), ada, duration, number)
+  $('#unit-price').textContent = '1 ADA = ' + price.format(termPrice) + ' USDCx'
+  $('#term-value').textContent = usdcx(value)
   $('#take-example').href = 'app/lend?' + new URLSearchParams({ amount: p, ratio, days })
-  $('#initial').textContent = 'Started at ' + usd(opening)
   $('#cover').textContent = number(coverage) + '% of loan'
-  $('#marker').textContent = usd(p) + ' loan'
+  $('#marker').textContent = usdcx(p) + ' loan'
   const adaText = (n) =>
-    Math.abs(n) > 0 && Math.abs(n) < 0.01 ? '<0.01 ADA' : number(Math.abs(n)) + ' ADA'
-  const repayment = number(p) + ' USDCx'
+    Math.abs(n) > 0 && Math.abs(n) < 0.01 ? '<0.01\u00a0ADA' : number(Math.abs(n)) + '\u00a0ADA'
+  const repayment = usdcx(p)
   const rewardText =
     net <= 0
       ? 'The minimum fee consumes the estimated rewards.'
@@ -149,7 +151,7 @@ function update(event) {
     : 'Can claim ' +
       adaText(ada) +
       ' after grace. ' +
-      (shortfall ? 'That’s ' + usd(shortfall) + ' short before rewards.' : rewardText)
+      (shortfall ? 'That’s ' + usdcx(shortfall) + ' short before rewards.' : rewardText)
   $('#b-out').textContent = paid
     ? 'Repays ' + repayment + ' to unlock ' + adaText(ada) + '.'
     : 'Loses the right to recover ' + adaText(ada) + ' after the grace period.'
@@ -164,6 +166,8 @@ function update(event) {
   $('.ledger').classList.toggle('deficit', net < 0)
   $('#basis').textContent = days + ' days at an assumed 2.1% a year.'
   $('#calculation').textContent = adaText(ada) + ' × 2.1% × ' + days + '/365'
+  $('#collateral-math').textContent =
+    repayment + ' × ' + ratio + '% ÷ (' + price.format(openingPrice) + ' USDCx per ADA) ≈ ' + adaText(ada)
 }
 $('.inputs').addEventListener('input', update)
 $('.results').addEventListener('input', update)
