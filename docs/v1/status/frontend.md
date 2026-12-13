@@ -230,3 +230,12 @@ The chart uses the full existing range from a total loss to a doubling.
 Verified mobile and desktop layouts and compared scenarios at both endpoints.
 `just -f landing/Justfile check` ended with `pass 23`, `fail 0`.
 No new interface requests.
+
+## 13 Dec · ADA price slider (UC1, UC2, UC7)
+
+The landing calculator starts at 0% and moves in 1% steps from −80% to +80%.
+The slider fill and coverage scale follow its limits. At the example's endpoints,
+the same 4,838.71 ADA covers 60% or 540% of the loan. Verified both ends,
+the centered default and the missed-payment shortfall in the browser.
+`just -f landing/Justfile check` ended with `pass 23`, `fail 0`.
+No interface requests.

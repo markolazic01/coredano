@@ -93,6 +93,8 @@ const pick = (n) => $('input[name="' + n + '"]:checked').value
 const amount = $('#amount'),
   shock = $('#shock'),
   readout = $('.readout')
+const minMove = Number(shock.min)
+const maxMove = Number(shock.max)
 const principal = () =>
   /^([0-9]+|[0-9]{1,3}(,[0-9]{3})+)$/.test(amount.value.trim())
     ? Number(amount.value.replaceAll(',', ''))
@@ -106,7 +108,7 @@ function update(event) {
     percent = +shock.value,
     paid = pick('status') === 'paid'
   $('#pct').value = (percent < 0 ? '−' : percent > 0 ? '+' : '') + Math.abs(percent) + '%'
-  shock.style.setProperty('--progress', (percent + 100) / 2 + '%')
+  shock.style.setProperty('--progress', (100 * (percent - minMove)) / (maxMove - minMove) + '%')
   shock.setAttribute('aria-valuetext', percent + ' percent')
   const ok = Number.isInteger(p) && p >= 100 && p <= 1e6
   amount.setAttribute('aria-invalid', String(!ok))
@@ -122,11 +124,12 @@ function update(event) {
   const duration = canMove && lastStatus !== undefined && moved?.type === 'radio' ? 220 : 0
   const out = estimate(p, ratio, days, percent)
   const { ada, termPrice, value, coverage, shortfall, gross, fee, net } = out
-  // A fixed axis from a total loss to twice the opening value. Only the
-  // fill moves when the price changes. The tick always means one principal.
-  readout.style.setProperty('--now', (100 * coverage) / (2 * ratio) + '%')
+  // The meter starts at zero collateral value, even at the slider's lowest price.
+  // Its white tick always marks 100% coverage of the loan.
+  const maxCoverage = (ratio * (100 + maxMove)) / 100
+  readout.style.setProperty('--now', (100 * coverage) / maxCoverage + '%')
   readout.classList.toggle('direct', duration === 0)
-  readout.style.setProperty('--principal', 10000 / (2 * ratio) + '%')
+  readout.style.setProperty('--principal', 10000 / maxCoverage + '%')
   readout.classList.toggle('under', shortfall > 0)
   $('#final-value').textContent = number(ada) + ' ADA'
   animateValue($('#value'), ada, duration, number)

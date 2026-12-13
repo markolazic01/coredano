@@ -7,7 +7,11 @@ import { readFileSync, statSync } from 'node:fs'
 test('UC1/UC2: the slider starts in the middle with unchanged price and coverage', () => {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
   const shock = html.match(/<input[^>]*id="shock"[^>]*>/)[0]
+  assert.match(shock, /min="-80"/)
+  assert.match(shock, /max="80"/)
+  assert.match(shock, /step="1"/)
   assert.match(shock, /value="0"/)
+  assert.match(html, /<span>−80%<\/span><span>0%<\/span><span>\+80%<\/span>/)
   assert.match(html, /<output[^>]*for="shock">0%<\/output>/)
   const loan = estimate(1000, 300, 90, 0)
   assert.equal(loan.termPrice, openingPrice)
@@ -34,9 +38,11 @@ test('UC2/UC7: locked ADA stays fixed from a total loss to a doubling of its pri
   assert.equal(openingPrice, 0.62)
   for (const [move, price, worth, coverage] of [
     [-100, 0, 0, 0],
+    [-80, 0.124, 600, 60],
     [-67, 0.2046, 990, 99],
     [-50, 0.31, 1500, 150],
     [0, 0.62, 3000, 300],
+    [80, 1.116, 5400, 540],
     [100, 1.24, 6000, 600],
   ]) {
     const loan = estimate(1000, 300, 90, move)
