@@ -48,6 +48,9 @@ Each check's failure message names the fix. Fast ones run in `just check`; (deep
 | No dated breadcrumbs in comments; every `eslint-disable` carries ` -- <reason>` | eslint `yieldloan/*` (`scripts/eslint/yieldloan.js`) |
 | Every dependency pinned exactly; the strict tsconfig flags in every package; every path an agent text names exists | `scripts/check-conventions.mjs` |
 | Layout: sheets fit, label rows don't wrap | `frontend/src/styles.test.ts`, `just verify` |
+| Every wallet profile (rich, ADA-only, tUSDC-only, dust, no collateral, many UTxOs, many positions, empty) x wallet behaviour (collateral missing/throws, sign refused/errors/hangs/account switch/locked, network switch) x submit outcome ends typed, with what to do, nothing signed without collateral, nothing submitted twice or after a refusal (WAL-LAB-1..4) | `frontend/src/lib/wallet/browserWalletLab.test.ts`, `frontend/src/lib/tx/flow.browserWalletLab.test.ts` (`just -f demo/Justfile wallet-lab`) |
+| A wallet that switched account, changed network or locked during a transaction sends the sheet back to a blocked review that says what to do, never a Try again that must fail; every sheet failure from the wallet or the chain says what happened (WAL-LAB-5..7) | `frontend/src/app/tx.walletLab.test.tsx` |
+| The funds check says yes only to a wallet the flow accepts, for every action and wallet profile (FUNDS-1 x wallet lab); collateral is required for all actions by type (`Need` has no opt-out) | `frontend/src/lib/wallet/needs.lab.test.ts`, `frontend/src/lib/wallet/needs.ts` |
 | Odd user actions never break a page; wallet switches equal a fresh load; two takers get one loan | `just -f demo/Justfile monkey` (needs a stack) |
 | Sheets are modal | `frontend/src/components/controls.test.tsx` |
 | Never kill the devnet, restart or stop the shared demo, or use a bare `git stash` | PreToolUse hook `scripts/hooks/guard-bash.sh` (`scripts/guard-bash.test.mjs`) |

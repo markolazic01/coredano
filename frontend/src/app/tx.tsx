@@ -11,6 +11,7 @@ import { Toasts } from "../components/Toasts";
 import { WalletPicker } from "../components/WalletButton";
 import type { AppConfig } from "../lib/api/schemas";
 import { classifyFailure, SubmitOutcomeUnknown } from "../lib/errors";
+import { WalletError, type WalletErrorCode } from "../lib/wallet/types";
 import { FlowAbandoned, isIndexed, runTx, type Sent } from "../lib/tx/flow";
 import {
   initialTxState,
@@ -44,10 +45,17 @@ export function deadlineFor(
   );
 }
 
+/** Wallet errors that a retry cannot fix until the wallet changes back. */
+const WALLET_ISSUES = new Set<WalletErrorCode>([
+  "account-changed",
+  "wrong-network",
+  "locked",
+]);
+
 /** Review → sign → submit → track until indexed. */
 export function TxProvider({ children }: { children: ReactNode }) {
   const { api, builders, now, confirmPollMs } = useDeps();
-  const { wallet, awaitTx, funds } = useWallet();
+  const { wallet, awaitTx, funds, recheck } = useWallet();
   const refresh = useRefresh();
   const config = useConfig();
   const [state, dispatch] = useReducer(txReducer, initialTxState, (s) => ({
@@ -135,6 +143,12 @@ export function TxProvider({ children }: { children: ReactNode }) {
             });
             return;
           }
+          // WAL-LAB-5/6: a Try again cannot work until the wallet is back; the review says why.
+          if (error instanceof WalletError && WALLET_ISSUES.has(error.code)) {
+            recheck();
+            dispatch({ type: "failed", flow, error, kind: "wallet" });
+            return;
+          }
           dispatch({
             type: "failed",
             flow,
@@ -146,7 +160,7 @@ export function TxProvider({ children }: { children: ReactNode }) {
         },
       );
     },
-    [wallet, funds, config, builders, api, now, refresh, awaitTx],
+    [wallet, funds, config, builders, api, now, refresh, awaitTx, recheck],
   );
 
   // Track every live transaction until indexed, dropped or past its deadline (TX-4, LC-10).

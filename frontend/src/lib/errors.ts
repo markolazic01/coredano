@@ -125,7 +125,12 @@ export function friendlyError(e: unknown): FriendlyError {
   let message = "Something went wrong. Please try again.";
   if (e instanceof WalletError) message = e.message;
   else if (isYieldLoanError(e)) message = yieldLoanCopy(e);
-  else if (e instanceof ApiError) {
+  else if (e instanceof ApiError && e.code === "submit_rejected") {
+    // ERR-1: the relay passes the ledger's own text; say it plainly, keep the text in details.
+    message =
+      KNOWN.find(([re]) => re.test(e.message))?.[1] ??
+      "Cardano refused this transaction; nothing changed. Try again.";
+  } else if (e instanceof ApiError) {
     message =
       e.code === "network"
         ? "Can't reach the YieldLoan server. Check your connection."

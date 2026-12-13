@@ -59,7 +59,8 @@ export type TxEvent =
       type: "failed";
       flow: number;
       error: unknown;
-      kind: "declined" | "taken" | "error";
+      /** "wallet": the wallet switched account, network or locked; the review shows why (WAL-1, WAL-2) */
+      kind: "declined" | "taken" | "error" | "wallet";
     }
   /** submit_failed: the transaction may have reached the node; track it by its local hash */
   | { type: "outcome-unknown"; flow: number; tracked: Tracked }
@@ -172,7 +173,9 @@ function flowEvent(
         sheet:
           e.kind === "error"
             ? { kind: "error", flow, action, error: e.error }
-            : { kind: e.kind, flow, action },
+            : e.kind === "wallet"
+              ? { kind: "review", flow, action }
+              : { kind: e.kind, flow, action },
       };
   }
 }

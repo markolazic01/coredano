@@ -78,7 +78,7 @@ describe("FUNDS-1: what each action needs from the wallet", () => {
         const tokShort = have.principal < need.principal;
         if (c.kind === "ok") {
           expect(adaShort || tokShort).toBe(false);
-          expect(!need.collateralUtxo || have.hasCollateral).toBe(true);
+          expect(have.hasCollateral).toBe(true);
           expect(c.ok.action).toBe(action);
           return;
         }

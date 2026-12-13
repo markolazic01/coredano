@@ -19,15 +19,12 @@ export type FundsState =
 export interface Need {
   lovelace: bigint;
   principal: bigint;
-  /** a pure-ADA UTxO of 5 ADA or more must exist */
-  collateralUtxo: boolean;
 }
 
 /** Post offer: the principal, the reserve, the stake deposit and a fee (the Lend form reads it too). */
 export const createNeed = (principal: bigint): Need => ({
   lovelace: OFFER_RESERVE_LOVELACE + STAKE_DEPOSIT_LOVELACE + FEE_LOVELACE,
   principal,
-  collateralUtxo: false,
 });
 
 /** null: the amount is not known yet (a take without a fresh quote). */
@@ -40,7 +37,6 @@ export function needOf(action: TxAction): Need | null {
             lovelace:
               action.offer.quote.collateralLovelace + NETWORK_COSTS_LOVELACE,
             principal: 0n,
-            collateralUtxo: true,
           };
     case "create":
       return createNeed(action.terms.principalAmount);
@@ -48,21 +44,19 @@ export function needOf(action: TxAction): Need | null {
       return {
         lovelace: FEE_LOVELACE,
         principal: action.position.terms.principalAmount,
-        collateralUtxo: false,
       };
     case "transfer":
       // the side token leaves in its own output, which must carry min-ADA
       return {
         lovelace: FEE_LOVELACE + TOKEN_UTXO_MIN_ADA,
         principal: 0n,
-        collateralUtxo: false,
       };
     case "claim":
     case "giveNotice":
     case "setPayouts":
     case "close":
     case "withdraw":
-      return { lovelace: FEE_LOVELACE, principal: 0n, collateralUtxo: false };
+      return { lovelace: FEE_LOVELACE, principal: 0n };
   }
 }
 
@@ -122,8 +116,8 @@ export function checkHoldings(
       have: have.principal,
     });
   if (shorts.length > 0) return { kind: "short", shorts, need };
-  if (need.collateralUtxo && !have.hasCollateral)
-    return { kind: "no-collateral" };
+  // Every action needs a pure-ADA collateral UTxO: walletInputs (tx/flow.ts) refuses any without one.
+  if (!have.hasCollateral) return { kind: "no-collateral" };
   return { kind: "ok", ok: { action } as FundsOk };
 }
 

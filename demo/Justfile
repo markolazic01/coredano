@@ -69,6 +69,12 @@ bombadil time="5m" url="http://localhost:5351":
     mkdir -p verify-artifacts
     bombadil browser test --headless --time-limit {{time}} --width 1280 --height 860 --output-path verify-artifacts/bombadil.trace --output-path-overwrite {{url}} bombadil/spec.ts
 
+# Wallet lab, no devnet (~10 s): a scripted CIP-30 wallet (frontend/src/test/browserWalletLab.ts, a MeshJS BrowserWallet stand-in), every
+# wallet profile x wallet behaviour x submit outcome through the adapter and build-sign-submit.
+# Also part of the frontend's `just check`.
+wallet-lab:
+    cd ../frontend && npx vitest run src/lib/wallet/browserWalletLab.test.ts src/lib/tx/flow.browserWalletLab.test.ts src/lib/wallet/needs.lab.test.ts src/app/tx.walletLab.test.tsx
+
 # The last e2e report on http://localhost:5332.
 report: _install
     npx playwright show-report --port 5332

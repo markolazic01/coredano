@@ -439,10 +439,11 @@ describe("FUNDS-1: the position page's buttons check the wallet", () => {
     renderApp(at("book-safe"), { wallet: richWallet(86) });
     const r = await panel("What you can do");
     const borrow = within(r).getByRole("button", { name: "Borrow" });
+    // "Checking your wallet…" also disables it: wait for the reason, not just the state
     await waitFor(() => {
-      expect(borrow).toBeDisabled();
+      expect(r).toHaveTextContent(/Not enough ADA: needs [\d,]+, you have 86/);
     });
-    expect(r).toHaveTextContent(/Not enough ADA: needs [\d,]+, you have 86/);
+    expect(borrow).toBeDisabled();
   });
 
   it("FUNDS-1: Repay without the tUSDC is off and names tUSDC", async () => {

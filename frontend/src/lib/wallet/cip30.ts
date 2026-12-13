@@ -98,9 +98,22 @@ function signError(e: unknown): WalletError {
   const code =
     typeof e === "object" && e !== null && "code" in e ? e.code : undefined;
   const declined = code === 2 || /declin|reject|cancel/i.test(info);
-  return declined
-    ? new WalletError("sign-declined", "You declined to sign.", e)
-    : new WalletError("unknown", "The wallet could not sign.", e);
+  if (declined)
+    return new WalletError("sign-declined", "You declined to sign.", e);
+  // CIP-30 APIError -4: the account changed while the wallet was asking to sign.
+  if (code === -4)
+    return new WalletError(
+      "account-changed",
+      "Your wallet switched account. Nothing was sent. Reconnect to use the new one.",
+      e,
+    );
+  if (/lock/i.test(info))
+    return new WalletError(
+      "locked",
+      "Your wallet is locked. Unlock it and try again. Nothing was sent.",
+      e,
+    );
+  return new WalletError("unknown", "The wallet could not sign.", e);
 }
 
 async function connectCip30(
@@ -170,8 +183,9 @@ async function connectCip30(
       }
     },
     getUtxos: () => wallet.getUtxos(),
+    // Wallets without a collateral set throw or answer undefined (Eternl, Lace): pick one ourselves.
     getCollateral: async () =>
-      (await wallet.getCollateral())[0] ??
+      ((await wallet.getCollateral().catch(() => undefined)) ?? [])[0] ??
       pickCollateral(await wallet.getUtxos()),
     signTx: async (tx) => {
       try {
