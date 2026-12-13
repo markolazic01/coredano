@@ -77,13 +77,14 @@ void describe("deployment files", () => {
   });
 
   void it("DM-DEP-02 passes: the table shows each public network, or says it is not deployed", () => {
-    const table = renderTable({ preprod: sampleDeployment() });
-    assert.match(table, /\| Item \| preview \| preprod \|/);
-    assert.match(
-      table,
-      /\| Loan script hash = position token policy id \| not deployed yet \| `1{56}` \|/,
-    );
+    const table = renderTable({ preview: sampleDeployment("preview") });
+    assert.match(table, /\| Item \| preview \|\n/);
+    assert.match(table, /\| Loan script hash = position token policy id \| `1{56}` \|/);
     assert.match(table, /\(1 of 1\)/);
+    assert.match(
+      renderTable({}),
+      /\| Loan script hash = position token policy id \| not deployed yet \|/,
+    );
     const readme = `# x\n\n${renderTable({})}\n\nafter\n`;
     const updated = withTable(readme, table);
     assert.ok(updated.includes(table) && updated.endsWith("\n\nafter\n"));
@@ -93,7 +94,7 @@ void describe("deployment files", () => {
   void it("DM-DEP-02 fails: a README without the markers, or a stale table, is caught", () => {
     assert.throws(() => withTable("# no markers", renderTable({})), /markers/);
     const stale = `# x\n${renderTable({})}\n`;
-    assert.notEqual(withTable(stale, renderTable({ preprod: sampleDeployment() })), stale);
+    assert.notEqual(withTable(stale, renderTable({ preview: sampleDeployment("preview") })), stale);
   });
 
   void it("DM-DEP-02 reads only public networks from deployments/", () => {
@@ -107,11 +108,15 @@ void describe("deployment files", () => {
       join(root, "deployments", "preview.json"),
       JSON.stringify(sampleDeployment("preview")),
     );
-    assert.deepEqual(Object.keys(readPublicDeployments(root)), ["preview"]);
     writeFileSync(
       join(root, "deployments", "preprod.json"),
-      JSON.stringify(sampleDeployment("preview")),
+      JSON.stringify(sampleDeployment("preprod")),
     );
-    assert.throws(() => readPublicDeployments(root), /expected preprod/);
+    assert.deepEqual(Object.keys(readPublicDeployments(root)), ["preview"]);
+    writeFileSync(
+      join(root, "deployments", "preview.json"),
+      JSON.stringify(sampleDeployment("preprod")),
+    );
+    assert.throws(() => readPublicDeployments(root), /expected preview/);
   });
 });

@@ -7,7 +7,7 @@ import { ROOT } from "./config.js";
 export type Network = "devnet" | "preview" | "preprod";
 const NETWORKS: readonly Network[] = ["devnet", "preview", "preprod"];
 /** The README lists the public networks; devnet files are throwaway and gitignored. */
-export const PUBLIC_NETWORKS = ["preview", "preprod"] as const;
+export const PUBLIC_NETWORKS = ["preview"] as const;
 
 export interface UtxoRef {
   txHash: string;

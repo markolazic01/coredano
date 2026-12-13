@@ -86,6 +86,15 @@ coredano/
 | [Yaci DevKit](https://devkit.yaci.xyz) | The local test chain, with 60-second epochs. |
 | Hono, SQLite, React, Vite, Playwright, axe | Backend, frontend, end-to-end and accessibility tests. |
 
+## Test commands
+
+| Command | What it runs | When |
+|---|---|---|
+| `just check` | format, lint, types, unit and property tests, rule ids, architecture, costs, deployments, audit, secrets, semgrep (about a minute) | every change; CI on every push |
+| `just deep` | contract mutation testing, 10,000-run fuzzing, 5,000 SDK-against-contract sequences, the formal model, SDK mutation testing | nightly in CI |
+| `just test` | everything `check` runs, plus the local-chain integration tests | before a release |
+| `just verify` | the real app on a local chain, with a screenshot of every state | after a UI change |
+
 ## More ways to run it
 
 **Tools** (macOS shown). `just doctor` lists anything missing or too old.
