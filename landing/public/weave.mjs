@@ -1,6 +1,6 @@
 // The same ruled surface is used in the live animation and static fallback.
 // Centre-line, moving tangent frame, twist and edge bevel are computed in 3D.
-const { sin, cos, sqrt, PI, abs, max, min, pow } = Math,
+const { sin, cos, sqrt, PI, max, min } = Math,
   tau = 2 * PI
 const clip = (x) => max(0, min(1, x)),
   lerp = (a, b, f) => a + (b - a) * f
@@ -8,6 +8,10 @@ export function ease(x) {
   x = clip(x)
   return x * x * (3 - 2 * x)
 }
+// These fixed powers run for every vertex, including on mobile CPUs.
+const square = (x) => x * x
+const fourth = (x) => square(square(x))
+const ninth = (x) => square(fourth(x)) * x
 const spin = (x, y, r) => [x * cos(r) - y * sin(r), x * sin(r) + y * cos(r)]
 export const width = 1100,
   height = 900
@@ -148,7 +152,7 @@ export function ribbon(n = 360, strands = 14, profile = 0) {
       for (let i = 0; i <= n; i++) {
         const phi = theta(i / n)
         let k = (j * (n + 1) + i) * W * 6
-        const shadow = 1 - (profile === 0 ? 0.68 : 0.27) * pow(max(0, cos(phi + 1.57)), 8) * (1 - mode)
+        const shadow = 1 - (profile === 0 ? 0.68 : 0.27) * square(fourth(max(0, cos(phi + 1.57)))) * (1 - mode)
         for (let l = 0; l < W; l++, k += 6) {
           const left = k - (i === 0 ? (trim || profile % 2 === 1 ? 0 : 1 - n) : 1) * W * 6,
             right = k + (i === n ? (trim || profile % 2 === 1 ? 0 : 1 - n) : 1) * W * 6
@@ -169,17 +173,18 @@ export function ribbon(n = 360, strands = 14, profile = 0) {
           b /= len
           c /= len
           const sky = clip(0.51 - 0.44 * b - 0.18 * a + 0.08 * c)
-          const shine = pow(clip(0.93 * c - 0.33 * a - 0.156 * b), 18)
-          const edge = pow(1 - c, 3),
-            glow = pow(clip(-0.86 * b + 0.51 * c), 5)
+          const shine = square(ninth(clip(0.93 * c - 0.33 * a - 0.156 * b)))
+          const edge = square(1 - c) * (1 - c)
+          const light = clip(-0.86 * b + 0.51 * c)
+          const glow = fourth(light) * light
           const vB = (j + 0.5) / strands
           let patina = l === 0 || l === W - 1 ? 0.38 : l === 1 || l === W - 2 ? 0.81 : 1
           const occl = shadow * patina,
             lum = (0.045 + sky * 0.665 + shine * 0.31 + glow * 0.23 + 0.12 * vB) * occl
           const sheen =
-            (0.19 * shine + 0.32 * glow + 0.37 * edge + pow(clip(0.84 * a + 0.543 * c), 9) * 0.22) * occl
+            (0.19 * shine + 0.32 * glow + 0.37 * edge + ninth(clip(0.84 * a + 0.543 * c)) * 0.22) * occl
           let r = 0.019 + lum * 0.052 + sheen,
-            g = 0.025 + 0.31 * lum ** 1.5 + sheen,
+            g = 0.025 + 0.31 * lum * sqrt(lum) + sheen,
             bl = 0.21 + 0.951 * lum + sheen
           if (l === 1 || l === W - 2) {
             const gl = 0.53 * sky * occl

@@ -185,7 +185,7 @@ a.journey-link:hover svg {
   aspect-ratio: 1;
   transform: translate(-52%, -7%);
   pointer-events: none;
-  transition: opacity 0.28s;
+  opacity: var(--cabin, 0);
 }
 /* The wheel carriage follows the cable. Only the body swings below the pin. */
 .cabin::before,
@@ -207,7 +207,7 @@ a.journey-link:hover svg {
   transform: rotate(var(--swing, 0deg));
 }
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.paused) [data-step='0'] .cabin {
+  html:not(.paused) .rideable .cabin {
     pointer-events: auto;
     cursor: grab;
     touch-action: pan-y pinch-zoom;
@@ -215,12 +215,9 @@ a.journey-link:hover svg {
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
-  html:not(.paused) [data-step='0'] .cabin:active {
+  html:not(.paused) .rideable .cabin:active {
     cursor: grabbing;
   }
-}
-.stage:not([data-step='0']) .cabin {
-  opacity: 0;
 }
 .stage[data-step='0'].returning .message svg {
   transform: rotate(180deg);
@@ -247,14 +244,13 @@ a.journey-link:hover svg {
   width: 38.2%;
   aspect-ratio: 505/746;
   border-radius: 11% / 7.5%;
-  transform: translateY(-56%) rotate(calc(14deg * var(--dir))) scale(0.91);
-  transition: transform 0.75s cubic-bezier(0.16, 0.88, 0.28, 1.09);
+  transition: transform 0.32s var(--ease);
 }
 .story .note + .note {
   --offset: 88.65%;
   --lean: -34deg;
 }
-.story [data-step='2'] .note {
+.story .stage .note {
   transform: translateY(calc(3.9% * var(--dir))) rotate(calc(7deg * var(--dir)))
     rotateY(calc(var(--turn, 0deg) * var(--dir) * -1));
 }
@@ -326,13 +322,13 @@ a.journey-link:hover svg {
   bottom: -5%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .chapter-copy {
-    animation: read-in 0.42s var(--ease) both;
+  .chapter-copy:not([hidden]) {
+    animation: read-in 0.24s var(--ease) both;
   }
   @keyframes read-in {
     from {
-      opacity: 0;
-      transform: translateY(12px);
+      opacity: 0.8;
+      transform: translateY(5px);
     }
     to {
       opacity: 1;
@@ -530,8 +526,17 @@ a.journey-link:hover svg {
 .claim strong {
   white-space: nowrap;
 }
+/* Reserve the tallest chapter so a text swap never moves the tabs or the cable. */
+.story-text:has(.chapter-copy[hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.story .chapter-copy {
+  grid-area: 2 / 1;
+}
 .story .chapter-copy[hidden] {
-  display: none;
+  display: block;
+  visibility: hidden;
 }
 .story .changed .front strong {
   font-size: 13.6cqw;
@@ -544,9 +549,6 @@ a.journey-link:hover svg {
 }
 .story .front .serial {
   border-top: 1px solid currentColor;
-}
-.story .note + .note {
-  transition-delay: 50ms;
 }
 .story .chapter-copy p {
   text-wrap: pretty;

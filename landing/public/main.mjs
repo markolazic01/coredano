@@ -1,3 +1,4 @@
+import { advance, approach, chapter, layers, passProgress, receiptProgress } from './scroll.mjs'
 import { alpine } from './alpine.mjs'
 import { setupTokens } from './tokens.mjs'
 import { setupFilm } from './film.mjs'
@@ -208,6 +209,7 @@ for (const [i, seal] of all('.seal').entries()) {
 
 const mech = $('.mechanism'),
   story = $('.story'),
+  copy = $('.story-text'),
   stage = $('.stage'),
   steps = all('.chapters li')
 const captions = [$('.stage-foot').textContent, 'Day 0 of 90 · Estimated net rewards', '']
@@ -222,8 +224,7 @@ $('#reward-summary').textContent =
   ' Estimated net rewards for this example are ' + snapshots.join(', ') + '.'
 let step = 0,
   rewardTime = 0,
-  rewardHue = 0,
-  previousProgress = 0
+  scene = 0
 function paintReceipt(seconds) {
   const { pulse, amount, fraction, days, hit } = transferAt(seconds)
   const text = amount.toFixed(2)
@@ -241,7 +242,8 @@ function paintReceipt(seconds) {
 function showStep(index) {
   if (step === index) return
   step = index
-  rewardTime = 0
+  if (index === 0) rewardTime = 0
+  else if (index === 2) rewardTime = transferDuration
   lenderDisc.style.transform = ''
   stage.dataset.step = String(index)
   steps.forEach((s, i) => {
@@ -252,13 +254,12 @@ function showStep(index) {
     else button.removeAttribute('aria-current')
     button.setAttribute('aria-expanded', String(on))
   })
-  $('.disc.borrower span').textContent = step === 1 ? 'Locked ADA' : 'Borrower'
-  $('.disc.lender span').textContent = step === 1 ? 'Lender’s yield' : 'Lender'
-  $('#flow-amount').textContent = step === 1 ? 'ADA staking rewards' : '1,000 USDCx'
+  $('.disc.borrower span').textContent = step !== 0 ? 'Locked ADA' : 'Borrower'
+  $('.disc.lender span').textContent = step !== 0 ? 'Lender’s yield' : 'Lender'
+  $('#flow-amount').textContent = step !== 0 ? 'ADA staking rewards' : '1,000 USDCx'
   stageFoot.textContent = captions[index]
   setTokenScene(index === 2, steps[index].querySelector('button'))
   journey.change(index)
-  if (!paused && !reduced.matches && index < 2) slideIn($('#flow-amount'), index === 0 ? 1 : -1)
 }
 steps.forEach((li, i) => {
   const button = li.querySelector('button')
@@ -270,11 +271,12 @@ steps.forEach((li, i) => {
 })
 function goToStep(i, instant) {
   const { top, height } = mech.getBoundingClientRect()
+  const pinned = top <= 0 && top + height >= story.offsetHeight
   if (manual.matches) showStep(i)
   if (!manual.matches || instant)
     window.scrollTo({
-      top: window.scrollY + top + (manual.matches ? 0 : (height - story.offsetHeight) * [0, 0.47, 0.86][i]),
-      behavior: instant ? 'instant' : 'smooth',
+      top: window.scrollY + top + (manual.matches ? 0 : (height - story.offsetHeight) * [0, 0.335, 0.76][i]),
+      behavior: instant || pinned ? 'instant' : 'smooth',
     })
   schedule()
 }
@@ -336,9 +338,11 @@ function setup() {
 }
 function tick(now) {
   pending = 0
-  if (document.hidden || movie.open) return
-  const dt = Math.max(0.001, Math.min(0.05, (now - previous) / 1000))
-  previous = now
+  // Count elapsed time even on slower displays, excluding gaps between animation runs.
+  if (!document.hidden && !movie.open) render(previous ? (now - previous) / 1000 : 1 / 60)
+  previous = pending ? now : 0
+}
+function render(dt) {
   const r = mech.getBoundingClientRect()
   if (r.bottom < 0) {
     sculpt.classList.remove('placed')
@@ -351,58 +355,72 @@ function tick(now) {
   const animate = !paused && !reduced.matches
   const fixed = manual.matches || !draw
   const phone = innerWidth <= 720
-  const progress = fixed ? 0 : clamp((entrance - (phone ? 0.46 : 0.06)) / (phone ? 0.52 : 0.92))
-  const move = ease(progress)
-  if (!manual.matches) showStep(p < 0.31 ? 0 : p < 0.66 ? 1 : 2)
+  const { spread, arrival, cabin } = approach(entrance, phone, fixed)
+  const move = ease(spread)
+  if (!manual.matches) showStep(chapter(p))
+  scene = animate && !manual.matches ? advance(scene, p, dt) : step
+  if (scene !== step) schedule()
+  const { cabin: suspended, wave, passes } = layers(scene)
+  const cabinOpacity = cabin * suspended
   let pulse
   if (step === 1) {
-    // A quick forward scroll still reveals the final balance before the token scene.
-    const seek = !manual.matches && p > previousProgress ? transferDuration * ease((p - 0.53) / 0.054) : 0
+    // At rest the three receipts play through. Scrolling can advance them, never undo them.
+    const seek = !manual.matches ? transferDuration * receiptProgress(p) : 0
     rewardTime = animate ? Math.min(transferDuration, Math.max(rewardTime + dt, seek)) : transferDuration
     pulse = paintReceipt(rewardTime)
     if (rewardTime < transferDuration) schedule()
   }
-  previousProgress = p
-  if (step === 2) {
-    const show = animate && !manual.matches ? clamp((p - 0.66) / 0.34) : 0.72
-    stage.style.setProperty('--drift', (0.5 - show) * 30 + 'px')
+  if (step === 2 || passes > 0) {
+    const show = animate && !manual.matches ? passProgress(p) : 0.72
+    stage.style.setProperty('--drift', ((0.5 - show) * 30 - (1 - passes) * 48) + 'px')
     stage.style.setProperty('--turn', (1 - show) * 22 + 'deg')
     stage.style.setProperty('--shine', (show * 2 - 1) * 127 + '%')
   }
-  const a = hero.getBoundingClientRect(),
-    b = flow.getBoundingClientRect()
+  const docked = spread === 1
+  const b = flow.getBoundingClientRect()
+  const a = docked ? b : hero.getBoundingClientRect()
   const w = mix(a.width, b.width, move),
     left = mix(a.left, b.left, move),
     top = mix(a.top, b.top, move)
-  const divide = fixed ? 0 : ease((p - 0.592) / 0.09)
-  const fade = fixed ? 0 : ease((p - 0.595) / 0.065)
-  const clearText = phone ? 1 - 0.97 * Math.sin(move * Math.PI) ** 2 : 1
-  const visible = fade < 1 && top < innerHeight && top + (w * 9) / 11 > 0
+  // On phones, let the ribbon travel behind the copy and emerge below it.
+  if (phone && spread > 0 && spread < 1) {
+    const box = copy.getBoundingClientRect()
+    const offset = (y) => ((y - top) / ((w * 9) / 11)) * 100 + '%'
+    const above = 'black ' + offset(box.top - 48) + ', transparent ' + offset(box.top)
+    const below = 'transparent ' + offset(box.bottom) + ', black ' + offset(box.bottom + 48)
+    sculpt.style.maskImage = 'linear-gradient(' + above + ', ' + below + ')'
+  } else sculpt.style.removeProperty('mask-image')
+  const visible = (fixed || passes < 1) && top < innerHeight && top + (w * 9) / 11 > 0
   sculpt.classList.toggle('placed', visible)
   pan.style.transform = animate
     ? 'translateY(' + entrance * opening.offsetHeight * 0.115 + 'px) scale(1.02)'
     : 'none'
-  bottomBar.style.setProperty('--quiet', fixed || phone ? 1 : 1 - ease((entrance - 0.12) / 0.24))
-  bottomBar.classList.toggle('quiet', !fixed && !phone && entrance > 0.3)
-  const arrival = fixed ? 1 : ease((move - 0.68) / 0.32)
-  stage.style.setProperty('--arrival', arrival * (manual.matches ? 1 : 1 - ease((p - 0.59) / 0.065)))
+  const quiet = fixed ? 0 : ease((entrance - (phone ? 0.31 : 0.12)) / 0.24)
+  bottomBar.style.setProperty('--quiet', 1 - quiet)
+  bottomBar.classList.toggle('quiet', quiet > 0.85)
+  stage.style.setProperty('--arrival', arrival * (1 - passes))
+  stage.style.setProperty('--passes', passes)
   stage.style.setProperty('--caption', arrival)
-  journey.tick(dt, animate, entrance, step === 0 && arrival > 0.3, fixed)
+  stage.style.setProperty('--cabin', cabinOpacity)
+  stage.classList.toggle('rideable', cabinOpacity === 1)
+  journey.tick(dt, animate, entrance, step === 0 && cabinOpacity > 0, fixed)
+  // Dock the canvas in the sticky stage so native scrolling carries the wheels
+  // and cable together, including between animation frames on touch devices.
+  if (docked && sculpt.parentElement !== flow) flow.append(sculpt)
+  if (!docked && sculpt.parentElement === flow) mech.before(sculpt)
   if (!visible) return
   const speed = animate ? 1 - Math.exp(-dt * 5.2) : 1
   x = mix(x, tx, speed)
   y = mix(y, ty, speed)
   side = mix(side, +borrow, speed)
-  rewardHue = mix(rewardHue, +(step === 1), animate ? 1 - Math.exp(-dt * 12) : 1)
-  const spread = progress
-  // Retract the ends under the discs before those discs become transparent.
-  const inset = 11 * ease((move - 0.55) / 0.4) + (fixed ? 0 : 10 * ease((p - 0.54) / 0.05))
+  const inset = 11 * ease((move - 0.55) / 0.4)
   sculpt.style.clipPath = inset ? 'inset(0 ' + inset + '%)' : 'none'
-  sculpt.style.opacity = (1 - fade) * clearText
-  sculpt.style.transform = 'translate3d(' + left + 'px,' + top + 'px,0) scale(' + w / 1100 + ')'
+  sculpt.style.opacity = fixed ? 1 : 1 - passes
+  const position = docked ? '' : 'translate3d(' + left + 'px,' + top + 'px,0) '
+  sculpt.style.transform = position + 'scale(' + w / 1100 + ')'
   if (draw) {
     if (animate) time += dt * 0.78
-    draw(time, spread, x + 0.18 * Math.sin(move * Math.PI), y, side, divide, rewardHue, pulse)
+    draw(time, spread, x + 0.18 * Math.sin(move * Math.PI), y, side, passes * 0.32, wave, pulse)
     if (animate) schedule()
   }
 }
@@ -418,7 +436,10 @@ window.addEventListener(
 document.addEventListener('pointerleave', () => {
   tx = ty = 0
 })
-document.addEventListener('visibilitychange', schedule)
+document.addEventListener('visibilitychange', () => {
+  previous = 0
+  schedule()
+})
 window.addEventListener('scroll', schedule, { passive: true })
 window.addEventListener('resize', resize)
 window.addEventListener('pageshow', schedule)

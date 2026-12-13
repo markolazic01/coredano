@@ -505,6 +505,9 @@ h1 em {
   transform-origin: top left;
   will-change: transform;
 }
+#flow-mark .sculpt {
+  position: absolute;
+}
 .sculpt img,
 .sculpt canvas {
   display: block;
@@ -644,9 +647,6 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  transition:
-    opacity 0.42s,
-    transform 0.65s;
   z-index: 2;
 }
 .disc {
@@ -704,7 +704,7 @@ h2 {
   height: 1.2em;
   transition: transform var(--dur-nav) var(--spring);
 }
-[data-step='1'] .message svg {
+.stage:not([data-step='0']) .message svg {
   transform: rotate(180deg);
 }
 .stage-foot {
@@ -1580,7 +1580,7 @@ video {
   }
 }
 
-.stage:not([data-step='2']) .transfer {
+.stage .transfer {
   opacity: var(--arrival, 1);
 }
 .stage-foot {
@@ -1821,7 +1821,7 @@ video {
     right: -2%;
   }
 }
-[data-step='1'] .borrower:before {
+.stage:not([data-step='0']) .borrower:before {
   content: '';
   position: absolute;
   inset: -8%;
@@ -1829,7 +1829,7 @@ video {
   border-radius: 50%;
   box-shadow: 0 0 0 6px #ff764408;
 }
-[data-step='1'] .borrower svg {
+.stage:not([data-step='0']) .borrower svg {
   color: #ed4716;
 }
 #hero-mark {
@@ -2134,10 +2134,10 @@ video {
 .message {
   transition: color var(--dur-3) var(--ease);
 }
-[data-step='1'] .message {
+.stage:not([data-step='0']) .message {
   color: var(--rewards);
 }
-[data-step='1'] .transfer::before {
+.stage:not([data-step='0']) .transfer::before {
   background: repeating-linear-gradient(var(--rewards) 0 2px, transparent 2px 4px);
 }
 [data-side='borrow'] .sculpt img {
@@ -2370,7 +2370,7 @@ details[open] > :is(p, .ledger, .basis, dl) {
     opacity 260ms var(--ease),
     transform 380ms var(--ease);
 }
-[data-step='1'] .rays {
+.stage:not([data-step='0']) .rays {
   opacity: 0;
   transform: rotate(24deg) scale(0.5);
 }
@@ -2413,19 +2413,17 @@ details[open] > :is(p, .ledger, .basis, dl) {
 .progress-ring circle:first-child {
   stroke: #dbe5f6;
 }
-[data-step='1'] .accrual {
+.stage:not([data-step='0']) .accrual {
   opacity: 1;
   transform: scale(1);
 }
-[data-step='1'] .progress-ring {
+.stage:not([data-step='0']) .progress-ring {
   opacity: 1;
 }
 .stage-foot {
   font-variant-numeric: tabular-nums;
 }
-[data-step='1'] .stage-foot {
-  opacity: var(--arrival, 1);
-}
+
 .chapters .on:has(.replay) {
   border-color: var(--rewards);
 }
@@ -2736,16 +2734,14 @@ details[open] > :is(p, .ledger, .basis, dl) {
   justify-content: center;
   perspective: 1200px;
   pointer-events: none;
-  opacity: 0;
+  opacity: var(--passes, 0);
   transform: translateY(var(--drift, 0px));
 }
 [data-step='2'] .notes {
-  opacity: 1;
   pointer-events: auto;
 }
 [data-step='2'] .transfer {
-  opacity: 0;
-  transform: scale(0.67);
+  pointer-events: none;
 }
 .note {
   --dir: -1;

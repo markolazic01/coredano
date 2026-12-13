@@ -60,7 +60,6 @@ export function alpine(stage, reduced, paused, schedule) {
         find('.chapters .on button').focus({ preventScroll: true })
       panel.hidden = i !== index
     }
-    if (index === 0) seconds = 0
     direction.setAttribute('href', '#right')
     if (index !== 2) {
       flight?.cancel()
