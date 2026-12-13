@@ -1,5 +1,5 @@
 #!/bin/sh
-# `just frontend`: the app against the network named in the root .env (preprod
+# `just frontend`: the app against the network named in the root .env (preview
 # on a fresh clone): the backend API and indexer on 8787, then the frontend on
 # 5173. Ctrl-C stops both. For a local devnet with funded wallets use `just demo`.
 set -eu
@@ -14,12 +14,12 @@ value() { sed -n "s/^$1=//p" .env | tail -n 1 | tr -d '"'; }
 
 [ -f .env ] || cp .env.example .env
 NETWORK="$(value CARDANO_NETWORK)"
-NETWORK="${NETWORK:-preprod}"
+NETWORK="${NETWORK:-preview}"
 
 [ -f "deployments/$NETWORK.json" ] ||
-  fail "deployments/$NETWORK.json is missing: this network has no deployment yet (DEMO.md, Switching to preprod)"
-if [ "$NETWORK" = preprod ] && [ -z "$(value BLOCKFROST_PROJECT_ID)" ] && [ -z "$(value INDEXER_URL)" ]; then
-  fail "set BLOCKFROST_PROJECT_ID in .env to a Blockfrost preprod project id (or INDEXER_URL to a Blockfrost-compatible URL)"
+  fail "deployments/$NETWORK.json is missing: this network has no deployment yet (README, Run it locally)"
+if [ "$NETWORK" != devnet ] && [ -z "$(value BLOCKFROST_PROJECT_ID)" ] && [ -z "$(value INDEXER_URL)" ]; then
+  fail "set BLOCKFROST_PROJECT_ID in .env to a Blockfrost $NETWORK project id (or INDEXER_URL to a Blockfrost-compatible URL)"
 fi
 command -v node >/dev/null 2>&1 || fail "node is not installed (Node 24 or later)"
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 24 ] || fail "Node 24 or later is needed (node:sqlite)"
@@ -50,9 +50,9 @@ done
 step "Starting the frontend (http://localhost:5173)"
 cd frontend
 # The process environment wins over .env, so the frontend always matches the
-# backend's network, and demo wallets left in .env by `just demo` stay out of preprod.
-if [ "$NETWORK" = preprod ]; then
-  VITE_NETWORK=preprod VITE_DEMO_WALLETS= npx vite --port 5173 --strictPort
+# backend's network, and demo wallets left in .env by `just demo` stay out of a testnet build.
+if [ "$NETWORK" != devnet ]; then
+  VITE_NETWORK="$NETWORK" VITE_DEMO_WALLETS= npx vite --port 5173 --strictPort
 else
   VITE_NETWORK="$NETWORK" npx vite --port 5173 --strictPort
 fi
