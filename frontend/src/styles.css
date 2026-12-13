@@ -48,12 +48,6 @@ h2.display {
   font-size: var(--fs-h2);
   line-height: var(--lh-h2);
 }
-.hero {
-  font-size: 52px;
-  line-height: 1.02;
-  letter-spacing: -0.025em;
-  font-weight: 700;
-}
 .num {
   font-variant-numeric: tabular-nums;
 }
@@ -314,38 +308,6 @@ button:disabled {
 .notice p {
   margin: 0;
 }
-.pill {
-  display: inline-flex;
-  align-items: center;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 5px 10px;
-  border-radius: var(--r-pill);
-  white-space: nowrap;
-  transition:
-    background-color var(--dur-2),
-    color var(--dur-2);
-}
-.pill--ok {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.pill--warn {
-  background: var(--warning-soft);
-  color: var(--warning);
-}
-.pill--danger {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-.pill--neutral {
-  background: var(--surface-2);
-  color: var(--muted);
-}
-.pill--reward {
-  background: var(--spark-soft);
-  color: var(--ink);
-}
 .tag {
   display: block;
   font-size: 11px;
@@ -384,46 +346,6 @@ button:disabled {
 }
 
 /* Controls */
-.switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  border: 0;
-  background: transparent;
-  font-size: var(--fs-label);
-  font-weight: 500;
-  color: var(--ink);
-  min-height: var(--hit);
-  padding: 0;
-}
-.switch:disabled {
-  color: var(--muted);
-}
-.switch-track {
-  position: relative;
-  width: 40px;
-  height: 24px;
-  border-radius: var(--r-pill);
-  background: var(--decor);
-  transition: background-color var(--dur-2);
-}
-.switch-knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: var(--sh-1);
-  transition: transform var(--dur-2) var(--ease-out);
-}
-.switch[aria-checked="true"] .switch-track {
-  background: var(--accent);
-}
-.switch[aria-checked="true"] .switch-knob {
-  transform: translateX(16px);
-}
 select,
 input[type="date"] {
   min-height: 36px;
@@ -474,17 +396,9 @@ details > summary {
   gap: 20px;
 }
 /* Disclosures in a sheet or readout: hairline above, no box (one card level only). */
-.whatif,
 .review > .details {
   border-top: 1px solid var(--line);
   padding-top: var(--sp-3);
-}
-.whatif[open] > summary {
-  margin-bottom: var(--sp-2);
-}
-.whatif p {
-  margin: var(--sp-2) 0 0;
-  font-size: var(--fs-label);
 }
 .whatif-row {
   display: grid;
@@ -617,10 +531,7 @@ details > summary {
   animation: shimmer var(--dur-shimmer) linear infinite;
 }
 
-/* Motion: feedback, cause or continuity only (UX_SPEC.md section 8) */
-.rise {
-  animation: rise var(--dur-3) var(--ease-out) both;
-}
+/* Motion: feedback, cause or continuity only */
 .breathe {
   animation: breathe 1.6s ease-in-out infinite;
 }
@@ -634,55 +545,9 @@ details > summary {
 .shake {
   animation: shake 240ms var(--ease-out) 2;
 }
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes from-right {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes from-bottom {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: none;
-  }
-}
 @keyframes fade {
   from {
     opacity: 0;
-  }
-}
-@keyframes roll {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 @keyframes breathe {
@@ -768,14 +633,6 @@ legend {
   font-size: 15px;
   line-height: 1.6;
 }
-.notices {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-}
 .countdown {
   font-size: var(--fs-label);
 }
@@ -809,16 +666,13 @@ legend {
   }
 }
 
-/* Mobile: the book becomes two-line cards, the sheet a bottom sheet (UX_SPEC.md sections 2, 5). */
+/* Mobile: the book becomes two-line cards, the sheet a bottom sheet. */
 @media (max-width: 640px) {
   .app-header,
   .main,
   .banners {
     padding-left: var(--sp-4);
     padding-right: var(--sp-4);
-  }
-  .hero {
-    font-size: 32px;
   }
   .btn,
   .segmented button,
@@ -867,10 +721,6 @@ legend {
   gap: var(--sp-2);
   font-size: var(--fs-label);
   padding: 10px 14px;
-}
-
-.card-rows {
-  margin: 0;
 }
 
 /* Test funds (components/Faucet.tsx), the approved frame "Test funds · chip, sheet, nudges". */

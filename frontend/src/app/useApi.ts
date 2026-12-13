@@ -14,7 +14,7 @@ interface Result<T> {
   value: { ok: true; data: T } | { ok: false; error: unknown };
 }
 
-/** Refetch on an interval and when the window regains focus (UX_SPEC.md section 5, Liveness). */
+/** Refetch on an interval and when the window regains focus. */
 export function usePulse(pollMs: number | undefined): number {
   const [pulse, setPulse] = useState(0);
   useEffect(() => {

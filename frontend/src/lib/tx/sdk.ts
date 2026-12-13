@@ -29,7 +29,7 @@ interface SdkWallet {
 type B<A> = (ctx: SdkCtx, w: SdkWallet & A) => Promise<BuiltTx>;
 
 export interface SdkV1 {
-  /** stage 1's keyless Blockfrost-compatible fetcher (Interface request 1 in docs/v1/status/frontend.md) */
+  /** the keyless Blockfrost-compatible fetcher */
   chainFetcher: (url: string) => unknown;
   buildCreate: B<{
     terms: {

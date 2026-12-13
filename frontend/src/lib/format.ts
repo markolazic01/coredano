@@ -77,7 +77,7 @@ export function formatYear(ms: number): string {
   return String(new Date(ms).getUTCFullYear());
 }
 
-/** "3–10 Mar 2027", "28 Feb – 7 Mar 2027", "28 Dec 2026 – 4 Jan 2027" (UX_SPEC.md: dates, not durations). */
+/** "3–10 Mar 2027", "28 Feb – 7 Mar 2027", "28 Dec 2026 – 4 Jan 2027". */
 export function formatDateRange(from: number, to: number): string {
   const a = new Date(from);
   const b = new Date(to);

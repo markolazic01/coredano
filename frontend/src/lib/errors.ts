@@ -143,7 +143,7 @@ export function friendlyError(e: unknown): FriendlyError {
 
 export const userMessage = (e: unknown): string => friendlyError(e).message;
 
-/** How a failed sign-and-send ended (UX_SPEC.md section 7, Tx stepper). */
+/** How a failed sign-and-send ended. */
 export type FailureKind =
   /** the user said no in the wallet: nothing was sent */
   | "declined"

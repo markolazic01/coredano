@@ -249,8 +249,15 @@ describe("Take (SM-T)", () => {
   it("refuses an offer inside the submit margin before expiry", () => {
     const exp = v.expiresAt ?? 0;
     const at = (now: number) => anyoneActions(v, "waiting", { ...ctx, now })[0];
-    expect(at(exp - SUBMIT_MARGIN_MS - 1)?.enabled).toBe(true);
-    expect(at(exp - SUBMIT_MARGIN_MS)?.reason).toMatch(/about to expire/);
+    expect(at(exp - SUBMIT_MARGIN_MS)?.enabled).toBe(true);
+    expect(at(exp - SUBMIT_MARGIN_MS + 1)?.reason).toMatch(/about to expire/);
+  });
+  it("SM-T02 an expiry between slots: the margin counts from the last slot start, as the SDK's upper bound", () => {
+    const u = { ...v, expiresAt: (v.expiresAt ?? 0) + 500 };
+    const exp = u.expiresAt;
+    const at = (now: number) => anyoneActions(u, "waiting", { ...ctx, now })[0];
+    expect(at(exp - 500 - SUBMIT_MARGIN_MS)?.enabled).toBe(true);
+    expect(at(exp - SUBMIT_MARGIN_MS - 1)?.reason).toMatch(/about to expire/);
   });
   it("an expired offer cannot be taken", () => {
     expect(anyoneActions(v, "expired", ctx)).toEqual([]);

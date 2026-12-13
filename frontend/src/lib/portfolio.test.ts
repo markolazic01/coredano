@@ -1,6 +1,8 @@
 // Portfolio (spec/v1.md 7).
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { portfolioItems } from "../test/views";
+import { actionsFor } from "./position";
 import { MOCK_ADDRESS, MOCK_BORROWER, MOCK_NOW } from "./api/mocks/fixtures";
 import { fixtureId, type FixtureKey } from "./api/mocks/ids";
 import type { PortfolioItem } from "./api/schemas";
@@ -12,6 +14,7 @@ import {
   lenderRewards,
   matches,
   needLine,
+  needAction,
   needsYou,
   nextRepayment,
   sortCards,
@@ -71,7 +74,7 @@ describe("one card per token held", () => {
 describe("needs you, groups, sort (spec 7, Portfolio; frame Portfolio)", () => {
   const cards = cardsOf(items, c);
   it("needs you: what the holder must do now", () => {
-    expect(keys(needsYou(cards))).toEqual([
+    expect(keys(needsYou(cards, c))).toEqual([
       "borrower:borrower-grace",
       "borrower:borrower-window",
       "lender:lender-claimable",
@@ -81,7 +84,7 @@ describe("needs you, groups, sort (spec 7, Portfolio; frame Portfolio)", () => {
     ]);
   });
   it("needs you is soonest first", () => {
-    const at = needsYou(cards).map(
+    const at = needsYou(cards, c).map(
       (x) => x.status.next?.at ?? Number.MAX_SAFE_INTEGER,
     );
     expect([...at].sort((a, b) => a - b)).toEqual(at);
@@ -129,7 +132,9 @@ describe("needs you, groups, sort (spec 7, Portfolio; frame Portfolio)", () => {
     const soon = items.find((i) => i.positionId === fixtureId("borrower-soon"));
     const opens = soon?.position.repayFrom ?? 0;
     const later = cardsOf(items, { ...c, now: opens });
-    expect(keys(needsYou(later))).toContain("borrower:borrower-soon");
+    expect(keys(needsYou(later, { ...c, now: opens }))).toContain(
+      "borrower:borrower-soon",
+    );
   });
 });
 
@@ -274,5 +279,56 @@ describe("cards and totals", () => {
         .filter((i) => i.side === "lender")
         .every((i) => i.heldBy === MOCK_ADDRESS),
     ).toBe(true);
+  });
+});
+
+describe("Needs you: every card links to a button that is enabled on the position page", () => {
+  it("SM-R02 at any instant, a Needs-you card's action is one the holder can send now", () => {
+    const all = [
+      ...portfolioItems([MOCK_ADDRESS]),
+      ...portfolioItems([MOCK_BORROWER]),
+    ];
+    const marks = all.flatMap((i) =>
+      [
+        i.position.expiresAt,
+        i.position.repayFrom,
+        i.position.due,
+        i.position.claimFrom,
+      ].flatMap((t) =>
+        t === null
+          ? []
+          : [-61_000, -60_001, -60_000, -59_999, -1, 0, 1].map((d) => t + d),
+      ),
+    );
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...all),
+        fc.oneof(
+          fc.constantFrom(...marks),
+          fc.integer({ min: MOCK_NOW - 400 * DAY, max: MOCK_NOW + 400 * DAY }),
+        ),
+        (item, now) => {
+          const ctx = { ...c, now };
+          const card = cardOf(item, ctx);
+          for (const n of needsYou([card], ctx)) {
+            const id = needAction(n, ctx);
+            expect(id, `${n.item.side} ${n.phase}`).not.toBeNull();
+            const v = n.item.position;
+            const acts = actionsFor(
+              v,
+              {
+                lender: n.item.side === "lender",
+                borrower: n.item.side === "borrower" && n.item.current,
+                oldBorrower: false,
+              },
+              { now, dayMs: DAY },
+            );
+            const shown = [...acts.lender, ...acts.borrower, ...acts.anyone];
+            expect(shown.find((a) => a.id === id)?.enabled).toBe(true);
+          }
+        },
+      ),
+      { numRuns: 2_000 },
+    );
   });
 });

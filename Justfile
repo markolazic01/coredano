@@ -55,7 +55,7 @@ clean:
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'
 
-# --- Quality gate (docs/stage1/QUALITY.md) ---
+# --- Quality gate (docs/QUALITY.md) ---
 # Runs every component's `check` (format, lint, types, tests, audit), then the
 # repo-wide secret and static-analysis scans. A component without a `check`
 # target yet is reported and skipped, so a track never blocks another.
@@ -116,7 +116,7 @@ _prepare:
     bash scripts/par.sh "${installs[@]}"
     just -f off-chain/Justfile build
 
-# --- Architecture (docs/stage1/QUALITY.md, Architecture) ---
+# --- Architecture (docs/QUALITY.md, Architecture) ---
 # The import rules in .dependency-cruiser.cjs over every package's source and tests, then
 # tools/arch/selftest.mjs: each rule must still catch its planted import in tools/arch/fixture.
 # Needs tools/arch/node_modules (`just _prepare`).
@@ -124,7 +124,7 @@ arch:
     tools/arch/node_modules/.bin/depcruise --config .dependency-cruiser.cjs --output-type err-long off-chain/src off-chain/test backend/src backend/test backend/test-devnet frontend/src frontend/e2e demo/src demo/e2e scripts devnet landing
     node tools/arch/selftest.mjs
 
-# --- Deep tier (docs/stage1/QUALITY.md) ---
+# --- Deep tier (docs/QUALITY.md) ---
 # The checks too slow for `just check`: runs nightly in CI (.github/workflows/deep.yml).
 # Runs the `deep` recipe of every component whose Justfile has one, one after another, and
 # fails if any failed. While on-chain has no `deep` recipe of its own, its step is the long

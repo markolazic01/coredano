@@ -15,7 +15,7 @@ interface Props {
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, summary, [tabindex]:not([tabindex="-1"])';
 
-/** A sheet over a scrim: labelled, traps focus, Esc closes, focus returns to the opener (UX_SPEC.md 10). */
+/** A sheet over a scrim: labelled, traps focus, Esc closes, focus returns to the opener. */
 export function Sheet({
   title,
   onClose,

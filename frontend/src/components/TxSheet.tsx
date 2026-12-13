@@ -168,7 +168,7 @@ function SheetBody({
 
 const STEPS: FlowStep[] = ["building", "signing", "submitting"];
 
-/** dot → ring → check; the current step is a live region (UX_SPEC.md section 10). */
+/** dot → ring → check; the current step is a live region. */
 export function Stepper({
   step,
   summary,

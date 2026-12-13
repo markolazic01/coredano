@@ -53,7 +53,7 @@ validator yieldloan(
 // Dispatch through the compiled entry points. The rules themselves are tested
 // in `lib/yieldloan/tests/`. These tests' execution units, minus the matching
 // `fixture_*` test (the cost of building the transaction in the test), are
-// the per-action budgets reported in `docs/v1/status/onchain-loan.md`.
+// the per-action budgets checked against `on-chain/budgets.json`.
 
 const sp = f.settings_nft.policy_id
 

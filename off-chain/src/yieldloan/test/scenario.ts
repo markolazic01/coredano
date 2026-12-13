@@ -194,8 +194,3 @@ function createdPosition(id: string, view: TxView): Position {
     stake: { scriptHash: "", rewardAddress: "" },
   };
 }
-
-export const termsWith = (change: Partial<LoanTerms>): LoanTerms => ({
-  ...defaultTerms,
-  ...change,
-});

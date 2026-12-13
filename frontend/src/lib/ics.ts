@@ -1,4 +1,4 @@
-// "Add to calendar": a one-event .ics for a loan's repay window (UX_SPEC.md section 4).
+// "Add to calendar": a one-event .ics for a loan's repay window.
 
 const stamp = (ms: number) => {
   // eslint-disable-next-line local/use-format -- an RFC 5545 stamp is a file format, not display

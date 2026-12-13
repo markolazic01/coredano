@@ -1,8 +1,7 @@
 // The e2e UI contract: every role, accessible name and piece of copy the specs rely on is
 // here, nowhere else. The copy is spec/v1.md (sections 7 and 10) and INTERFACES.md 3.5; the
-// roles are the stage 1 app's (header wallet chip, sheets as dialogs). The frontend stream
-// gets this list as an interface request (docs/v1/status/demo.md), so one file changes if
-// the app names something differently.
+// roles are the app's (header wallet chip, sheets as dialogs). One file changes if the app
+// names something differently.
 import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 /**

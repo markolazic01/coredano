@@ -2,21 +2,21 @@
 
 The contract between the v1 streams (spec/v1.md section 11). The product rules are in `spec/v1.md`; the test checklist is `docs/v1/STATE_MACHINES.md`. This file says **how the pieces talk**: on-chain data shapes and transaction shapes, the deployment file, the SDK's public API, the REST API, time and network values, environment and ports.
 
-Build against this file, never against another stream's source. If you need a shape changed, write it under "Interface requests" in `docs/v1/status/<your stream>.md` and keep coding against the frozen shape with a stub. The integration step applies accepted requests here.
+Build against this file, never against another stream's source. If you need a shape changed, change this file first, in its own commit, and keep coding against the frozen shape with a stub. The integration step applies accepted requests here.
 
 Contents: [0 Streams](#0-streams-and-ownership) · [1 On-chain](#1-on-chain) · [2 Deployment file](#2-deployment-file) · [3 SDK](#3-sdk-coredano-off-chain) · [4 REST API](#4-rest-api-backend) · [5 Frontend contracts](#5-frontend-contracts) · [6 Networks and time](#6-networks-and-time) · [7 Environment](#7-environment) · [8 Ports](#8-ports-and-processes)
 
 ## 0. Streams and ownership
 
-| Stream | Branch | Owns | Status file |
-|---|---|---|---|
-| 1a On-chain: loan | `v1/onchain-loan` | `on-chain/lib/yieldloan/*` except `types.ak`, `on-chain/validators/yieldloan.ak` | `docs/v1/status/onchain-loan.md` |
-| 1b On-chain: stake + price | `v1/onchain-stake` | `on-chain/validators/{stake,price,admin,settings}.ak`, `on-chain/lib/stake/`, `on-chain/lib/price/` | `docs/v1/status/onchain-stake.md` |
-| 1c SDK | `v1/sdk` | `off-chain/` | `docs/v1/status/sdk.md` |
-| 1d Backend | `v1/backend` | `backend/` | `docs/v1/status/backend.md` |
-| 1e Frontend | `v1/frontend` | `frontend/` | `docs/v1/status/frontend.md` |
-| 1f Demo, docs, deploy | `v1/demo` | `demo/`, `README.md`, `DEMO.md`, `deployments/`, `scripts/`, `docs/v1/backtest/` | `docs/v1/status/demo.md` |
-| 0 Freeze / integration | `v1/integration` | `spec/`, `docs/v1/` (except `backtest/` after the freeze), `on-chain/lib/yieldloan/types.ak` | this file |
+| Stream | Branch | Owns |
+|---|---|---|
+| 1a On-chain: loan | `v1/onchain-loan` | `on-chain/lib/yieldloan/*` except `types.ak`, `on-chain/validators/yieldloan.ak` |
+| 1b On-chain: stake + price | `v1/onchain-stake` | `on-chain/validators/{stake,price,admin,settings}.ak`, `on-chain/lib/stake/`, `on-chain/lib/price/` |
+| 1c SDK | `v1/sdk` | `off-chain/` |
+| 1d Backend | `v1/backend` | `backend/` |
+| 1e Frontend | `v1/frontend` | `frontend/` |
+| 1f Demo, docs, deploy | `v1/demo` | `demo/`, `README.md`, `DEMO.md`, `deployments/`, `scripts/`, `docs/v1/backtest/` |
+| 0 Freeze / integration | `v1/integration` | `spec/`, `docs/v1/` (except `backtest/` after the freeze), `on-chain/lib/yieldloan/types.ak` |
 
 `on-chain/validators/settings.ak` is assigned to 1b: it must add the admissible ranges of the v1 Settings fields (section 1.2, "Settings admissibility"). The freeze only added the new fields to its test sample.
 

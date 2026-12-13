@@ -5,6 +5,17 @@ import { formatSpan, formatWhen } from "./format";
 /** INTERFACES.md 3.2: a built transaction leaves at least this long to submit. */
 export const SUBMIT_MARGIN_MS = 60_000;
 
+/** A slot on Preview and preprod: 1 s, starting on whole seconds. The SDK rounds a tx's upper bound down to one. */
+export const SLOT_MS = 1_000;
+
+/** The last slot start at or before `t`: the latest upper bound a tx ending at `t` can carry. */
+export const slotFloor = (t: number): number =>
+  Math.floor(t / SLOT_MS) * SLOT_MS;
+
+/** An offer can no longer be taken: the SDK's upper bound (expiry, rounded down to a slot) leaves less than the margin. */
+export const takeClosed = (expiresAt: number | null, now: number): boolean =>
+  expiresAt !== null && slotFloor(expiresAt) - now < SUBMIT_MARGIN_MS;
+
 export type Side = "lender" | "borrower";
 
 /** Who is looking: the token(s) the wallet holds for this position. */
@@ -128,7 +139,7 @@ export function lenderActions(
   const frozen =
     v.state === "active" &&
     v.repayFrom !== null &&
-    ctx.now >= v.repayFrom - SUBMIT_MARGIN_MS;
+    slotFloor(v.repayFrom) - ctx.now <= SUBMIT_MARGIN_MS;
   list.push(
     frozen
       ? off(
@@ -210,7 +221,7 @@ export function anyoneActions(
         ? off("take", "New loans are paused. Existing loans are not affected.")
         : own
           ? off("take", "This is your own offer.")
-          : v.expiresAt !== null && ctx.now >= v.expiresAt - SUBMIT_MARGIN_MS
+          : takeClosed(v.expiresAt, ctx.now)
             ? off("take", "This offer is about to expire.")
             : on("take"),
     );
@@ -701,7 +712,7 @@ export function viewerOf(items: { side: Side; current: boolean }[]): Viewer {
   };
 }
 
-// Redesign (docs/v1/design/README.md, frames Portfolio and Position).
+// Redesign (frames Portfolio and Position).
 
 /** The chip tones of components/Chip.tsx: active, repay (needs you), claim, offer, ended. */
 export type ChipTone = "active" | "repay" | "claim" | "offer" | "ended";

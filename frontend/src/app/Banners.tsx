@@ -33,7 +33,7 @@ export function healthState(
   return Number.isFinite(t) && now - t > STALE_AFTER_MS ? "behind" : "ok";
 }
 
-/** UX_SPEC.md section 3: wrong network, paused, and stale-data bars (DATA-2). */
+/** Wrong network, paused, and stale-data bars (DATA-2). */
 export function Banners() {
   const { env, now } = useDeps();
   const { machine, recheck } = useWallet();

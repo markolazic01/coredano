@@ -37,3 +37,6 @@ devnet/yaci-cli.history
 
 # Keys for a locally run container (hosting/README.md)
 hosting.env
+
+# Screenshots written by `just -f frontend/Justfile screenshots`
+frontend/docs/screenshots/

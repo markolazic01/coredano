@@ -97,7 +97,7 @@ describe("fillability: the first reason that applies wins (UC2)", () => {
     ["stale price (spec 4.3)", { priceFresh: false }, "price-stale"],
     [
       "about to expire",
-      { now: (safe.expiresAt ?? 0) - SUBMIT_MARGIN_MS },
+      { now: (safe.expiresAt ?? 0) - SUBMIT_MARGIN_MS + 1 },
       "expiring",
     ],
     ["in flight", { pending: new Set([safe.id]) }, "pending"],

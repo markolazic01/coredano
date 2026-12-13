@@ -43,7 +43,7 @@ export function deadlineFor(
   );
 }
 
-/** Review → sign → submit → track until indexed (UX_SPEC.md section 7). */
+/** Review → sign → submit → track until indexed. */
 export function TxProvider({ children }: { children: ReactNode }) {
   const { api, builders, now, confirmPollMs } = useDeps();
   const { wallet } = useWallet();

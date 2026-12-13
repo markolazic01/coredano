@@ -4,8 +4,7 @@
 //// Source of truth: `spec/v1.md` section 4. The Plutus data shape of every
 //// type here (constructor indexes, field order) is frozen in
 //// `docs/v1/INTERFACES.md` section 1: the SDK codecs, the backend indexer and
-//// the blueprint all depend on it. Change it only through an interface
-//// request (`docs/v1/status/<stream>.md`).
+//// the blueprint all depend on it. Change it there first, then here.
 
 use aiken/crypto.{ScriptHash}
 use cardano/address.{Address}

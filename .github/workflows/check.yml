@@ -1,4 +1,4 @@
-# The quality gate (docs/stage1/QUALITY.md): root `just check` on every push and pull
+# The quality gate (docs/QUALITY.md): root `just check` on every push and pull
 # request to master. gitleaks scans the whole history, so the checkout is not shallow.
 name: check
 

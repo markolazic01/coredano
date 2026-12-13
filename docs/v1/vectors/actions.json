@@ -1,0 +1,4382 @@
+{
+  "rule": "spec/v1.md 4.1 (phases, Transitions, SM-P04) and 4.2: who may act at each instant; the stake account holds rewards, Settings is not paused",
+  "termMs": 10000,
+  "clock": {
+    "repayWindowMs": 2000,
+    "graceMs": 500,
+    "noticeMs": 1000
+  },
+  "cases": [
+    {
+      "case": "offer at 0",
+      "datum": {
+        "state": "offer",
+        "end": {
+          "kind": "payBack"
+        },
+        "expiresAt": 5000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "waiting",
+      "actions": {
+        "none": [
+          "take"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "take"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "offer at 0",
+      "datum": {
+        "state": "offer",
+        "end": {
+          "kind": "payBack"
+        },
+        "expiresAt": 5000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "waiting",
+      "actions": {
+        "none": [
+          "take"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "take"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "offer at 0",
+      "datum": {
+        "state": "offer",
+        "end": {
+          "kind": "payBack"
+        },
+        "expiresAt": 5000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "waiting",
+      "actions": {
+        "none": [
+          "take",
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "take",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "offer at 0",
+      "datum": {
+        "state": "offer",
+        "end": {
+          "kind": "payBack"
+        },
+        "expiresAt": 5000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "waiting",
+      "actions": {
+        "none": [
+          "take",
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "take",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "offer at 4999",
+      "datum": {
+        "state": "offer",
+        "end": {
+          "kind": "payBack"
+        },
+        "expiresAt": 5000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 4999,
+      "phase": "waiting",
+      "actions": {
+        "none": [
+          "take"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "take"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "offer at 4999",
+      "datum": {
+        "state": "offer",
+        "end": {
+          "kind": "payBack"
+        },
+        "expiresAt": 5000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 4999,
+      "phase": "waiting",
+      "actions": {
+        "none": [
+          "take"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "take"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "offer at 4999",
+      "datum": {
+        "state": "offer",
+        "end": {
+          "kind": "payBack"
+        },
+        "expiresAt": 5000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 4999,
+      "phase": "waiting",
+      "actions": {
+        "none": [
+          "take",
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "take",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "offer at 4999",
+      "datum": {
+        "state": "offer",
+        "end": {
+          "kind": "payBack"
+        },
+        "expiresAt": 5000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 4999,
+      "phase": "waiting",
+      "actions": {
+        "none": [
+          "take",
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "take",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "take",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "offer at 5000",
+      "datum": {
+        "state": "offer",
+        "end": {
+          "kind": "payBack"
+        },
+        "expiresAt": 5000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 5000,
+      "phase": "expired",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "offer at 5000",
+      "datum": {
+        "state": "offer",
+        "end": {
+          "kind": "payBack"
+        },
+        "expiresAt": 5000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 5000,
+      "phase": "expired",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "offer at 5000",
+      "datum": {
+        "state": "offer",
+        "end": {
+          "kind": "payBack"
+        },
+        "expiresAt": 5000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 5000,
+      "phase": "expired",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "offer at 5000",
+      "datum": {
+        "state": "offer",
+        "end": {
+          "kind": "payBack"
+        },
+        "expiresAt": 5000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 5000,
+      "phase": "expired",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "before-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "before-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "before-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "before-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 7999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 7999,
+      "phase": "before-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 7999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 7999,
+      "phase": "before-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 7999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 7999,
+      "phase": "before-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 7999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 7999,
+      "phase": "before-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 8000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 8000,
+      "phase": "repay-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 8000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 8000,
+      "phase": "repay-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 8000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 8000,
+      "phase": "repay-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 8000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 8000,
+      "phase": "repay-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 9999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 9999,
+      "phase": "repay-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 9999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 9999,
+      "phase": "repay-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 9999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 9999,
+      "phase": "repay-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 9999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 9999,
+      "phase": "repay-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 10000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 10000,
+      "phase": "grace",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 10000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 10000,
+      "phase": "grace",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 10000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 10000,
+      "phase": "grace",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 10000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 10000,
+      "phase": "grace",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 10499",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 10499,
+      "phase": "grace",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 10499",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 10499,
+      "phase": "grace",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 10499",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 10499,
+      "phase": "grace",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 10499",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 10499,
+      "phase": "grace",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 10500",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 10500,
+      "phase": "claimable",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 10500",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 10500,
+      "phase": "claimable",
+      "actions": {
+        "none": [
+          "claim"
+        ],
+        "lender": [
+          "changePool",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "claim",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 10500",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 10500,
+      "phase": "claimable",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active payBack at 10500",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "payBack"
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 10500,
+      "phase": "claimable",
+      "actions": {
+        "none": [
+          "claim",
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "before-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "before-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "before-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "before-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 7999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 7999,
+      "phase": "before-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 7999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 7999,
+      "phase": "before-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 7999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 7999,
+      "phase": "before-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 7999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 7999,
+      "phase": "before-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 8000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 8000,
+      "phase": "repay-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 8000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 8000,
+      "phase": "repay-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 8000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 8000,
+      "phase": "repay-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 8000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 8000,
+      "phase": "repay-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 9999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 9999,
+      "phase": "repay-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 9999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 9999,
+      "phase": "repay-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 9999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 9999,
+      "phase": "repay-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 9999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 9999,
+      "phase": "repay-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 10000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 10000,
+      "phase": "grace",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 10000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 10000,
+      "phase": "grace",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 10000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 10000,
+      "phase": "grace",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 10000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 10000,
+      "phase": "grace",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 10499",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 10499,
+      "phase": "grace",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 10499",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 10499,
+      "phase": "grace",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 10499",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 10499,
+      "phase": "grace",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 10499",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 10499,
+      "phase": "grace",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 10500",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 10500,
+      "phase": "claimable",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 10500",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 10500,
+      "phase": "claimable",
+      "actions": {
+        "none": [
+          "claim"
+        ],
+        "lender": [
+          "changePool",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "claim",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 10500",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 10500,
+      "phase": "claimable",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "active keepLending at 10500",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "keepLending",
+          "until": 20000
+        },
+        "openedAt": 0,
+        "due": 10000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 10500,
+      "phase": "claimable",
+      "actions": {
+        "none": [
+          "claim",
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, no notice at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": null
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "running",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "giveNotice",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, no notice at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": null
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "running",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "giveNotice",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, no notice at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": null
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "running",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "giveNotice",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, no notice at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": null
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "running",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "giveNotice",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, no notice at 10000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": null
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 10000,
+      "phase": "running",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "giveNotice",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, no notice at 10000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": null
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 10000,
+      "phase": "running",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "giveNotice",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, no notice at 10000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": null
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 10000,
+      "phase": "running",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "giveNotice",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, no notice at 10000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": null
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 10000,
+      "phase": "running",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "giveNotice",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, no notice at 1000000000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": null
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 1000000000,
+      "phase": "running",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "giveNotice",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, no notice at 1000000000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": null
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 1000000000,
+      "phase": "running",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "giveNotice",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, no notice at 1000000000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": null
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 1000000000,
+      "phase": "running",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "giveNotice",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, no notice at 1000000000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": null
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 1000000000,
+      "phase": "running",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "giveNotice",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "giveNotice",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "before-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "before-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "before-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 0",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "before-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 17999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 17999,
+      "phase": "before-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 17999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 17999,
+      "phase": "before-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 17999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 17999,
+      "phase": "before-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 17999",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 17999,
+      "phase": "before-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 18000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 18000,
+      "phase": "repay-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 18000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 18000,
+      "phase": "repay-window",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 18000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 18000,
+      "phase": "repay-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 18000",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 18000,
+      "phase": "repay-window",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 20499",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 20499,
+      "phase": "grace",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 20499",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 20499,
+      "phase": "grace",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 20499",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 20499,
+      "phase": "grace",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 20499",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 20499,
+      "phase": "grace",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "repay",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 20500",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 20500,
+      "phase": "claimable",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 20500",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 20500,
+      "phase": "claimable",
+      "actions": {
+        "none": [
+          "claim"
+        ],
+        "lender": [
+          "changePool",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "claim",
+          "transfer"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 20500",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 20500,
+      "phase": "claimable",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "renewable, notice given at 20500",
+      "datum": {
+        "state": "active",
+        "end": {
+          "kind": "renewable"
+        },
+        "openedAt": 0,
+        "due": 20000
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 20500,
+      "phase": "claimable",
+      "actions": {
+        "none": [
+          "claim",
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "changeVote",
+          "claim",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "ended proceeds at 0",
+      "datum": {
+        "state": "ended",
+        "end": {
+          "kind": "payBack"
+        },
+        "holds": "proceeds"
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "ended",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "ended proceeds at 0",
+      "datum": {
+        "state": "ended",
+        "end": {
+          "kind": "payBack"
+        },
+        "holds": "proceeds"
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "ended",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "ended proceeds at 0",
+      "datum": {
+        "state": "ended",
+        "end": {
+          "kind": "payBack"
+        },
+        "holds": "proceeds"
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "ended",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "ended proceeds at 0",
+      "datum": {
+        "state": "ended",
+        "end": {
+          "kind": "payBack"
+        },
+        "holds": "proceeds"
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "ended",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "ended collateral at 0",
+      "datum": {
+        "state": "ended",
+        "end": {
+          "kind": "payBack"
+        },
+        "holds": "collateral"
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "ended",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "ended collateral at 0",
+      "datum": {
+        "state": "ended",
+        "end": {
+          "kind": "payBack"
+        },
+        "holds": "collateral"
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "ended",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "ended collateral at 0",
+      "datum": {
+        "state": "ended",
+        "end": {
+          "kind": "payBack"
+        },
+        "holds": "collateral"
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "ended",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "ended collateral at 0",
+      "datum": {
+        "state": "ended",
+        "end": {
+          "kind": "payBack"
+        },
+        "holds": "collateral"
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "ended",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "ended nothing at 0",
+      "datum": {
+        "state": "ended",
+        "end": {
+          "kind": "payBack"
+        },
+        "holds": "nothing"
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "ended",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "ended nothing at 0",
+      "datum": {
+        "state": "ended",
+        "end": {
+          "kind": "payBack"
+        },
+        "holds": "nothing"
+      },
+      "payouts": {
+        "rewardsTo": false,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "ended",
+      "actions": {
+        "none": [],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "ended nothing at 0",
+      "datum": {
+        "state": "ended",
+        "end": {
+          "kind": "payBack"
+        },
+        "holds": "nothing"
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": false
+      },
+      "now": 0,
+      "phase": "ended",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    },
+    {
+      "case": "ended nothing at 0",
+      "datum": {
+        "state": "ended",
+        "end": {
+          "kind": "payBack"
+        },
+        "holds": "nothing"
+      },
+      "payouts": {
+        "rewardsTo": true,
+        "proceedsTo": true
+      },
+      "now": 0,
+      "phase": "ended",
+      "actions": {
+        "none": [
+          "withdraw"
+        ],
+        "lender": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ],
+        "borrower": [
+          "withdraw"
+        ],
+        "both": [
+          "changePool",
+          "close",
+          "setPayouts",
+          "transfer",
+          "withdraw"
+        ]
+      }
+    }
+  ]
+}

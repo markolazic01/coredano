@@ -1,10 +1,12 @@
 // Portfolio (spec/v1.md 7; frame Portfolio): one card per token held; phases come from the clock (LOAN-1).
-import type { Phase, PortfolioItem } from "./api/schemas";
+import type { ActionId, Phase, PortfolioItem } from "./api/schemas";
 import { formatAda, formatToken, formatWhen, formatWhole } from "./format";
 import { ratioText } from "./loan";
 import {
+  actionsFor,
   chipOf,
   phaseAt,
+  primaryAction,
   refOf,
   statusOf,
   type ChipView,
@@ -54,10 +56,31 @@ export function groupOf(card: Card): Group {
 const nextAt = (c: Card) => c.status.next?.at ?? Number.MAX_SAFE_INTEGER;
 const RANK: Record<Group, number> = { active: 1, offer: 2, ended: 3 };
 
+/** The button a Needs-you card links to: the position page's own first enabled action for this token. */
+export function needAction(
+  card: Card,
+  c: Pick<PortfolioCtx, "now" | "dayMs">,
+): ActionId | null {
+  const { side, current, position } = card.item;
+  const acts = actionsFor(
+    position,
+    {
+      lender: side === "lender",
+      borrower: side === "borrower" && current,
+      oldBorrower: side === "borrower" && !current,
+    },
+    { now: c.now, dayMs: c.dayMs },
+  );
+  return primaryAction([...acts.lender, ...acts.borrower, ...acts.anyone]);
+}
+
 /** Needs you: what this holder must do now (repay open, claimable, collect), soonest first. */
-export function needsYou(cards: Card[]): Card[] {
+export function needsYou(
+  cards: Card[],
+  c: Pick<PortfolioCtx, "now" | "dayMs">,
+): Card[] {
   return cards
-    .filter((c) => c.status.urgent)
+    .filter((card) => card.status.urgent && needAction(card, c) !== null)
     .sort((a, b) => nextAt(a) - nextAt(b));
 }
 

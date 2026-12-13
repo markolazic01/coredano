@@ -165,7 +165,7 @@ describe("POST /api/faucet", () => {
     expect(sent[0]?.amounts).toEqual({ usdc: 0n, lovelace: 1_000_000_000n });
   });
 
-  it("passes: a stage 1 body without asset means tUSDC", async () => {
+  it("passes: a body without asset means tUSDC", async () => {
     const res = await call(appWith(), "/api/faucet", post({ address: BORROWER }));
     expect(faucetClaimSchema.parse(res.body).asset).toBe("usdc");
   });

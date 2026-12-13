@@ -1,4 +1,4 @@
-// Architecture rules (docs/stage1/QUALITY.md, Architecture), run by the root `just check`
+// Architecture rules (docs/QUALITY.md, Architecture), run by the root `just check`
 // through `just arch`. Each message names the allowed path.
 const APPS = "^(frontend|backend|demo)/";
 const SDK = "^(off-chain/|node_modules/coredano-off-chain/)";

@@ -1,4 +1,4 @@
-# Frontend (Vite, React). Gate steps: docs/stage1/QUALITY.md.
+# Frontend (Vite, React). Gate steps: docs/QUALITY.md.
 
 # The SDK is linked from ../off-chain (file: dependency), so its dist/ must be built first.
 _install:

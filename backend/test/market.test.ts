@@ -7,7 +7,7 @@ import { createLogger } from "../src/logger.js";
 import { PriceService } from "../src/market/price.js";
 import { latestApyPct, refreshStakingYield, stakingYieldPoints } from "../src/market/staking.js";
 import { Store } from "../src/store.js";
-import { FakeChain, h } from "./fakes.js";
+import { FakeChain } from "./fakes.js";
 import { getJson, makeApp } from "./helpers.js";
 import { errorSchema } from "./contract.js";
 
@@ -180,13 +180,5 @@ describe("staking yield", () => {
 
   it.each(["epochs=0", "epochs=31"])("rejects ?%s", async (q) => {
     expect((await getJson(makeApp().app, `/api/market/staking-yield?${q}`)).status).toBe(400);
-  });
-});
-
-describe("stage 1 rewards route (removed in v1)", () => {
-  it("answers 404: per-position rewards are GET /api/positions/:id/stake", async () => {
-    const { status, body } = await getJson(makeApp().app, `/api/rewards?stake=${h("12", 28)}`);
-    expect(status).toBe(404);
-    errorSchema.parse(body);
   });
 });

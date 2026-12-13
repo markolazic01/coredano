@@ -12,7 +12,7 @@ const TEXT: Record<Tracked["status"], (t: Tracked) => string> = {
   dropped: (t) => `${t.title}: didn't go through. Nothing changed.`,
 };
 
-/** Rise 12 px, max 2; a success leaves after 5 s unless hovered; problems stay (UX_SPEC.md section 8). */
+/** Rise 12 px, max 2; a success leaves after 5 s unless hovered; problems stay. */
 export function Toasts() {
   const { state } = useTx();
   const list = toasts(state);

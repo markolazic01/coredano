@@ -59,7 +59,7 @@ describe("parseUnits", () => {
   });
 });
 
-describe("dates and countdowns (UX_SPEC.md: dates, not durations)", () => {
+describe("dates and countdowns", () => {
   const d = (s: string) => Date.parse(s);
   it("ranges", () => {
     expect(

@@ -1,4 +1,4 @@
-// What a wallet can spend, from its UTxOs (UX_SPEC.md section 5, Fillable 2–3).
+// What a wallet can spend, from its UTxOs.
 import type { UTxO } from "@meshsdk/common";
 import { pickCollateral } from "./types";
 

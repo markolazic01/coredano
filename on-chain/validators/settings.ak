@@ -1,6 +1,6 @@
 //// The YieldLoan Settings UTxO: the ContractsLibrary Settings contract, with
-//// one admin credential for propose and apply. See `spec/yieldloan.md`,
-//// Settings value.
+//// one admin credential for propose and apply. See `spec/v1.md`
+//// 4.4 and `docs/v1/INTERFACES.md` section 1.2.
 
 use aiken/fuzz
 use aiken/primitive/bytearray
@@ -159,8 +159,8 @@ fn sample() -> ProtocolSettings {
       stake_credential: None,
     },
     paused: False,
-    // v1 additions (spec/v1.md 4.4). Their admissible ranges are stream 1b's
-    // (docs/v1/status/onchain-stake.md); these are the devnet values of
+    // v1 additions (spec/v1.md 4.4). Their admissible ranges are checked
+    // above; these are the devnet values of
     // docs/v1/INTERFACES.md section 6.
     min_ratio_bps: 25_000,
     max_ratio_bps: 50_000,
@@ -294,7 +294,7 @@ test sm_st01_a_value_of_another_shape_is_rejected() fail {
 }
 
 /// Admitted Settings give every term an ordered loan window:
-/// opened_at < repay_from < default_from (spec/yieldloan.md, Time).
+/// opened_at < repay_from < default_from (spec/v1.md 4.4).
 test sm_st01_prop_admitted_settings_order_every_loan(
   (window, grace, extra) via fuzz.tuple3(
     fuzz.int_between(-1000, 1_000_000),

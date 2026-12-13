@@ -1,6 +1,6 @@
 # Quality gate and agent loop
 
-Code is done when a deterministic command says so, not when an agent says so. One command, `just check`, decides. It must pass in the track's directory and at the root before a ticket can be marked done.
+Code is done when a deterministic command says so, not when an agent says so. One command, `just check`, decides. It must pass in the component and at the root before a change is done.
 
 ## The gate: `just check`
 
@@ -22,7 +22,7 @@ Each component's `Justfile` has a `check` target. The root `check` runs them all
 - `@typescript-eslint/no-explicit-any`, `no-floating-promises` and `switch-exhaustiveness-check`;
 - `eqeqeq`, `no-console` (backend: use the logger).
 
-**Test coverage floors:** SDK 85% of lines, backend 80%, frontend logic in `src/lib/` 70%. Contract: every rule and invariant in `spec/yieldloan.md` has at least one passing test and one failing one.
+**Test coverage floors:** SDK 85% of lines, backend 80%, frontend logic in `src/lib/` 70%. Contract: every rule and invariant in `spec/v1.md` section 4 has at least one passing test and one failing one.
 
 **Tests each component must have.** Each layer catches a different kind of bug.
 
@@ -33,9 +33,9 @@ Each component's `Justfile` has a `check` target. The root `check` runs them all
 | backend | routes, indexer, rate limits | `fast-check`: zod rejects malformed input, the indexer ignores garbage datums, pagination is stable | API contract tests against INTERFACES.md |
 | frontend | Vitest and Testing Library for every screen's states (empty, loading, error, wallet missing) | `fast-check` on loan math (loan size, cost, at-risk price) | Playwright: the borrow, repay and default flows; `@axe-core/playwright` accessibility scan on every screen |
 
-**After every edit (Claude Code hook):** `scripts/hooks/after-edit.sh` runs on each file an agent writes. Every edit gets format and lint on that file, which takes about a second. The related tests (Aiken: a quick `check`; TypeScript: `vitest related`) run at most once every 5 minutes per component (`AFTER_EDIT_THROTTLE`). A failure goes straight back to the agent. The exhaustive run is `just check`, once per ticket.
+**After every edit (Claude Code hook):** `scripts/hooks/after-edit.sh` runs on each file an agent writes. Every edit gets format and lint on that file, which takes about a second. The related tests (Aiken: a quick `check`; TypeScript: `vitest related`) run at most once every 5 minutes per component (`AFTER_EDIT_THROTTLE`). A failure goes straight back to the agent. The exhaustive run is `just check`, once per change.
 
-**Pre-commit hook** (`scripts/hooks/pre-commit`, installed by `just hooks`): Prettier and Aiken format checks on staged files, and `gitleaks protect --staged`. It is fast, so it never blocks for long; the full gate runs before a ticket closes.
+**Pre-commit hook** (`scripts/hooks/pre-commit`, installed by `just hooks`): Prettier and Aiken format checks on staged files, and `gitleaks protect --staged`. It is fast, so it never blocks for long; the full gate runs before a change is done.
 
 ## Architecture
 
@@ -44,10 +44,10 @@ Each component's `Justfile` has a `check` target. The root `check` runs them all
 ## Rules for readable code
 
 - Names come from the spec: `repayFrom`, `defaultFrom`, `positionName`, `lenderStake`. One idea per function, and short functions; a branch for each redeemer.
-- A comment says *why*, or cites a spec section (`// spec/yieldloan.md, Accept: step 4`). It never restates the code.
-- No `any`, no `@ts-ignore`, no `eslint-disable` without a reason on the same line, no dead code, no commented-out code, no TODO without a ticket id.
+- A comment says *why*, or cites a spec section (`// spec/v1.md 4.1`). It never restates the code.
+- No `any`, no `@ts-ignore`, no `eslint-disable` without a reason on the same line, no dead code, no commented-out code, no TODO without a rule id or an owner.
 - Errors: the contract uses `fail @"<handler>: <rule>"` traces, so a failing transaction says which rule broke. The backend returns the documented error shape. The frontend shows a plain-language message plus the raw error behind a "details" toggle.
-- Commits are small and use Conventional Commits (`feat(on-chain): accept offer checks stake credential`), one ticket per commit where possible, ticket id in the body.
+- Commits are small and use Conventional Commits (`feat(on-chain): accept offer checks stake credential`), one change per commit, rule ids in the body.
 
 ## Security rules
 
@@ -80,14 +80,14 @@ Each component's `Justfile` has a `check` target. The root `check` runs them all
   - `GET /api/offers` answers in under 50 ms with 1,000 offers (a test checks this).
 - **Frontend:** code-split by route. Mesh loads only on screens that sign. Report the bundle size at build.
 
-## The loop each agent follows, per ticket
+## The loop each agent follows, per change
 
-1. Read the ticket, the spec sections it cites, and INTERFACES.md.
+1. Read the spec sections the change touches, and INTERFACES.md.
 2. Write the tests first, from the spec's rules and invariants: each rule gets one test that passes and one that must fail.
 3. Implement until the tests pass. Any case found while implementing (an edge, a state, a bug) gets its test now, in this loop.
 4. Run `just check` in the component. Fix until it is green. Never weaken a rule, threshold or test to get there.
 5. Self-review with the checklists above. For the contract, the review-contract checklist as well.
-6. Commit. Then append to `docs/v1/status/<stream>.md` (stage 1: `docs/stage1/status/<track>.md`): the ticket id, done or blocked, the last lines of the `just check` output, and any interface change you need.
+6. Commit.
 
 Independent review comes last: a separate agent that did not write the code reviews the merged branch (a security review of the contract, a correctness review of the rest). Critical and high findings are fixed before the demo.
 

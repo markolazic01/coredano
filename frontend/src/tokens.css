@@ -1,5 +1,5 @@
-/* YieldLoan design tokens: porcelain, ultramarine, vermilion (the approved redesign,
-   docs/v1/design/README.md; values from its yl.css and the Design kit tokens.css).
+/* YieldLoan design tokens: porcelain, ultramarine, vermilion (the approved redesign;
+   values from its yl.css and the Design kit tokens.css).
    Light for everyone by default (the OS setting is ignored); data-theme="dark" on <html>, set
    by the header's theme toggle and index.html before first paint, switches to dark. Contrast = WCAG 2.x, computed (src/tokens.test.ts checks the text pairs). */
 /* Fonts are self-hosted through @fontsource (main.tsx): no third-party request. */
@@ -146,7 +146,6 @@
   --dur-shake: 150ms; /* an error line, at most 150 ms */
   --dur-draw: 900ms; /* the ribbon draws in */
   --dur-flow: 5.2s; /* the one slow light loop, only where rewards accrue */
-  --dur-roll: 300ms;
   --dur-flash: 600ms;
   --dur-shimmer: 1400ms;
   --stagger: 40ms; /* cap 9 items */
@@ -208,7 +207,6 @@
     --dur-nav: 0ms;
     --dur-shake: 0ms;
     --dur-draw: 0ms;
-    --dur-roll: 0ms;
     --dur-flash: 0ms;
     --dur-shimmer: 0ms;
     --stagger: 0ms;

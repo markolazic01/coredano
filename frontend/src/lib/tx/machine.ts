@@ -1,4 +1,4 @@
-// Transaction flow reducer (machines.json; UX_SPEC.md 7). Events carry their flow id, so an abandoned flow cannot move the next one (TX-1, TX-3).
+// Transaction flow reducer. Events carry their flow id, so an abandoned flow cannot move the next one (TX-1, TX-3).
 import { TX_KINDS, type SummaryRow, type TxAction } from "./summary";
 
 export type FlowStep = "building" | "signing" | "submitting";

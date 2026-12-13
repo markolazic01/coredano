@@ -23,7 +23,9 @@ export function availableActions(
     "giveNotice",
     phase === "running" && terms.end.kind === "renewable" && (holds.lender || holds.borrower),
   );
-  add("setPayouts", holds.lender);
+  // SM-P04 (SEC-01): a dated loan's payouts freeze once its repay window opens.
+  const dated = datum.state === "active" && datum.due !== null;
+  add("setPayouts", holds.lender && (!dated || phase === "before-window"));
   add("close", holds.lender && datum.state !== "active");
   add("withdraw", holds.lender || terms.rewardsTo !== null);
   add("changePool", holds.lender);

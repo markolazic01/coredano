@@ -30,6 +30,7 @@ import {
   groupOf,
   matches,
   needLine,
+  needAction,
   needsYou,
   sortCards,
   SORTS,
@@ -39,7 +40,7 @@ import {
   type PortfolioCtx,
   type Sort,
 } from "../lib/portfolio";
-import type { Side } from "../lib/position";
+import { ACTION_LABEL, type Side } from "../lib/position";
 import "./Portfolio.css";
 
 export default function Portfolio() {
@@ -194,7 +195,7 @@ function PortfolioBody({
                 )}
               </dl>
             </div>
-            <NeedsYou cards={needsYou(cards)} ctx={ctx} />
+            <NeedsYou cards={needsYou(cards, ctx)} ctx={ctx} />
             <Positions cards={cards} ctx={ctx} />
           </>
         );
@@ -215,8 +216,8 @@ function NeedsYou({ cards, ctx }: { cards: Card[]; ctx: PortfolioCtx }) {
       <div className="pf-need-grid">
         {cards.map((c) => {
           const v = c.item.position;
-          const claim = c.item.side === "lender" && c.phase === "claimable";
-          const repay = c.item.side === "borrower";
+          const action = needAction(c, ctx);
+          const claim = action === "claim";
           const busy = pending.has(v.id);
           return (
             <Panel
@@ -235,10 +236,10 @@ function NeedsYou({ cards, ctx }: { cards: Card[]; ctx: PortfolioCtx }) {
                 <span className="pf-pending">Pending</span>
               ) : (
                 <Link
-                  className={`yl-btn yl-btn--sm ${claim ? "yl-btn--ink" : repay ? "yl-btn--primary" : "yl-btn--primary"}`}
+                  className={`yl-btn yl-btn--sm ${claim ? "yl-btn--ink" : "yl-btn--primary"}`}
                   to={`/positions/${v.id}`}
                 >
-                  {claim ? "Claim the ADA" : repay ? "Repay" : "Close"}
+                  {action === null ? "Open" : ACTION_LABEL[action]}
                   <span className="sr-only">
                     : {c.status.headline}, {c.item.side} side
                   </span>

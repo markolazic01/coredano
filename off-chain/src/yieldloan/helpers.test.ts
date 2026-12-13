@@ -109,6 +109,13 @@ describe("available actions (who may do what)", () => {
     expect(availableActions({ datum: payout }, 400_000, none)).toEqual(["claim", "withdraw"]);
   });
 
+  it("SM-P04 the lender changes payouts only before a dated loan's repay window", () => {
+    expect(availableActions({ datum: active() }, 239_999, lender)).toContain("setPayouts");
+    for (const now of [240_000, 300_000, 360_000])
+      expect(availableActions({ datum: active() }, now, lender)).not.toContain("setPayouts");
+    expect(availableActions({ datum: renewable }, 1e9, lender)).toContain("setPayouts");
+  });
+
   it("either side gives notice on a running renewable loan", () => {
     expect(availableActions({ datum: renewable }, 0, borrower)).toContain("giveNotice");
     expect(availableActions({ datum: renewable }, 0, lender)).toContain("giveNotice");

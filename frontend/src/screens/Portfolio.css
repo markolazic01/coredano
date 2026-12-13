@@ -1,4 +1,4 @@
-/* Portfolio (frame Portfolio, docs/v1/design/README.md). The role token .yl-tok is used by
+/* Portfolio (redesign frame Portfolio). The role token .yl-tok is used by
    the Position page too; it lives here because Position imports RoleToken from this screen. */
 
 .pf {

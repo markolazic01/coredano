@@ -1,10 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Loadable } from "../app/useApi";
-import type { Notice } from "../lib/position";
 import { ErrorMessage } from "./ErrorMessage";
 import { InfoTooltip } from "./InfoTooltip";
 
-/** Skeletons appear only after 150 ms, so fast loads never flash (UX_SPEC.md section 3). */
+/** Skeletons appear only after 150 ms, so fast loads never flash. */
 export function Skeleton({
   lines = 3,
   height = 20,
@@ -58,54 +57,6 @@ export function Load<T>({
   }
 }
 
-export type PillTone = "ok" | "warn" | "danger" | "neutral" | "reward";
-
-export function Pill({
-  tone,
-  children,
-  title,
-}: {
-  tone: PillTone;
-  children: ReactNode;
-  title?: string;
-}) {
-  return (
-    <span className={`pill pill--${tone}`} title={title}>
-      {children}
-    </span>
-  );
-}
-
-export function Switch({
-  checked,
-  onChange,
-  children,
-  disabled = false,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  children: ReactNode;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      className="switch"
-      disabled={disabled}
-      onClick={() => {
-        onChange(!checked);
-      }}
-    >
-      <span className="switch-track" aria-hidden="true">
-        <span className="switch-knob" />
-      </span>
-      {children}
-    </button>
-  );
-}
-
 export function Mark({
   size = 28,
   sway = false,
@@ -138,29 +89,6 @@ export function Mark({
         strokeLinejoin="round"
       />
     </svg>
-  );
-}
-
-/** The notices of spec 7 as pills; a live region, so a change is announced. */
-export function Notices({ list }: { list: Notice[] }) {
-  if (list.length === 0) return null;
-  const tone: Record<Notice["kind"], PillTone> = {
-    "window-open": "ok",
-    "due-soon": "warn",
-    repaid: "ok",
-    reposted: "ok",
-    defaulted: "danger",
-    "still-waiting": "neutral",
-    "notice-given": "warn",
-  };
-  return (
-    <ul className="notices" aria-label="Notices">
-      {list.map((n) => (
-        <li key={n.kind}>
-          <Pill tone={tone[n.kind]}>{n.text}</Pill>
-        </li>
-      ))}
-    </ul>
   );
 }
 

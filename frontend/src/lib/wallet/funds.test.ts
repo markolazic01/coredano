@@ -15,7 +15,7 @@ const utxo = (lovelace: bigint, tokens: [string, bigint][] = []): UTxO => ({
   },
 });
 
-describe("wallet funds (UX_SPEC.md section 5, Fillable 2-3)", () => {
+describe("wallet funds", () => {
   it("pure ADA is all spendable; a token UTxO keeps its min-ADA", () => {
     const f = fundsOf(
       [utxo(10_000_000n), utxo(3_000_000n, [[UNIT, 500_000_000n]])],

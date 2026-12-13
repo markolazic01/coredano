@@ -1,7 +1,7 @@
 // The offer book (spec/v1.md 7, Borrow): fillability, "Best for you", filters, sorting.
 import type { OfferRow, RiskLabel } from "./api/schemas";
 import { collateralFor, type PriceFraction } from "./loan";
-import { SUBMIT_MARGIN_MS } from "./position";
+import { takeClosed } from "./position";
 
 /** Fee (~0.5) + min-UTxO for the received tUSDC and the borrower token (~1.5). */
 export const NETWORK_COSTS_LOVELACE = 2_000_000n;
@@ -50,8 +50,7 @@ export function fillability(offer: OfferRow, ctx: BookContext): Fillability {
   if (ctx.wrongNetwork) return { kind: "wrong-network" };
   if (ctx.paused) return { kind: "paused" };
   if (!ctx.priceFresh || offer.quote === null) return { kind: "price-stale" };
-  if (offer.expiresAt !== null && ctx.now >= offer.expiresAt - SUBMIT_MARGIN_MS)
-    return { kind: "expiring" };
+  if (takeClosed(offer.expiresAt, ctx.now)) return { kind: "expiring" };
   if (offer.holders.lender === ctx.wallet.address) return { kind: "own" };
   if (ctx.pending.has(offer.id)) return { kind: "pending" };
   const need = offer.quote.collateralLovelace + NETWORK_COSTS_LOVELACE;

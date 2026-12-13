@@ -75,6 +75,15 @@ const cases: [
     ["lib/tx/sdk.ts", 'export const x = () => import("coredano-off-chain");\n'],
   ],
   [
+    "local/use-deadline",
+    /takeClosed/,
+    [
+      "lib/offerBook.ts",
+      'import { SUBMIT_MARGIN_MS } from "./position";\nexport const x = (e: number, n: number) => n >= e - SUBMIT_MARGIN_MS;\n',
+    ],
+    ["lib/position.ts", "export const SUBMIT_MARGIN_MS = 60_000;\n"],
+  ],
+  [
     "local/effects-in-hooks",
     /src\/app\//,
     [

@@ -2,7 +2,7 @@
 # Runs each argument as a shell command, all at once, from the current directory. Each one's
 # output is kept apart and printed when it ends (in argument order), after a ✓ or ✗ line with
 # its time. An argument "name :: command" is reported as name. Exits 1 if any command failed.
-# Used by the `check` recipes (docs/stage1/QUALITY.md).
+# Used by the `check` recipes (docs/QUALITY.md).
 set -uo pipefail
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT

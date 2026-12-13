@@ -14,7 +14,7 @@ export function processEnv(c: DemoConfig, role: Role): Record<string, string> {
     INDEXER_URL: `${c.chainUrl}/`,
     YACI_ADMIN_URL: c.adminUrl,
     BLOCKFROST_PROJECT_ID: "",
-    // INTERFACES.md interface request (docs/v1/status/demo.md): where the deployment file is.
+    // Where the deployment file is (INTERFACES.md section 2).
     DEPLOYMENT_FILE: c.deploymentFile,
   };
   switch (role) {

@@ -29,6 +29,10 @@ const local = {
       [`ImportExpression[source.value='${SDK}']`],
       `Runtime import of ${SDK}: load the SDK only through lib/tx/sdk.ts and build against its interface (AGENTS.md rule 2).`,
     ),
+    "use-deadline": banSyntax(
+      [":not(ImportSpecifier) > Identifier[name='SUBMIT_MARGIN_MS']"],
+      "Deadline margin math outside lib/position.ts: use takeClosed (or add a helper there that rounds the deadline with slotFloor), so the app enables an action exactly when the SDK accepts it.",
+    ),
     "effects-in-hooks": banSyntax(
       [
         "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name=/^use(Layout)?Effect$/]",
@@ -83,6 +87,7 @@ export default defineConfig(
       "local/use-error-message": "error",
       "local/sdk-types-only": "error",
       "local/effects-in-hooks": "error",
+      "local/use-deadline": "error",
     },
   },
   // Where each rule's fix lives, and test code (fixtures build dates, tests import freely).
@@ -96,6 +101,7 @@ export default defineConfig(
     rules: { "local/use-error-message": "off" },
   },
   { files: ["src/lib/tx/sdk.ts"], rules: { "local/sdk-types-only": "off" } },
+  { files: ["src/lib/position.ts"], rules: { "local/use-deadline": "off" } },
   {
     files: ["src/app/**", "src/components/**"],
     rules: { "local/effects-in-hooks": "off" },
@@ -113,6 +119,7 @@ export default defineConfig(
       "local/use-format": "off",
       "local/use-error-message": "off",
       "local/effects-in-hooks": "off",
+      "local/use-deadline": "off",
     },
   },
   // This file is plain JS and jsx-a11y ships no types, so type-aware rules cannot apply here.

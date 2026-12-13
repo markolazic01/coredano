@@ -1,4 +1,4 @@
-# The deep tier (docs/stage1/QUALITY.md): root `just deep`, the checks too slow for
+# The deep tier (docs/QUALITY.md): root `just deep`, the checks too slow for
 # `just check` (long fuzz runs and the like). Nightly, and by hand from the Actions tab.
 name: deep
 

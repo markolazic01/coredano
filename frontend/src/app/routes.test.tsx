@@ -10,7 +10,7 @@ import { RouteError } from "./RouteError";
 
 setupMockServer();
 
-describe("routes (UX_SPEC.md section 2)", () => {
+describe("routes", () => {
   it("three tabs, no Earn item (owner decision 12 Dec), the network chip and the mark", async () => {
     renderApp("/");
     const nav = screen.getByRole("navigation", { name: "Main" });

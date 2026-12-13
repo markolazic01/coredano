@@ -147,12 +147,6 @@ export async function minLovelace(ctx: Ctx, params: OutputParams): Promise<bigin
   return minCoin(output(params), { coinsPerUtxoSize });
 }
 
-/** The least lovelace an output needs, rounded up to a whole ADA. */
-export async function minAda(ctx: Ctx, params: OutputParams): Promise<bigint> {
-  const needed = await minLovelace(ctx, params);
-  return ((needed + 999_999n) / 1_000_000n) * 1_000_000n;
-}
-
 function translate(error: unknown): YieldLoanError {
   if (error instanceof YieldLoanError) return error;
   if (error instanceof TxBuildError && /INSUFFICIENT|NOT_ENOUGH/.test(String(error.code))) {

@@ -1,6 +1,6 @@
 import { friendlyError } from "../lib/errors";
 
-/** UX_SPEC.md section 3, Error: plain cause, Retry, details collapsed. */
+/** Plain cause, Retry, details collapsed. */
 export function ErrorMessage({
   error,
   retry,

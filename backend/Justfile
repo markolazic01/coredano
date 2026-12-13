@@ -13,7 +13,7 @@ test: _install
 dev: _install
     npm run dev
 
-# The quality gate (docs/stage1/QUALITY.md). npm ci runs only when package.json or the
+# The quality gate (docs/QUALITY.md). npm ci runs only when package.json or the
 # lockfile changed (scripts/npm-ci.sh). The tests run alone, first: test/perf.test.ts times
 # a request against a 50 ms budget, which a busy CPU can miss. The static steps then run in
 # parallel (scripts/par.sh). The root `check` runs these two parts separately.
