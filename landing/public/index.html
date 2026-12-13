@@ -95,7 +95,7 @@
       <div class="label"><i></i> How it works</div>
       <h2 id="mech-title">One loan. <br>Two sides.</h2>
       <ol class="chapters">
-        <li class="on"><button aria-current="step"><span>01</span> Agree on terms</button><div><p>The lender sets the terms. The borrower locks ADA worth more than the loan and receives USDCx.</p></div></li>
+        <li class="on"><button aria-current="step"><span>01</span> Agree on terms</button><div><p>Borrowers lock ADA worth more than the loan. Lend once, repeat your offer, or auto-renew.</p></div></li>
         <li><button><span>02</span> Where yield comes from<svg class="replay" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.8 7M3 4v6h6"/></svg></button><div><p>The borrower keeps their vote and repays 1,000 USDCx. The lender earns the staking rewards on the locked ADA, minus a protocol fee. Rewards vary.<span class="sr" id="reward-summary"></span></p></div></li>
         <li><button><span>03</span> Hold or transfer</button><div><p>Find a buyer and you can sell your side of the loan. The deadline stays the same. Check for fixed payout addresses before you buy.</p></div></li>
       </ol>
@@ -254,7 +254,11 @@
     <details name="faq"><summary>What does borrowing cost?<svg><use href="#plus"/></svg></summary><p>Repay the same amount of USDCx you borrowed. The trade-off is that you lock extra ADA and give up its staking rewards for the loan. Cardano network fees can apply.</p></details>
     <details name="faq"><summary>Can I lose my ADA?<svg><use href="#plus"/></svg></summary><p>Yes. The opening price sizes the collateral. A later price drop cannot trigger a sale. But if you miss the repayment window, including grace, the lender can claim the locked ADA. You can’t repay before the window opens.</p></details>
     <details name="faq"><summary>What could a lender lose?<svg><use href="#plus"/></svg></summary><p>If a borrower defaults, you can claim the collateral. Its market value could be less than the USDCx you lent. Staking rewards depend on Cardano, take time to arrive and may be zero. Unmatched offers earn nothing. Smart contract and stablecoin risks also apply.</p></details>
-    <details name="faq"><summary>Can I keep lending automatically?<svg><use href="#plus"/></svg></summary><p>Yes. With Keep lending, repayment posts a new offer until the date you choose. A new borrower still needs to accept. Auto-renew instead continues the existing loan until one side gives notice under the agreed terms.</p></details>
+    <details name="faq"><summary>Can I keep lending automatically?<svg><use href="#plus"/></svg></summary>
+      <p><strong>Pay back</strong> ends the loan on repayment.<br>
+        <strong>Keep lending</strong> puts repayments back on offer until your chosen date. Each offer needs a borrower.<br>
+        <strong>Auto-renew</strong> extends the same loan until either side gives notice.</p>
+    </details>
     <details name="faq"><summary>Can I sell my position before the term ends?<svg><use href="#plus"/></svg></summary><p>Both sides are transferable Cardano tokens. You need a willing buyer. There’s no marketplace in the app or guaranteed exit price. A fixed payout address can survive a transfer, so check the terms and destination first.</p></details>
   </div>
 </section>

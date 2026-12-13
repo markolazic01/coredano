@@ -143,6 +143,17 @@ test('UC1/UC2: all referenced local media, pages, scripts and jump targets exist
   }
 })
 
+test('UC4/UC5/UC6: one terms step distinguishes reposting from renewal, with details in the existing FAQ', () => {
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+  const chapters = html.match(/<ol class="chapters">([\s\S]*?)<\/ol>/)[1]
+  assert.equal(chapters.match(/<li\b/g).length, 3)
+  assert.match(chapters, /<p>Borrowers lock ADA worth more than the loan\. Lend once, repeat your offer, or auto-renew\./)
+  const faq = html.match(/<details name="faq"><summary>Can I keep lending automatically\?[\s\S]*?<\/details>/)[0]
+  assert.match(faq, /Pay back<\/strong> ends the loan on repayment/)
+  assert.match(faq, /Keep lending<\/strong>.*until your chosen date.*needs a borrower/)
+  assert.match(faq, /Auto-renew<\/strong>.*same loan.*either side gives notice/)
+})
+
 test('FAQ is an accordion, without the price question; motion has no pause controls (owner, 13 Dec)', () => {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
   const answers = html.slice(html.indexOf('<div class="answers">'), html.indexOf('</section>', html.indexOf('<div class="answers">')))

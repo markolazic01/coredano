@@ -239,3 +239,12 @@ the same 4,838.71 ADA covers 60% or 540% of the loan. Verified both ends,
 the centered default and the missed-payment shortfall in the browser.
 `just -f landing/Justfile check` ended with `pass 23`, `fail 0`.
 No interface requests.
+
+## 13 Dec · Offer choices (UC4, UC5, UC6)
+
+The existing first step leads with borrower collateral and mentions all three
+lending choices. The closed FAQ explains how a fresh offer differs from renewing
+the same loan. Verified two lines of copy at 375px and 1280px.
+`just check` ended with `✓ check passed`. After reordering the two sentences,
+`just -f landing/Justfile check` ended with `pass 24`, `fail 0`.
+No interface requests.
