@@ -215,3 +215,9 @@ assets with mocks disabled. No new interface requests.
 Root `just check` passed (784 frontend tests and 17 landing and hosting tests).
 The last checks reported `no leaks found`, `static analysis · semgrep` and
 `✓ check passed`.
+
+## 13 Dec · Social previews (UC1, UC2)
+
+Added separate static cards for the landing page and test-token app on
+coredano.onrender.com, including versioned JPEGs, icon fallbacks and alt text.
+Both metadata tests pass (`pass 2`, `fail 0`). No new interface requests.
