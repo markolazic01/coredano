@@ -42,17 +42,17 @@ Your side of the loan is a token in your wallet. Sell or send it, and the new ho
 4. **End.** The borrower repays the same amount and gets the ADA back. If they miss the repayment window and its grace period, the lender takes the ADA.
 5. **Trade.** Either side can sell its token at any time.
 
-**An example from the pitch.** A lender funds 10,000 USDCx for 90 days at 300% collateral. The model assumes a 2.1% annual staking rate and 70 days of rewards after a 20-day wait.
+**An example from the pitch.** A lender funds 10,000 USDCx for 90 days at 300% collateral. The model assumes a 2.1% annual staking rate and 85 days of rewards. Cardano pays rewards per five-day epoch. A 90-day loan spans 18 epochs and the model counts 17.
 
-At a flat ADA price, the lender’s 90% share comes to about $109 in ADA over 90 days (1.09%). Reinvesting on the same terms would give an estimated 4.48% APY.
+At a flat ADA price, the lender’s 90% share comes to about $132 in ADA over 90 days (1.32%). Reinvesting on the same terms would give an estimated 5.46% APY.
 
 The borrower's cost is the staking income they gave up. Real rewards and prices vary. The live app uses test tUSDC in place of USDCx.
 
 ## The business
 
-The protocol keeps 10% of the staking rewards. Under the same assumptions, that works out to about $49 a year per 10,000 USDCx on loan.
+The protocol keeps 10% of the staking rewards. Under the same assumptions, that works out to about $59.50 a year per 10,000 USDCx on loan.
 
-The pitch puts USDCx supply on Cardano at $35.6 million in December 2026. A proposed vault would split treasury funds into loans that come due a month apart.
+The pitch puts USDCx supply on Cardano at $39.9 million in mid-December 2026. A proposed vault would split treasury funds into loans that come due a month apart.
 
 Our ask: one introduction to a treasury manager, to test which terms they would fund. More in the [pitch](YieldLoan-Pitch.pdf).
 
@@ -107,7 +107,7 @@ Every rule in the specification has a test that must pass and a test that must f
 - **Lenders carry real risk.** If ADA falls further than the collateral covers, the borrower can walk away. The app's risk labels come from a [back-test](docs/v1/backtest/) since April 2018: the past, not a promise.
 - **The protocol publishes the price**, with its own key. If that key were stolen, open offers could be taken with too little collateral. Running loans are safe: the price is read only when a loan starts. On Preview a new price applies after 5 minutes, a price older than 1 hour is refused, and it must be between 0.01 and 100 USD per ADA.
 - **The admin is an M-of-N script, 1-of-1 on Preview**, and the treasury is a single key. The admin can pause new offers and takes, and change settings for new loans. Under a running loan it can only raise the protocol's share of future rewards, to at most 20%, a day after proposing it. So lenders get 90% of rewards, or at least 80% if the protocol raises its share.
-- **Rewards start slowly**: about 20 days after a loan starts on mainnet.
+- **Rewards arrive late**: the first about 20 days after a loan starts on mainnet, the last about two weeks after repayment.
 - **Fees are higher than with a shared contract**: up to about 0.5 ADA a transaction (our estimate), plus a 2 ADA deposit per position, refunded at the end.
 - **Not built yet:** early or partial repayment, a marketplace screen, and Pyth prices for mainnet.
 - **Not audited**, and neither is ContractsLibrary (pre-release). We need an audit and stronger price controls before real funds.
